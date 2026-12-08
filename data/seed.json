@@ -1,0 +1,53 @@
+{
+  "_note": "Phase 0 snapshot, retrieved 2026-12-07/08. status 'unconfirmed' means secondary-source only; settle against the primary document before launch.",
+  "twins": [{ "id": "sgov", "name": "iShares 0-3 Month Treasury Bond ETF", "ticker": "SGOV" }],
+  "products": [
+    { "id": "buidl", "name": "BlackRock USD Institutional Digital Liquidity Fund", "issuer": "BlackRock / Securitize", "symbols": ["BUIDL"], "twin_id": "sgov", "in_scope_since": "2026-12-08" },
+    { "id": "benji", "name": "Franklin OnChain U.S. Government Money Fund", "issuer": "Franklin Templeton", "symbols": ["BENJI", "FOBXX"], "twin_id": "sgov", "in_scope_since": "2026-12-08" },
+    { "id": "ousg", "name": "Ondo Short-Term US Government Bond Fund", "issuer": "Ondo Finance", "symbols": ["OUSG"], "twin_id": "sgov", "in_scope_since": "2026-12-08" },
+    { "id": "usdy", "name": "Ondo U.S. Dollar Yield", "issuer": "Ondo Finance", "symbols": ["USDY"], "twin_id": "sgov", "in_scope_since": "2026-12-08" },
+    { "id": "usyc", "name": "Hashnote International Short Duration Yield Fund", "issuer": "Circle / Hashnote", "symbols": ["USYC"], "twin_id": "sgov", "in_scope_since": "2026-12-08" },
+    { "id": "ustb", "name": "Invesco Short Duration US Government Securities Fund", "issuer": "Superstate / Invesco", "symbols": ["USTB"], "twin_id": "sgov", "in_scope_since": "2026-12-08" }
+  ],
+  "facts": [
+    { "product_id": "buidl", "field": "eligibility", "value": ["us_qualified_purchaser"], "status": "confirmed", "source_url": "https://app.rwa.xyz/assets/buidl", "retrieved_at": "2026-12-08" },
+    { "product_id": "buidl", "field": "min_in_usd", "value": 5000000, "unit": "USD", "status": "unconfirmed", "source_url": "https://app.rwa.xyz/assets/buidl", "retrieved_at": "2026-12-08" },
+    { "product_id": "buidl", "field": "min_out_usd", "value": 250000, "unit": "USD", "status": "unconfirmed", "source_url": "https://app.rwa.xyz/assets/buidl", "retrieved_at": "2026-12-08" },
+    { "product_id": "buidl", "field": "fee_pct", "value": 0.5, "unit": "pct/yr", "scope": "Ethereum", "status": "confirmed", "source_url": "https://prnewswire.com/news-releases/blackrock-launches-new-buidl-share-classes-across-multiple-blockchains-to-expand-access-and-potential-of-buidl-ecosystem-302304035.html", "retrieved_at": "2026-12-08" },
+    { "product_id": "buidl", "field": "fee_pct", "value": 0.2, "unit": "pct/yr", "scope": "Aptos, Avalanche, Polygon", "status": "confirmed", "source_url": "https://prnewswire.com/news-releases/blackrock-launches-new-buidl-share-classes-across-multiple-blockchains-to-expand-access-and-potential-of-buidl-ecosystem-302304035.html", "retrieved_at": "2026-12-08" },
+    { "product_id": "buidl", "field": "chains", "value": ["Ethereum","Solana","Avalanche","BNB Chain","Aptos","Optimism","Tempo","Arbitrum","Polygon"], "status": "confirmed", "source_url": "https://app.rwa.xyz/assets/buidl", "retrieved_at": "2026-12-08" },
+    { "product_id": "buidl", "field": "redemption_route", "value": "Securitize request; tokens to transfer agent before 3:00 PM ET; USD wire. 24/7 Circle USDC route not confirmed.", "status": "conflicting", "source_url": "https://app.rwa.xyz/assets/buidl", "retrieved_at": "2026-12-08" },
+
+    { "product_id": "benji", "field": "eligibility", "value": ["us_retail","us_accredited","us_qualified_purchaser"], "status": "confirmed", "source_url": "https://www.franklintempleton.com/investments/options/money-market-funds/products/29386", "retrieved_at": "2026-12-08" },
+    { "product_id": "benji", "field": "fee_pct", "value": 0.2, "unit": "pct/yr", "scope": "net expense ratio", "status": "confirmed", "source_url": "https://www.franklintempleton.com/investor/investments-and-solutions/investment-options/mutual-funds/resources/9001/franklin-onchain-us-government-money-fund/FOCGX", "retrieved_at": "2026-12-08" },
+    { "product_id": "benji", "field": "fee_cap_note", "value": "Prospectus supplement effective 2026-11-30 appears to cap expenses at 0.15% to 2028-07-31", "status": "unconfirmed", "source_url": "https://www.franklintempleton.com/forms-literature/download-preview/9001-P", "retrieved_at": "2026-12-08" },
+    { "product_id": "benji", "field": "min_in_usd", "value": 20, "unit": "USD", "status": "unconfirmed", "source_url": "https://app.rwa.xyz/assets/BENJI", "retrieved_at": "2026-12-08" },
+    { "product_id": "benji", "field": "redemption_business_days_only", "value": true, "status": "confirmed", "source_url": "https://www.franklintempleton.com/investments/options/money-market-funds/products/29386", "retrieved_at": "2026-12-08" },
+
+    { "product_id": "ousg", "field": "eligibility", "value": ["us_qualified_purchaser"], "status": "confirmed", "source_url": "https://docs.ondo.finance/qualified-access-products/ousg", "retrieved_at": "2026-12-08" },
+    { "product_id": "ousg", "field": "fee_pct", "value": 0.15, "unit": "pct/yr", "scope": "management fee, waived to 2027-01-01 per DefiLlama; Ondo docs show older dates", "status": "conflicting", "source_url": "https://defillama.com/rwa/platform/ondo", "retrieved_at": "2026-12-08" },
+    { "product_id": "ousg", "field": "min_in_usd", "value": 5000, "unit": "USD", "scope": "instant mint; non-instant 100000", "status": "confirmed", "source_url": "https://docs.ondo.finance/qualified-access-products/ousg", "retrieved_at": "2026-12-08" },
+    { "product_id": "ousg", "field": "underlying", "value": "BUIDL plus Franklin, WisdomTree, Fidelity, Wellington/FundBridge vehicles", "status": "confirmed", "source_url": "https://app.rwa.xyz/assets/OUSG", "retrieved_at": "2026-12-08" },
+
+    { "product_id": "usdy", "field": "eligibility", "value": ["non_us_individual","non_us_institution"], "status": "confirmed", "source_url": "https://docs.ondo.finance/general-access-products/usdy/faq/investing-and-redeeming", "retrieved_at": "2026-12-08" },
+    { "product_id": "usdy", "field": "fee_pct", "value": null, "scope": "0% on RWA.xyz and DefiLlama; 0.25% on one comparison site", "status": "conflicting", "source_url": "https://defillama.com/rwa/platform/ondo", "retrieved_at": "2026-12-08" },
+    { "product_id": "usdy", "field": "min_in_usd", "value": 500, "unit": "USD", "status": "confirmed", "source_url": "https://docs.ondo.finance/general-access-products/usdy/faq/investing-and-redeeming", "retrieved_at": "2026-12-08" },
+
+    { "product_id": "usyc", "field": "eligibility", "value": ["non_us_institution"], "status": "confirmed", "source_url": "https://usyc.docs.hashnote.com/overview/subscription-and-redemption", "retrieved_at": "2026-12-08" },
+    { "product_id": "usyc", "field": "performance_fee_pct_of_yield", "value": 10, "unit": "pct of yield", "status": "confirmed", "source_url": "https://www.circle.com/en/usyc", "retrieved_at": "2026-12-08" },
+    { "product_id": "usyc", "field": "subscription_fee_pct", "value": 0.04, "unit": "pct", "scope": "above 1M USD combined daily volume per wallet", "status": "confirmed", "source_url": "https://circle.com/usyc", "retrieved_at": "2026-12-08" },
+    { "product_id": "usyc", "field": "redemption_fee_pct", "value": 0.03, "unit": "pct", "scope": "above 1M USD combined daily volume per wallet", "status": "confirmed", "source_url": "https://www.circle.com/en/usyc", "retrieved_at": "2026-12-08" },
+    { "product_id": "usyc", "field": "min_in_usd", "value": 100000, "unit": "USD", "status": "confirmed", "source_url": "https://www.circle.com/en/usyc", "retrieved_at": "2026-12-08" },
+    { "product_id": "usyc", "field": "regulator", "value": "Bermuda Monetary Authority", "status": "confirmed", "source_url": "https://www.circle.com/en/usyc", "retrieved_at": "2026-12-08" },
+    { "product_id": "usyc", "field": "redemption_route", "value": "24/7 via Teller contract per Hashnote docs; RWA.xyz shows banking days 9am-2pm ET", "status": "conflicting", "source_url": "https://usyc.docs.hashnote.com/overview/subscription-and-redemption", "retrieved_at": "2026-12-08" },
+
+    { "product_id": "ustb", "field": "eligibility", "value": ["us_accredited","us_qualified_purchaser"], "status": "unconfirmed", "scope": "Superstate page says qualified purchasers; RWA.xyz says accredited and qualified", "source_url": "https://app.rwa.xyz/assets/USTB", "retrieved_at": "2026-12-08" },
+    { "product_id": "ustb", "field": "fee_pct", "value": 0.15, "unit": "pct/yr", "scope": "first 25M USD; 0.05% above", "status": "confirmed", "source_url": "https://docs.superstate.com/investors/tokenized-funds/ustb/income-fees-and-yield", "retrieved_at": "2026-12-08" },
+    { "product_id": "ustb", "field": "min_in_usd", "value": 100000, "unit": "USD", "status": "unconfirmed", "source_url": "https://docs.usual.money/resources-and-ecosystem/fact-sheets/collateral-assets/ustb-superstate", "retrieved_at": "2026-12-08" },
+    { "product_id": "ustb", "field": "min_out_usd", "value": 0, "unit": "USD", "status": "confirmed", "source_url": "https://rwa.xyz/assets/USTB", "retrieved_at": "2026-12-08" }
+  ],
+  "twin_metrics": [
+    { "twin_id": "sgov", "metric": "expense_ratio_pct", "value": 0.09, "source_url": "https://www.ishares.com/SGOV", "as_of": "2026-11-20" },
+    { "twin_id": "sgov", "metric": "sec_yield_30d_pct", "value": 3.89, "is_net": true, "source_url": "https://www.ishares.com/SGOV", "as_of": "2026-11-19" }
+  ]
+}
