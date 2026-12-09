@@ -277,3 +277,17 @@ details[open]::details-content { block-size: auto; }
   details::details-content { transition: none; } .ghost { display: none; }
   ::view-transition-old(root), ::view-transition-new(root), ::view-transition-group(*) { animation: none; }
 }
+/* bug fixes: gate arms stay inside the gate; ride fits a phone screen */
+.gates li { overflow: hidden; }
+.gates li.open .bar { transform: rotate(-62deg); }
+@media (max-width: 860px) {
+  .scene { width: calc(100% - 32px); }
+  .big { font-size: clamp(40px, 11vw, 64px); margin-bottom: 8px; }
+  .lede { font-size: 16px; margin-bottom: 16px; }
+  .ticket { padding: 10px 0 10px 14px; margin-bottom: 18px; } .t-who { font-size: 28px; } .t-stub { padding: 0 12px; margin-left: 12px; font-size: 14px; } .t-stub b { font-size: 26px; }
+  .gates { row-gap: 14px; } .gates li { height: 70px; padding-top: 74px; border-width: 5px; } .gates .bar { top: 32px; height: 6px; } .gates b { font-size: 20px; } .gates small { font-size: 12px; }
+  .portal-frame { width: calc(72vw + var(--k) * 28vw); height: calc(44vh + var(--k) * 56vh); }
+  .tags li { padding: 34px 16px 14px; } .tag-v { font-size: 17px; } .rubber { font-size: 26px; top: 60%; border-width: 4px; }
+  .ghost { font-size: 22vh; }
+  .line { height: 170px; } .stop .sign { font-size: 13px; padding: 4px 4px; } .stop { width: 60px; } .train { top: 88px; } .track { top: 132px; } .stop .pole { height: 70px; }
+}
