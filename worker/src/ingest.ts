@@ -38,3 +38,28 @@ export function parsePools(pools: Pool[], fetchedAt: string): MetricRow[] {
   }
   return rows;
 }
+
+// ---- Ethereum holder counts (Blockscout, keyless). One chain only: a lower bound, never fed to the LOW_HOLDERS flag. ----
+export const BLOCKSCOUT = 'https://eth.blockscout.com';
+export const ETH_TOKENS: Record<string, string[]> = {
+  buidl: ['0x7712c34205737192402172409a8F7ccef8aA2AEc', '0x6a9DA2D710BB9B700acde7Cb81F10F1fF8C89041'], // BUIDL and BUIDL-I share classes
+  usdy: ['0x96F6eF951840721AdBF46Ac996b59E0235CB985C'],
+  ousg: ['0x1B19C19393e2d034D8Ff31ff34c81252FcBbee92'],
+  ustb: ['0x43415eB6ff9DB7E26A15b704e7A3eDCe97d31C4e'],
+  usyc: ['0x136471a34f6ef19fE571EFFC1CA711fdb8E49f2b'],
+};
+
+export interface HolderRow { product_id: string; metric: 'holders_ethereum'; value: number; source: string; source_url: string; fetched_at: string }
+
+/** counts: product id -> holder counts per contract (Blockscout returns them as strings). Skips products with any bad count. */
+export function parseHolders(counts: Record<string, (string | number | null | undefined)[]>, fetchedAt: string): HolderRow[] {
+  const rows: HolderRow[] = [];
+  for (const [id, list] of Object.entries(counts)) {
+    const nums = list.map(c => (c === null || c === undefined || c === '' ? NaN : Number(c)));
+    if (!nums.length || nums.some(n => !Number.isFinite(n) || n < 0)) continue;
+    const classes = nums.length > 1 ? `; sum of ${nums.length} share-class contracts, wallets in more than one counted twice` : '';
+    rows.push({ product_id: id, metric: 'holders_ethereum', value: nums.reduce((a, b) => a + b, 0),
+      source: `blockscout-ethereum${classes}`, source_url: `${BLOCKSCOUT}/token/${ETH_TOKENS[id]?.[0] ?? ''}`, fetched_at: fetchedAt });
+  }
+  return rows;
+}

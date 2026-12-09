@@ -1,4 +1,4 @@
-import { parsePools, POOLS_URL, type Pool } from './ingest';
+import { parsePools, parseHolders, POOLS_URL, ETH_TOKENS, BLOCKSCOUT, type Pool } from './ingest';
 import { toProductInput, twinYieldFrom, type FactRow, type MetricRowDb, type TwinMetricRow } from '../../src/engine/adapt';
 import { computeVerdict } from '../../src/engine/verdict';
 import type { Persona } from '../../src/engine/types';
@@ -8,11 +8,29 @@ const PERSONAS: Persona[] = ['us_retail', 'us_accredited', 'us_qualified_purchas
 export interface Env { DB: D1Database }
 
 async function ingest(env: Env): Promise<number> {
-  const res = await fetch(POOLS_URL);
-  if (!res.ok) throw new Error(`DefiLlama ${res.status}`);
-  const pools = ((await res.json()) as { data: Pool[] }).data;
-  const rows = parsePools(pools, new Date().toISOString());
-  if (rows.length === 0) throw new Error('no rows parsed; refusing to write');
+  const fetchedAt = new Date().toISOString();
+  const rows: { product_id: string; metric: string; value: number; source: string; source_url: string; fetched_at: string }[] = [];
+  const errors: string[] = [];
+
+  try {
+    const res = await fetch(POOLS_URL);
+    if (!res.ok) throw new Error(`DefiLlama ${res.status}`);
+    rows.push(...parsePools(((await res.json()) as { data: Pool[] }).data, fetchedAt));
+  } catch (e) { errors.push(String(e)); }
+
+  try {
+    const counts: Record<string, (string | null)[]> = {};
+    await Promise.all(Object.entries(ETH_TOKENS).map(async ([id, addrs]) => {
+      counts[id] = await Promise.all(addrs.map(async a => {
+        const r = await fetch(`${BLOCKSCOUT}/api/v2/tokens/${a}`);
+        if (!r.ok) return null;
+        return ((await r.json()) as { holders_count?: string }).holders_count ?? null;
+      }));
+    }));
+    rows.push(...parseHolders(counts, fetchedAt));
+  } catch (e) { errors.push(String(e)); }
+
+  if (rows.length === 0) throw new Error('no rows parsed; refusing to write: ' + errors.join('; '));
   await env.DB.batch(rows.map(r =>
     env.DB.prepare('INSERT OR IGNORE INTO metrics (product_id, metric, value, source, source_url, fetched_at) VALUES (?,?,?,?,?,?)')
       .bind(r.product_id, r.metric, r.value, r.source, r.source_url, r.fetched_at)));

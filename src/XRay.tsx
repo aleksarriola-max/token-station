@@ -41,6 +41,7 @@ export default function XRay({ id, persona, lens }: { id: string; persona: Perso
   const ym = yieldMath(facts, twin)
   const apyDl = metric('apy_defillama')
   const holders = metric('holders')
+  const holdersEth = metric('holders_ethereum')
   const aum = metric('aum_usd')
   const bizOnly = factsFor(facts, 'redemption_business_days_only').some(f => parseVal(f.value) === true)
   const routeDisputed = factsFor(facts, 'redemption_route').some(f => f.status === 'conflicting')
@@ -74,9 +75,10 @@ export default function XRay({ id, persona, lens }: { id: string; persona: Perso
         {twin.filter(t => t.metric === 'sec_yield_30d_pct').map(t => <Row key={t.metric} label="SGOV 30-day SEC yield (net)">{t.value}% <Src url={t.source_url} date={t.as_of} /></Row>)}
         <Row label="Yield history"><span className="na">Chart appears once enough daily snapshots are stored.</span></Row>
       </dl> },
-    { n: 4, title: 'Liquidity', answer: holders ? `${Math.round(holders.value).toLocaleString('en-US')} holders` : 'Holder count not fetched yet',
+    { n: 4, title: 'Liquidity', answer: holders ? `${Math.round(holders.value).toLocaleString('en-US')} holders` : holdersEth ? `${Math.round(holdersEth.value).toLocaleString('en-US')} holders on Ethereum (other chains not counted)` : 'Holder count not fetched yet',
       body: <dl>
-        {holders ? <Row label="Holders">{Math.round(holders.value).toLocaleString('en-US')} <Src url={holders.source_url} date={holders.fetched_at} /></Row> : <Unknown label="Holders" />}
+        {holdersEth && <Row label="Holders on Ethereum">{Math.round(holdersEth.value).toLocaleString('en-US')} <span className="na">lower bound for this chain only; {holdersEth.source.replace('blockscout-ethereum', 'Blockscout')}</span> <Src url={holdersEth.source_url} date={holdersEth.fetched_at} /></Row>}
+        {holders ? <Row label="Holders">{Math.round(holders.value).toLocaleString('en-US')} <Src url={holders.source_url} date={holders.fetched_at} /></Row> : <Row label="Holders (all chains)"><span className="na">Not established yet</span></Row>}
         {aum ? <Row label="Size">{usd(aum.value)} <Src url={aum.source_url} date={aum.fetched_at} /></Row> : <Unknown label="Size" />}
         {aum && holders && holders.value > 0 && <Row label="Average holding">{usd(aum.value / holders.value)}</Row>}
         <Unknown label="Daily transfer volume" /><Unknown label="Secondary market" /><Unknown label="Collateral use" />

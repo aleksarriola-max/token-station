@@ -26,3 +26,16 @@ describe('parsePools', () => {
     expect(rows[0].source_url).toContain('yields.llama.fi');
   });
 });
+
+import { parseHolders } from './ingest';
+describe('parseHolders', () => {
+  it('parses string counts and sums share classes with a caveat in the source', () => {
+    const rows = parseHolders({ buidl: ['55', '10'], usdy: ['1385'] }, T);
+    expect(rows.find(r => r.product_id === 'buidl')).toMatchObject({ value: 65, metric: 'holders_ethereum' });
+    expect(rows.find(r => r.product_id === 'buidl')?.source).toContain('counted twice');
+    expect(rows.find(r => r.product_id === 'usdy')?.value).toBe(1385);
+  });
+  it('skips a product when any contract count is missing or invalid', () => {
+    expect(parseHolders({ ousg: ['52', null], ustb: ['abc'], usyc: ['24'] }, T).map(r => r.product_id)).toEqual(['usyc']);
+  });
+});
