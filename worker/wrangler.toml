@@ -1,0 +1,11 @@
+name = "token-station-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+[triggers]
+crons = ["0 11 * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "token-station"
+database_id = "9700022b-9bb5-4f2c-b8a1-efd8e858e6b9"
