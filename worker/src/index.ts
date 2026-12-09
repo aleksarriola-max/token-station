@@ -12,9 +12,10 @@ async function ingest(env: Env): Promise<{ rows: number; errors: string[] }> {
   const rows: { product_id: string; metric: string; value: number; source: string; source_url: string; fetched_at: string }[] = [];
   const errors: string[] = [];
   let treasuryOk = false;
+  const HDRS = { 'User-Agent': 'token-station/1.0 (read-only educational tool; +https://token-station.aleksarriola.workers.dev)', Accept: '*/*' };
 
   try {
-    const res = await fetch(POOLS_URL);
+    const res = await fetch(POOLS_URL, { headers: HDRS });
     if (!res.ok) throw new Error(`DefiLlama ${res.status}`);
     rows.push(...parsePools(((await res.json()) as { data: Pool[] }).data, fetchedAt));
   } catch (e) { errors.push(String(e)); }
@@ -23,12 +24,14 @@ async function ingest(env: Env): Promise<{ rows: number; errors: string[] }> {
     const counts: Record<string, (string | null)[]> = {};
     await Promise.all(Object.entries(ETH_TOKENS).map(async ([id, addrs]) => {
       counts[id] = await Promise.all(addrs.map(async a => {
-        const r = await fetch(`${BLOCKSCOUT}/api/v2/tokens/${a}`);
-        if (!r.ok) return null;
+        const r = await fetch(`${BLOCKSCOUT}/api/v2/tokens/${a}`, { headers: HDRS });
+        if (!r.ok) { errors.push(`Blockscout ${id} ${r.status}`); return null; }
         return ((await r.json()) as { holders_count?: string }).holders_count ?? null;
       }));
     }));
-    rows.push(...parseHolders(counts, fetchedAt));
+    const hr = parseHolders(counts, fetchedAt);
+    if (hr.length === 0 && !errors.some(e => e.startsWith('Blockscout'))) errors.push('Blockscout returned no usable holder counts');
+    rows.push(...hr);
   } catch (e) { errors.push(String(e)); }
 
   // Treasury bill reference rates (a context line in Lens 3, never ranked).
@@ -38,10 +41,12 @@ async function ingest(env: Env): Promise<{ rows: number; errors: string[] }> {
     const prev = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
     let found: { ym: string; r: NonNullable<ReturnType<typeof parseTreasury>> } | null = null;
     for (const m of [ym(now), ym(prev)]) {
-      const res = await fetch(treasuryUrl(m));
-      if (!res.ok) continue;
-      const r = parseTreasury(await res.text());
+      const res = await fetch(treasuryUrl(m), { headers: HDRS });
+      if (!res.ok) { errors.push(`Treasury ${m} ${res.status}`); continue; }
+      const body = await res.text();
+      const r = parseTreasury(body);
       if (r) { found = { ym: m, r }; break; }
+      errors.push(`Treasury ${m} parsed 0 entries (${body.length} bytes, ${body.includes('<entry') ? 'has' : 'no'} entry tags)`);
     }
     if (!found) throw new Error('Treasury feed had no usable entry');
     const url = treasuryPage(found.ym);
