@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { OUTCOME_LABEL, PERSONAS, hashFor, type Extras, type Persona, type ProductDto, type VerdictDto } from './api'
-import { STATUS_MARK, host, show, type Fact, type FactStatus } from './xray'
+import { STATUS_MARK, fieldLabel, host, show, type Fact, type FactStatus } from './xray'
 import { prefersReducedMotion } from './motion'
 
 type Row = { product: ProductDto; verdict: VerdictDto }
@@ -66,7 +66,7 @@ export function Ride({ persona, extras }: { persona: Persona; extras: Extras }) 
       .then(pairs => setRows(Object.fromEntries(pairs))).catch(() => setRows({}))
     fetch('/api/verdicts?persona=non_us_institution&collateral=1').then(r => r.json()).then((x: Row[]) => setExample(x.find(r => r.verdict.outcome === 'YES') ?? x[0] ?? null)).catch(() => {})
     fetch('/api/facts').then(r => r.json()).then((fs: (Fact & { product_id: string })[]) => {
-      const pick = (s: FactStatus) => fs.find(f => f.status === s && show(f).length < 70 && show(f) !== 'Not established')
+      const pick = (s: FactStatus) => fs.find(f => f.status === s && show(f).length < 44 && show(f) !== 'Not established')
       setTags((['confirmed', 'unconfirmed', 'conflicting'] as FactStatus[]).map(pick).filter((f): f is Fact & { product_id: string } => !!f))
     }).catch(() => {})
   }, [])
@@ -144,7 +144,7 @@ export function Ride({ persona, extras }: { persona: Persona; extras: Extras }) 
             const hit = p > 0.35 + i * 0.15
             return (
               <li key={i} style={{ transform: `translateY(${(1 - drop) * -120}%) rotate(${(i - 1) * 3}deg)`, opacity: drop }}>
-                <span className="tag-k">{f.product_id.toUpperCase()} · {f.field.replace(/_/g, ' ')}</span>
+                <span className="tag-k">{f.product_id.toUpperCase()}, {fieldLabel(f.field)}</span>
                 <span className="tag-v">{show(f)}</span>
                 <span className="tag-s"><a href={f.source_url} target="_blank" rel="noreferrer">{host(f.source_url)}</a>, {f.retrieved_at.slice(0, 10)}</span>
                 <span className={`rubber ${f.status} ${hit ? 'hit' : ''}`}>{STATUS_MARK[f.status].label}</span>
