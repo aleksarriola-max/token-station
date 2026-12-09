@@ -48,7 +48,7 @@ function Rail() {
     on(); window.addEventListener('scroll', on, { passive: true }); return () => window.removeEventListener('scroll', on)
   }, [])
   return (
-    <nav className="rail" aria-label="Chapters">
+    <nav className={`rail ${state.at === CHAPTERS.length - 1 ? 'gone' : ''}`} aria-label="Chapters">
       <div className="rail-line"><div className="rail-fill" style={{ height: `${state.p * 100}%` }} /></div>
       <ol>{CHAPTERS.map((c, i) => <li key={c.id} className={i < state.at ? 'passed' : i === state.at ? 'here' : ''}><a href={`#/ride`} onClick={e => { e.preventDefault(); document.getElementById(c.id)?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' }) }}>{c.name}</a></li>)}</ol>
     </nav>

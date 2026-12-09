@@ -233,3 +233,4 @@ html, body { overflow-x: clip; }
 .board-title { font-family: var(--sign); font-weight: 700; font-size: clamp(44px, 8vw, 76px); line-height: .92; letter-spacing: -0.01em; margin: 18px 0 10px; }
 .ride-cue a { display: inline-block; margin-top: 6px; font-size: 14px; }
 .board-wrap .nav-links .linkbtn { font-size: inherit; }
+.rail { transition: opacity .3s; } .rail.gone { opacity: 0; pointer-events: none; }

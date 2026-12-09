@@ -39,10 +39,11 @@ function Overview({ persona, extras }: { persona: Persona; extras: Extras }) {
   const [items, setItems] = useState<Item[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const q = apiQuery(persona, extras)
+  const [toBoard] = useState(() => { const go = !firstView; firstView = false; return go })
   useEffect(() => {
-    if (firstView) { firstView = false; return }
-    requestAnimationFrame(() => document.getElementById('board')?.scrollIntoView())
-  }, [])
+    // jump to the board when returning from another page; repeat once the list has loaded and the page is full height
+    if (toBoard) requestAnimationFrame(() => document.getElementById('board')?.scrollIntoView())
+  }, [toBoard, items === null])
 
   useEffect(() => {
     setItems(null); setError(null)
