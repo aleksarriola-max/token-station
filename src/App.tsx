@@ -3,6 +3,8 @@ import './App.css'
 import { OUTCOME_LABEL, apiQuery, hashFor, parseHash, usd, viewHash, type Extras, type Persona } from './api'
 import XRay from './XRay'
 import { Compare, Changes } from './Compare'
+import { Matrix } from './Matrix'
+import { Methodology } from './Methodology'
 import { Controls, CopyLink, Page, PersonaNav } from './Shell'
 import { INSTITUTION, fieldLabel } from './xray'
 
@@ -19,6 +21,8 @@ export default function App() {
   useEffect(() => { const f = () => setRoute(parseHash(location.hash)); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
   const extras: Extras = { budget: route.budget, collateral: route.collateral }
   if (route.view === 'compare') return <Page title="Compare · Token Station"><Compare persona={route.persona} extras={extras} /></Page>
+  if (route.view === 'matrix') return <Page title="What changes my answer · Token Station"><Matrix persona={route.persona} extras={extras} /></Page>
+  if (route.view === 'methodology') return <Page title="How it works · Token Station"><Methodology persona={route.persona} extras={extras} /></Page>
   if (route.view === 'changes') return <Page title="What changed · Token Station"><Changes persona={route.persona} /></Page>
   if (route.id) return <Page title={`${route.id.toUpperCase()} X-ray · Token Station`}><XRay id={route.id} persona={route.persona} lens={route.lens} extras={extras} /></Page>
   return <Page title="Token Station: six tokenized Treasuries, one honest verdict"><Overview persona={route.persona} extras={extras} /></Page>
@@ -44,7 +48,7 @@ function Overview({ persona, extras }: { persona: Persona; extras: Extras }) {
         <p className="sub">Six tokenized Treasury products, one rule-based verdict each, against the plain Treasury ETF (SGOV). Pick who you are; every number shows its source and date.</p>
         <PersonaNav persona={persona} make={p => hashFor(null, p, null, extras)} />
         <Controls persona={persona} id={null} extras={extras} institution={INSTITUTION.includes(persona)} />
-        <p className="muted"><a href={viewHash('compare', persona, extras)}>Compare all six side by side →</a> · <a href={viewHash('changes', persona, extras)}>What changed →</a> · <CopyLink /></p>
+        <p className="muted"><a href={viewHash('compare', persona, extras)}>Compare all six side by side →</a> · <a href={viewHash('matrix', persona, extras)}>What changes my answer →</a> · <a href={viewHash('changes', persona, extras)}>What changed →</a> · <a href={viewHash('methodology', persona, extras)}>How it works →</a> · <CopyLink /></p>
       </header>
 
       {error && <p className="err" role="alert">Could not load verdicts ({error}).</p>}

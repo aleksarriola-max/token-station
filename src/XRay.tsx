@@ -1,13 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { OUTCOME_LABEL, PERSONAS, apiQuery, hashFor, usd, type Extras, type Persona, type ProductDetail } from './api'
-import { INSTITUTION, MIN_HISTORY_POINTS, factsFor, fieldLabel, sparkPoints, feeDrag, feeMultiple, gapOverYears, RULE_INFO, host, parseVal, provenance, show, yieldMath, type Fact } from './xray'
+import { INSTITUTION, MIN_HISTORY_POINTS, factsFor, fieldLabel, sparkPoints, feeDrag, feeMultiple, gapOverYears, RULE_INFO, host, oldestInput, parseVal, provenance, show, yieldMath, type Fact } from './xray'
 import { Controls, CopyLink, PersonaNav, PrintButton } from './Shell'
 import { plainLine } from './plain'
+import { StatusMark } from './Status'
 
 const Src = ({ url, date }: { url: string; date: string }) => (
   <span className="src"><a href={url} target="_blank" rel="noreferrer">{host(url)}</a> · {date.slice(0, 10)}</span>
 )
-const Badge = ({ s }: { s: Fact['status'] }) => (s === 'confirmed' ? null : <span className={`badge ${s}`}>{s}</span>)
+const Badge = ({ s }: { s: Fact['status'] }) => <StatusMark s={s} />
 const Row = ({ label, children }: { label: string; children: ReactNode }) => (
   <div className="row"><dt>{label}</dt><dd>{children}</dd></div>
 )
@@ -74,6 +75,7 @@ export default function XRay({ id, persona, lens, extras }: { id: string; person
   const topFee = fees.length ? Math.max(...fees) : null
   const minIn = factsFor(facts, 'min_in_usd')[0]
   const ym = yieldMath(facts, twin)
+  const oldest = oldestInput(provenance(facts, metrics))
   const apyDl = metric('apy_defillama')
   const tbill1 = twin.find(t => t.metric === 'tbill_1m_cmt_pct')
   const tbill3 = twin.find(t => t.metric === 'tbill_3m_cmt_pct')
@@ -180,12 +182,12 @@ export default function XRay({ id, persona, lens, extras }: { id: string; person
           <summary>How we know</summary>
           <table className="prov"><thead><tr><th>Input</th><th>Value</th><th>Source</th></tr></thead><tbody>
             {provenance(facts, metrics).map((r, i) => (
-              <tr key={i}><td>{r.input}</td><td>{r.value} {r.status !== 'confirmed' && r.status !== 'metric' && r.status !== 'missing' ? <span className={`badge ${r.status}`}>{r.status}</span> : null}</td>
+              <tr key={i}><td>{r.input}</td><td>{r.value} {r.status !== 'metric' && r.status !== 'missing' ? <StatusMark s={r.status} /> : null}</td>
                 <td>{r.source_url && r.date ? <Src url={r.source_url} date={r.date} /> : <span className="na">no source yet</span>}</td></tr>))}
           </tbody></table>
           <p className="meta">Your inputs: amount {extras.budget ? usd(extras.budget) : 'not given'}; collateral need {extras.collateral ? 'yes' : 'not stated'}.</p>
         </details>
-        <p className="meta">Rules v{verdict.ruleVersion}. Same inputs always give the same verdict.</p>
+        <p className="meta">Rules v{verdict.ruleVersion}. Same inputs always give the same verdict.{oldest ? <> Oldest input checked {oldest}.</> : null} <a href="#/methodology">How this works →</a></p>
       </section>
 
       {lenses.map(l => (

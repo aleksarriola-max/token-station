@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { show, feeMultiple, yieldMath, gapOverYears, type Fact } from './xray'
+import { parseHash, viewHash } from './api'
+import { show, feeMultiple, yieldMath, gapOverYears, oldestInput, STATUS_MARK, type Fact } from './xray'
 const f = (field: string, value: unknown, unit: string | null = null): Fact =>
   ({ field, value: JSON.stringify(value), unit, scope: null, status: 'confirmed', source_url: 'https://a.b/c', retrieved_at: '2026-12-08' })
 describe('xray helpers', () => {
@@ -23,7 +24,6 @@ describe('xray helpers', () => {
   })
 })
 
-import { parseHash } from './api'
 describe('parseHash views', () => {
   it('routes compare and changes', () => {
     expect(parseHash('#/compare?persona=us_accredited')).toMatchObject({ view: 'compare', persona: 'us_accredited', id: null })
@@ -48,4 +48,27 @@ describe('sparkPoints', () => {
 describe('gapOverYears', () => {
   it('scales a constant gap by years', () => expect(gapOverYears(50000, 0.1, [1, 3])).toEqual([{ years: 1, dollars: 50 }, { years: 3, dollars: 150 }]))
   it('keeps the sign of a negative gap', () => expect(gapOverYears(10000, -0.25, [2])[0].dollars).toBe(-50))
+})
+
+describe('oldestInput', () => {
+  it('picks the earliest date and ignores missing ones', () => expect(oldestInput([{ date: '2026-12-09' }, { date: null }, { date: '2026-12-01' }])).toBe('2026-12-01'))
+  it('is null when nothing has a source', () => expect(oldestInput([{ date: null }])).toBeNull())
+})
+
+describe('status marks', () => {
+  it('pair a symbol with a word, so colour is never the only signal', () => {
+    for (const m of Object.values(STATUS_MARK)) { expect(m.symbol.length).toBeGreaterThan(0); expect(m.label.length).toBeGreaterThan(3) }
+  })
+})
+
+describe('new views', () => {
+  it('parses the matrix and methodology routes', () => {
+    expect(parseHash('#/matrix?persona=us_retail&budget=5000').view).toBe('matrix')
+    expect(parseHash('#/methodology').view).toBe('methodology')
+  })
+  it('round-trips the amount and collateral setting in the matrix link', () => {
+    const h = viewHash('matrix', 'non_us_institution', { budget: 25000, collateral: true })
+    const r = parseHash(h)
+    expect(r.view).toBe('matrix'); expect(r.budget).toBe(25000); expect(r.collateral).toBe(true)
+  })
 })

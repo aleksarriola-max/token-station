@@ -1,0 +1,57 @@
+import { useEffect, useState } from 'react'
+import { OUTCOME_LABEL, PERSONAS, hashFor, viewHash, type Extras, type Persona, type ProductDto, type VerdictDto } from './api'
+import { Controls, CopyLink } from './Shell'
+
+type Row = { product: ProductDto; verdict: VerdictDto }
+type ByPersona = Partial<Record<Persona, Row[]>>
+
+/** Every product's verdict for every investor type on one screen, using the same amount and collateral setting. */
+export function Matrix({ persona, extras }: { persona: Persona; extras: Extras }) {
+  const [data, setData] = useState<ByPersona | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  useEffect(() => {
+    setData(null); setErr(null)
+    const qs = (p: Persona) => `persona=${p}` + (extras.budget ? `&budget=${extras.budget}` : '') + (extras.collateral ? '&collateral=1' : '')
+    Promise.all(PERSONAS.map(p => fetch(`/api/verdicts?${qs(p.id)}`).then(r => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))).then((rows: Row[]) => [p.id, rows] as const))))
+      .then(pairs => setData(Object.fromEntries(pairs) as ByPersona)).catch(e => setErr(String(e.message ?? e)))
+  }, [extras.budget, extras.collateral])
+
+  const products = data?.[PERSONAS[0].id]?.map(r => r.product) ?? []
+  return (
+    <>
+      <p><a href={hashFor(null, persona, null, extras)}>← All products</a> · <CopyLink /></p>
+      <h1>What changes my answer</h1>
+      <p className="sub">Every product's verdict for every investor type, with the same amount and collateral setting. Change either below and all {products.length || 'six'} rows update. Open a cell for the rules and sources behind it.</p>
+      <Controls persona={persona} id={null} extras={extras} institution view="matrix" />
+      {err && <p className="err" role="alert">Could not load ({err}).</p>}
+      {!data && !err && <p className="muted">Loading…</p>}
+      {data && (
+        <div className="matrix-wrap">
+          <table className="matrix">
+            <caption className="sr">Verdict by product and investor type</caption>
+            <thead><tr><th scope="col">Product</th>{PERSONAS.map(p => <th scope="col" key={p.id}>{p.label}</th>)}</tr></thead>
+            <tbody>
+              {products.map(pr => (
+                <tr key={pr.id}>
+                  <th scope="row">{pr.symbols[0]}<br /><span className="muted">{pr.issuer}</span></th>
+                  {PERSONAS.map(p => {
+                    const v = data[p.id]?.find(r => r.product.id === pr.id)?.verdict
+                    if (!v) return <td key={p.id}><span className="na">No data</span></td>
+                    return (
+                      <td key={p.id}>
+                        <a className={`pill ${v.outcome}`} href={hashFor(pr.id, p.id, null, extras)} aria-label={`${pr.symbols[0]} for ${p.label}: ${OUTCOME_LABEL[v.outcome]}. Open details.`}>{OUTCOME_LABEL[v.outcome]}</a>
+                        <div className="muted rules">{v.reasons.map(r => r.rule.split('_')[0]).join(' ')}{v.flags.length ? ` · ${v.flags.length} flag${v.flags.length > 1 ? 's' : ''}` : ''}</div>
+                      </td>
+                    )
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="muted">The collateral box applies to the institution columns only. <a href={viewHash('compare', persona, extras)}>Compare facts side by side →</a> · <a href="#/methodology">How the rules work →</a></p>
+      <footer>Educational tool. Not investment advice. Yields move with rates; nothing here is guaranteed.</footer>
+    </>
+  )
+}

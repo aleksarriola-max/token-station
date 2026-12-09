@@ -86,3 +86,10 @@ main:focus { outline: none; }
   .card, .hero, section { break-inside: avoid; }
   footer { display: block; }
 }
+.badge.confirmed { color: var(--accent); } .badge.unconfirmed { color: #fbbf24; } .badge.conflicting { color: #fb923c; border-color: #fb923c; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--muted); margin: 8px 0 16px; } .legend .badge { margin-left: 0; }
+.matrix-wrap { overflow-x: auto; margin: 16px 0; } .matrix { border-collapse: collapse; width: 100%; min-width: 760px; font-size: 13px; }
+.matrix th, .matrix td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; } .matrix thead th { color: var(--muted); font-weight: 500; }
+.matrix .pill { display: inline-block; text-decoration: none; } .matrix .rules { font-size: 11px; margin-top: 4px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.rules-list li { margin: 6px 0; }

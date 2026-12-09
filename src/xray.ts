@@ -105,7 +105,20 @@ export const RULE_INFO: Record<string, { checks: string; changes: string }> = {
   R1_ELIGIBILITY: { checks: 'Whether your investor type is allowed to buy this product at all.', changes: 'A different investor type, or the issuer opening the product to more buyers.' },
   R2_MINIMUM: { checks: 'Whether your amount meets the product minimum.', changes: 'A larger amount, or a lower minimum.' },
   R3_COST_NO_BENEFIT: { checks: 'Whether the product costs more than SGOV without a verified benefit and without a higher comparable yield.', changes: 'A verified benefit (24/7 redemption, collateral use, registered fund on-chain) or a lower fee.' },
-  R4_YES_INSTITUTION: { checks: 'For institutions: collateral use and 24/7 redemption are both verified.', changes: 'Unticking the collateral box, or either benefit losing its verification.' },
+  R4_YES_INSTITUTION: { checks: 'For institutions that need 24/7 collateral: the product has verified collateral use or verified 24/7 redemption.', changes: 'Unticking the collateral box, or both benefits losing their verification.' },
   R5_YES_RETAIL: { checks: 'For individuals: the product is a registered fund held on-chain.', changes: 'The registration status changing.' },
   R6_DEFAULT: { checks: 'None of the rules above found a clear reason to choose or avoid the product.', changes: 'A verified benefit, a comparable higher yield, or a lower fee.' },
+}
+
+export type FactStatus = 'confirmed' | 'unconfirmed' | 'conflicting'
+/** Status as symbol + word, so meaning never rests on colour alone. */
+export const STATUS_MARK: Record<FactStatus, { symbol: string; label: string; help: string }> = {
+  confirmed: { symbol: '✓', label: 'confirmed', help: 'Read from the issuer or another primary source.' },
+  unconfirmed: { symbol: '?', label: 'unconfirmed', help: 'Seen only on a third-party page, or not re-checked.' },
+  conflicting: { symbol: '⚠', label: 'conflicting', help: 'Sources disagree; the value shown is the best-supported one.' },
+}
+/** Oldest retrieval date among inputs that have a source. Null when no input has one. */
+export function oldestInput(rows: { date: string | null }[]): string | null {
+  const ds = rows.map(r => r.date).filter((d): d is string => !!d).sort()
+  return ds[0] ?? null
 }

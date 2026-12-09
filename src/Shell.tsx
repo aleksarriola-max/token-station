@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { PERSONAS, hashFor, type Extras, type Persona } from './api'
+import { PERSONAS, hashFor, viewHash, type Extras, type Persona } from './api'
 import { freshness, sourceStatus, type Freshness, type Health, type SourceRow } from './health'
 
 export function FreshnessBanner() {
@@ -22,8 +22,8 @@ export function FreshnessBanner() {
 }
 
 /** Budget and collateral. Both are optional; the verdict says what it could not use. */
-export function Controls({ persona, id, extras, institution }: { persona: Persona; id: string | null; extras: Extras; institution: boolean }) {
-  const go = (e: Extras) => { location.hash = hashFor(id, persona, null, e) }
+export function Controls({ persona, id, extras, institution, view }: { persona: Persona; id: string | null; extras: Extras; institution: boolean; view?: 'matrix' }) {
+  const go = (e: Extras) => { location.hash = view ? viewHash(view, persona, e) : hashFor(id, persona, null, e) }
   return (
     <form className="controls" onSubmit={e => e.preventDefault()}>
       <label>Amount you could invest (optional)

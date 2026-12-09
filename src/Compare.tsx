@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { OUTCOME_LABEL, PERSONAS, apiQuery, hashFor, usd, viewHash, type Extras, type Persona, type ProductDto, type VerdictDto } from './api'
 import { INSTITUTION, factsFor, host, parseVal, show, type Fact, type Metric, type TwinRow } from './xray'
 import { Controls, CopyLink, PersonaNav } from './Shell'
+import { StatusMark, StatusLegend } from './Status'
 
 interface CompareData { twin: (TwinRow)[]; items: { product: ProductDto; verdict: VerdictDto; facts: Fact[]; metrics: Metric[] }[] }
 
@@ -15,7 +16,7 @@ function factCell(facts: Fact[], field: string): ReactNode {
   if (!fs.length) return <NA />
   return fs.map((f, i) => (
     <div key={i}>{f.scope ? <span className="muted">{f.scope}: </span> : null}{show(f)}
-      {f.status !== 'confirmed' && <span className={`badge ${f.status}`}>{f.status}</span>}
+      <StatusMark s={f.status} />
       <br /><Src url={f.source_url} date={f.retrieved_at} /></div>
   ))
 }
@@ -64,6 +65,7 @@ export function Compare({ persona, extras }: { persona: Persona; extras: Extras 
       <p><a href={hashFor(null, persona, null, extras)}>← All products</a> · <CopyLink /></p>
       <h1>Compare</h1>
       <p className="sub">Every cell shows its source and date. A blank means we have not established it yet, not that it is zero.</p>
+      <StatusLegend />
       <PersonaNav persona={persona} make={p => viewHash('compare', p, extras)} />
       <Controls persona={persona} id={null} extras={extras} institution={INSTITUTION.includes(persona)} />
       {err && <p className="err" role="alert">Could not load ({err}).</p>}
