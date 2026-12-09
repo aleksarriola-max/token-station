@@ -85,7 +85,8 @@ export function parseTreasury(xml: string): TreasuryRates | null {
 
 export interface ChangeRow { id: number; product_id: string; field: string; old_value: string | null; new_value: string | null; source_url: string | null; changed_at: string }
 const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-const brief = (v: string | null) => (v === null ? 'none' : v.length > 120 ? v.slice(0, 117) + '...' : v)
+const plain = (v: unknown): string => v === null || v === undefined || v === '' ? 'not established' : Array.isArray(v) ? v.map(plain).join(', ') : typeof v === 'boolean' ? (v ? 'yes' : 'no') : typeof v === 'object' ? JSON.stringify(v) : String(v)
+const brief = (raw: string | null) => { if (raw === null) return 'none'; let v: unknown = raw; try { v = JSON.parse(raw) } catch { /* plain text */ } const t = plain(v); return t.length > 120 ? t.slice(0, 117) + '...' : t }
 /** RSS 2.0 for the changes table. Read-only; no accounts. */
 export function changesRss(rows: ChangeRow[], site: string): string {
   const items = rows.map(r => {

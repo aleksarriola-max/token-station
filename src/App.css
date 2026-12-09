@@ -299,3 +299,4 @@ details[open]::details-content { block-size: auto; }
 }
 @keyframes thump-m { to { opacity: .9; transform: rotate(-5deg) scale(1); } }
 @media (prefers-reduced-motion: reduce) and (max-width: 860px) { .rubber { transform: rotate(-5deg); } }
+.feed li { overflow-wrap: anywhere; }

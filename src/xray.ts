@@ -131,3 +131,28 @@ export const FLAG_LABEL: Record<string, string> = {
   LOW_HOLDERS: 'Few holders', BUSINESS_DAYS_ONLY: 'Business days only', STALE_DATA: 'Stale data',
   SOURCES_DISAGREE: 'Sources disagree', YIELD_NOT_COMPARABLE: 'Yield not comparable',
 }
+
+/** A stored value as words: lists joined, strings unquoted, booleans as yes/no, null as not established. */
+export function plainValue(v: unknown): string {
+  if (v === null || v === undefined || v === '') return 'not established'
+  if (Array.isArray(v)) return v.map(plainValue).join(', ')
+  if (typeof v === 'boolean') return v ? 'yes' : 'no'
+  if (typeof v === 'object') return Object.entries(v as Record<string, unknown>).map(([k, x]) => `${k.replace(/_/g, ' ')}: ${plainValue(x)}`).join('; ')
+  return String(v)
+}
+
+const INPUT_NAMES: Record<string, [string, (v: number) => string]> = {
+  minInUsd: ['minimum to buy', v => '$' + v.toLocaleString('en-US')], budgetUsd: ['your amount', v => '$' + v.toLocaleString('en-US')],
+  feePct: ['fee', v => `${v}% a year`], twinFeePct: ['SGOV fee', v => `${v}% a year`], productYieldPct: ['net yield', v => `${v}%`], twinYieldPct: ['SGOV yield', v => `${v}%`],
+  holders: ['holders', v => v.toLocaleString('en-US')],
+}
+/** Rule inputs as a plain sentence fragment, e.g. "minimum to buy: $100,000, fee: not established". */
+export function plainInputs(inputs: Record<string, unknown>): string {
+  const parts = Object.entries(inputs).map(([k, v]) => {
+    const n = INPUT_NAMES[k]
+    const label = n ? n[0] : k.replace(/([A-Z])/g, ' $1').replace(/_/g, ' ').toLowerCase().trim()
+    const val = n && typeof v === 'number' ? n[1](v) : plainValue(v)
+    return `${label}: ${val}`
+  })
+  return parts.join(', ') || 'none'
+}

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { parseHash, viewHash } from './api'
-import { show, feeMultiple, yieldMath, gapOverYears, oldestInput, ruleNo, STATUS_MARK, type Fact } from './xray'
+import { show, feeMultiple, yieldMath, gapOverYears, oldestInput, plainInputs, plainValue, ruleNo, STATUS_MARK, type Fact } from './xray'
 const f = (field: string, value: unknown, unit: string | null = null): Fact =>
   ({ field, value: JSON.stringify(value), unit, scope: null, status: 'confirmed', source_url: 'https://a.b/c', retrieved_at: '2026-12-08' })
 describe('xray helpers', () => {
@@ -76,4 +76,14 @@ describe('new views', () => {
 describe('ruleNo', () => {
   it('shortens rule ids for display', () => { expect(ruleNo('R6_DEFAULT')).toBe('Rule 6'); expect(ruleNo('R4_YES_INSTITUTION')).toBe('Rule 4') })
   it('leaves unknown ids alone', () => expect(ruleNo('X')).toBe('X'))
+})
+
+describe('plain values', () => {
+  it('turns stored JSON into words', () => {
+    expect(plainValue(['Ethereum', 'Solana'])).toBe('Ethereum, Solana'); expect(plainValue(null)).toBe('not established'); expect(plainValue(true)).toBe('yes')
+  })
+  it('names rule inputs and never prints null', () => {
+    const s = plainInputs({ minInUsd: 100000, feePct: null, holders: null })
+    expect(s).toBe('minimum to buy: $100,000, fee: not established, holders: not established'); expect(s).not.toContain('null')
+  })
 })

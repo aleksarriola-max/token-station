@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { OUTCOME_LABEL, PERSONAS, apiQuery, hashFor, usd, viewHash, type Extras, type Persona, type ProductDto, type VerdictDto } from './api'
-import { INSTITUTION, FLAG_LABEL, factsFor, host, parseVal, show, type Fact, type Metric, type TwinRow } from './xray'
+import { INSTITUTION, FLAG_LABEL, factsFor, fieldLabel, host, parseVal, plainValue, show, type Fact, type Metric, type TwinRow } from './xray'
 import { Controls, CopyLink, PersonaNav } from './Shell'
 import { StatusMark, StatusLegend } from './Status'
 
@@ -105,7 +105,7 @@ export function Compare({ persona, extras }: { persona: Persona; extras: Extras 
 }
 
 interface Change { product_id: string; field: string; old_value: string | null; new_value: string | null; source_url: string | null; changed_at: string }
-const disp = (v: string | null) => (v === null ? '—' : String(parseVal(v) === null ? 'Not established' : JSON.stringify(parseVal(v))).replace(/^"|"$/g, ''))
+const disp = (v: string | null) => (v === null ? '—' : plainValue(parseVal(v)))
 
 export function Changes({ persona }: { persona: Persona }) {
   const [rows, setRows] = useState<Change[] | null>(null)
@@ -121,7 +121,7 @@ export function Changes({ persona }: { persona: Persona }) {
       {rows && rows.length === 0 && <p className="muted">No changes recorded yet.</p>}
       <ul className="feed">
         {rows?.map((c, i) => (
-          <li key={i}><strong>{c.product_id.toUpperCase()}</strong> · {c.field.replace(/_/g, ' ')}: <span className="muted">{disp(c.old_value)}</span> → {disp(c.new_value)}
+          <li key={i}><strong>{c.product_id.toUpperCase()}</strong> · {fieldLabel(c.field)}: <span className="muted">{disp(c.old_value)}</span> → {disp(c.new_value)}
             <br /><span className="src">{c.source_url ? <a href={c.source_url} target="_blank" rel="noreferrer">{host(c.source_url)}</a> : 'no source'} · {c.changed_at.slice(0, 10)}</span></li>
         ))}
       </ul>
