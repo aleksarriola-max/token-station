@@ -13,12 +13,13 @@ export interface VerdictDto {
   flags: { code: string; text: string }[]
 }
 export interface ProductDto { id: string; name: string; issuer: string; symbols: string[] }
-export interface ProductDetail { product: ProductDto; verdict: VerdictDto; unconfirmed: string[]; facts: Fact[]; metrics: Metric[]; twin: TwinRow[] }
+export interface ProductDetail { product: ProductDto; verdict: VerdictDto; unconfirmed: string[]; facts: Fact[]; metrics: Metric[]; twin: TwinRow[]; input: { eligibility: string[] } }
 export const OUTCOME_LABEL: Record<string, string> = { YES: 'Yes', NO: 'No', NO_CLEAR_EDGE: 'No clear edge', CANNOT_BUY: 'Cannot buy' }
 export const usd = (n: number) => '$' + Math.round(n).toLocaleString('en-US')
 
 /** Hash routes: #/?persona=x  or  #/p/<id>?persona=x&lens=3 */
-export function parseHash(h: string): { id: string | null; persona: Persona; lens: number | null; view: 'compare' | 'changes' | null } {
+export interface Extras { budget: number | null; collateral: boolean }
+export function parseHash(h: string): { id: string | null; persona: Persona; lens: number | null; view: 'compare' | 'changes' | null; budget: number | null; collateral: boolean } {
   const [path, qs = ''] = h.replace(/^#/, '').split('?')
   const q = new URLSearchParams(qs)
   const p = q.get('persona') as Persona | null
@@ -26,8 +27,17 @@ export function parseHash(h: string): { id: string | null; persona: Persona; len
   const m = path.match(/^\/p\/([a-z0-9-]+)/)
   const lens = Number(q.get('lens'))
   const view = path === '/compare' ? 'compare' : path === '/changes' ? 'changes' : null
-  return { id: m ? m[1] : null, persona, lens: lens >= 1 && lens <= 6 ? lens : null, view }
+  const b = Number(q.get('budget'))
+  return { id: m ? m[1] : null, persona, lens: lens >= 1 && lens <= 6 ? lens : null, view, budget: Number.isFinite(b) && b > 0 ? Math.round(b) : null, collateral: q.get('collateral') === '1' }
 }
-export const hashFor = (id: string | null, persona: Persona, lens?: number | null) =>
-  `#/${id ? 'p/' + id : ''}?persona=${persona}${lens ? '&lens=' + lens : ''}`
-export const viewHash = (view: 'compare' | 'changes', persona: Persona) => `#/${view}?persona=${persona}`
+/** Budget and the collateral box live in the URL, so a link carries the whole question. */
+export const currentExtras = (): Extras => {
+  if (typeof location === 'undefined') return { budget: null, collateral: false }
+  const { budget, collateral } = parseHash(location.hash)
+  return { budget, collateral }
+}
+const extraQs = (e: Extras) => (e.budget ? `&budget=${e.budget}` : '') + (e.collateral ? '&collateral=1' : '')
+export const hashFor = (id: string | null, persona: Persona, lens?: number | null, extras: Extras = currentExtras()) =>
+  `#/${id ? 'p/' + id : ''}?persona=${persona}${lens ? '&lens=' + lens : ''}${extraQs(extras)}`
+export const viewHash = (view: 'compare' | 'changes', persona: Persona, extras: Extras = currentExtras()) => `#/${view}?persona=${persona}${extraQs(extras)}`
+export const apiQuery = (persona: Persona, e: Extras) => `persona=${persona}${extraQs(e)}`

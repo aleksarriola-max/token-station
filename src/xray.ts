@@ -3,6 +3,7 @@ export interface Fact { field: string; value: string; unit: string | null; scope
 export interface Metric { metric: string; value: number; source: string; source_url: string; fetched_at: string }
 export interface TwinRow { metric: string; value: number; is_net: number | null; source_url: string; as_of: string }
 
+export const INSTITUTION = ['us_qualified_purchaser', 'non_us_institution']
 export const parseVal = (v: string): unknown => { try { return JSON.parse(v) } catch { return v } }
 
 export function show(f: Fact): string {
@@ -50,4 +51,31 @@ export function yieldMath(facts: Fact[], twin: TwinRow[]): YieldMath | null {
   const gap = Math.round((p.value - t.value) * 100) / 100
   return { net: p.value, convention: p.convention, asOf: p.asOf, twin: t.value, twinAsOf: t.as_of, comparable, gap,
     line: `${p.value}% (net, ${conv}) − ${t.value}% (SGOV, net, 30-day SEC) = ${gap > 0 ? '+' : ''}${gap} points` }
+}
+
+export interface ProvRow { input: string; value: string; status: Fact['status'] | 'metric' | 'missing'; source_url: string | null; date: string | null }
+const PROV_FIELDS: [string, string][] = [
+  ['Eligible buyers', 'eligibility'], ['Minimum to enter', 'min_in_usd'], ['Fee', 'fee_pct'], ['24/7 redemption', 'redeem_24x7'],
+  ['Collateral use', 'collateral_accepted'], ['Registered fund on-chain', 'registered_fund_on_chain'],
+  ['Business days only', 'redemption_business_days_only'], ['Reported yield', 'yield_7d'],
+]
+/** Every input the verdict can read, with where it came from. Missing inputs are listed as missing, never guessed. */
+export function provenance(facts: Fact[], metrics: Metric[]): ProvRow[] {
+  const rows: ProvRow[] = []
+  for (const [input, field] of PROV_FIELDS) {
+    const fs = factsFor(facts, field)
+    if (!fs.length) rows.push({ input, value: 'Not established', status: 'missing', source_url: null, date: null })
+    for (const f of fs) rows.push({ input: input + (f.scope ? ` (${f.scope})` : ''), value: show(f), status: f.status, source_url: f.source_url, date: f.retrieved_at.slice(0, 10) })
+  }
+  const h = metrics.find(m => m.metric === 'holders')
+  rows.push(h ? { input: 'Holders', value: Math.round(h.value).toLocaleString('en-US'), status: 'metric', source_url: h.source_url, date: h.fetched_at.slice(0, 10) }
+    : { input: 'Holders', value: 'Not established', status: 'missing', source_url: null, date: null })
+  return rows
+}
+
+/** Yearly fee on an amount, for the product and for the plain ETF. Illustration only: ignores yield and trading costs. */
+export function feeDrag(amount: number, feePct: number, twinPct: number): { product: number; twin: number; extra: number } {
+  const r = (x: number) => Math.round(x)
+  const product = r((amount * feePct) / 100), twin = r((amount * twinPct) / 100)
+  return { product, twin, extra: product - twin }
 }

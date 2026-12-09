@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { OUTCOME_LABEL, PERSONAS, hashFor, usd, type Persona, type ProductDto, type VerdictDto } from './api'
-import { factsFor, host, parseVal, show, type Fact, type Metric, type TwinRow } from './xray'
+import { OUTCOME_LABEL, PERSONAS, apiQuery, hashFor, usd, viewHash, type Extras, type Persona, type ProductDto, type VerdictDto } from './api'
+import { INSTITUTION, factsFor, host, parseVal, show, type Fact, type Metric, type TwinRow } from './xray'
+import { Controls, CopyLink, PersonaNav } from './Shell'
 
 interface CompareData { twin: (TwinRow)[]; items: { product: ProductDto; verdict: VerdictDto; facts: Fact[]; metrics: Metric[] }[] }
 
@@ -31,51 +32,68 @@ function metricCell(ms: Metric[], name: string, fmt: (n: number) => string, note
   return <div>{fmt(m.value)}{note ? <span className="muted"> {note}</span> : null}<br /><Src url={m.source_url} date={m.fetched_at} /></div>
 }
 
-export function Compare({ persona }: { persona: Persona }) {
+export function Compare({ persona, extras }: { persona: Persona; extras: Extras }) {
   const [d, setD] = useState<CompareData | null>(null)
   const [err, setErr] = useState<string | null>(null)
+  const q = apiQuery(persona, extras)
   useEffect(() => {
     setD(null); setErr(null)
-    fetch(`/api/compare?persona=${persona}`).then(r => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))).then(setD).catch(e => setErr(String(e.message ?? e)))
-  }, [persona])
+    fetch(`/api/compare?${q}`).then(r => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))).then(setD).catch(e => setErr(String(e.message ?? e)))
+  }, [q])
   const t = (m: string) => d?.twin.find(r => r.metric === m)
+  const personaLabel = PERSONAS.find(p => p.id === persona)!.label
+
+  const rows: { label: string; cells: ReactNode[]; twin: ReactNode }[] = d ? [
+    { label: `Verdict for ${personaLabel}`, twin: <span className="muted">Baseline</span>,
+      cells: d.items.map(i => <><span className={`pill ${i.verdict.outcome}`}>{OUTCOME_LABEL[i.verdict.outcome]}</span>
+        {i.verdict.flags.length > 0 && <div className="muted">{i.verdict.flags.map(f => f.code).join(', ')}</div>}</>) },
+    { label: 'Who can buy', twin: <span className="muted">Anyone with a brokerage account</span>, cells: d.items.map(i => factCell(i.facts, 'eligibility')) },
+    { label: 'Fee', cells: d.items.map(i => factCell(i.facts, 'fee_pct')),
+      twin: t('expense_ratio_pct') ? <div>{t('expense_ratio_pct')!.value}%<br /><Src url={t('expense_ratio_pct')!.source_url} date={t('expense_ratio_pct')!.as_of} /></div> : <NA /> },
+    { label: 'Minimum to buy', twin: <span className="muted">One share</span>, cells: d.items.map(i => factCell(i.facts, 'min_in_usd')) },
+    { label: 'Minimum to sell', twin: <span className="muted">One share</span>, cells: d.items.map(i => factCell(i.facts, 'min_out_usd')) },
+    { label: 'How you redeem', twin: <span className="muted">Sell on an exchange in market hours</span>, cells: d.items.map(i => factCell(i.facts, 'redemption_route')) },
+    { label: 'Yield', cells: d.items.map(i => yieldCell(i.facts)),
+      twin: t('sec_yield_30d_pct') ? <div>{t('sec_yield_30d_pct')!.value}% <span className="muted">(net, 30-day SEC)</span><br /><Src url={t('sec_yield_30d_pct')!.source_url} date={t('sec_yield_30d_pct')!.as_of} /></div> : <NA /> },
+    { label: 'Size', twin: <span className="muted">—</span>, cells: d.items.map(i => metricCell(i.metrics, 'aum_usd', usd)) },
+    { label: 'Holders on Ethereum', twin: <span className="muted">—</span>, cells: d.items.map(i => metricCell(i.metrics, 'holders_ethereum', n => n.toLocaleString('en-US'), '(one chain only)')) },
+  ] : []
 
   return (
     <>
-      <p><a href={hashFor(null, persona)}>← All products</a></p>
+      <p><a href={hashFor(null, persona, null, extras)}>← All products</a> · <CopyLink /></p>
       <h1>Compare</h1>
       <p className="sub">Every cell shows its source and date. A blank means we have not established it yet, not that it is zero.</p>
-      <div className="personas">
-        {PERSONAS.map(p => <a key={p.id} href={`#/compare?persona=${p.id}`} aria-selected={p.id === persona}>{p.label}</a>)}
-      </div>
-      {err && <p className="err">Could not load ({err}).</p>}
+      <PersonaNav persona={persona} make={p => viewHash('compare', p, extras)} />
+      <Controls persona={persona} id={null} extras={extras} institution={INSTITUTION.includes(persona)} />
+      {err && <p className="err" role="alert">Could not load ({err}).</p>}
       {!d && !err && <p className="muted">Loading…</p>}
       {d && (
-        <div className="tablewrap">
-          <table className="cmp">
-            <thead><tr><th></th>
-              {d.items.map(i => <th key={i.product.id}><a href={hashFor(i.product.id, persona)}>{i.product.symbols[0]}</a></th>)}
-              <th>SGOV (the plain ETF)</th></tr></thead>
-            <tbody>
-              <tr><th>Verdict for {PERSONAS.find(p => p.id === persona)!.label}</th>
-                {d.items.map(i => <td key={i.product.id}><span className={`pill ${i.verdict.outcome}`}>{OUTCOME_LABEL[i.verdict.outcome]}</span>
-                  {i.verdict.flags.length > 0 && <div className="muted">{i.verdict.flags.map(f => f.code).join(', ')}</div>}</td>)}
-                <td className="muted">Baseline</td></tr>
-              <tr><th>Who can buy</th>{d.items.map(i => <td key={i.product.id}>{factCell(i.facts, 'eligibility')}</td>)}<td className="muted">Anyone with a brokerage account</td></tr>
-              <tr><th>Fee</th>{d.items.map(i => <td key={i.product.id}>{factCell(i.facts, 'fee_pct')}</td>)}
-                <td>{t('expense_ratio_pct') ? <div>{t('expense_ratio_pct')!.value}%<br /><Src url={t('expense_ratio_pct')!.source_url} date={t('expense_ratio_pct')!.as_of} /></div> : <NA />}</td></tr>
-              <tr><th>Minimum to buy</th>{d.items.map(i => <td key={i.product.id}>{factCell(i.facts, 'min_in_usd')}</td>)}<td className="muted">One share</td></tr>
-              <tr><th>Minimum to sell</th>{d.items.map(i => <td key={i.product.id}>{factCell(i.facts, 'min_out_usd')}</td>)}<td className="muted">One share</td></tr>
-              <tr><th>How you redeem</th>{d.items.map(i => <td key={i.product.id}>{factCell(i.facts, 'redemption_route')}</td>)}<td className="muted">Sell on an exchange in market hours</td></tr>
-              <tr><th>Yield</th>{d.items.map(i => <td key={i.product.id}>{yieldCell(i.facts)}</td>)}
-                <td>{t('sec_yield_30d_pct') ? <div>{t('sec_yield_30d_pct')!.value}% <span className="muted">(net, 30-day SEC)</span><br /><Src url={t('sec_yield_30d_pct')!.source_url} date={t('sec_yield_30d_pct')!.as_of} /></div> : <NA />}</td></tr>
-              <tr><th>Size</th>{d.items.map(i => <td key={i.product.id}>{metricCell(i.metrics, 'aum_usd', usd)}</td>)}<td className="muted">—</td></tr>
-              <tr><th>Holders on Ethereum</th>{d.items.map(i => <td key={i.product.id}>{metricCell(i.metrics, 'holders_ethereum', n => n.toLocaleString('en-US'), '(one chain only)')}</td>)}<td className="muted">—</td></tr>
-            </tbody>
-          </table>
-        </div>
+        <>
+          <div className="tablewrap cmp-table">
+            <table className="cmp">
+              <caption className="sr">Six tokenized Treasury products compared with SGOV</caption>
+              <thead><tr><th scope="col"></th>
+                {d.items.map(i => <th scope="col" key={i.product.id}><a href={hashFor(i.product.id, persona, null, extras)}>{i.product.symbols[0]}</a></th>)}
+                <th scope="col">SGOV (the plain ETF)</th></tr></thead>
+              <tbody>
+                {rows.map(r => <tr key={r.label}><th scope="row">{r.label}</th>{r.cells.map((c, i) => <td key={i}>{c}</td>)}<td>{r.twin}</td></tr>)}
+              </tbody>
+            </table>
+          </div>
+          <div className="cmp-cards">
+            {d.items.map((it, i) => (
+              <article key={it.product.id} className="card">
+                <h2><a href={hashFor(it.product.id, persona, null, extras)}>{it.product.symbols.join(' / ')}</a></h2>
+                <dl>{rows.map(r => <div className="row" key={r.label}><dt>{r.label}</dt><dd>{r.cells[i]}</dd></div>)}</dl>
+              </article>
+            ))}
+            <article className="card"><h2>SGOV (the plain ETF)</h2>
+              <dl>{rows.map(r => <div className="row" key={r.label}><dt>{r.label}</dt><dd>{r.twin}</dd></div>)}</dl></article>
+          </div>
+        </>
       )}
-      <p className="muted">Yields use different conventions, so they are shown but not ranked against each other. Size and holder counts appear after the daily 06:00 ET refresh.</p>
+      <p className="muted">Yields use different conventions, so they are shown but not ranked against each other. Size and holder counts come from the daily 06:00 ET refresh.</p>
       <footer>Educational tool. Not investment advice. Yields move with rates; nothing here is guaranteed.</footer>
     </>
   )

@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import './App.css'
-import { OUTCOME_LABEL, PERSONAS, hashFor, parseHash, usd, viewHash, type Persona } from './api'
+import { OUTCOME_LABEL, apiQuery, hashFor, parseHash, usd, viewHash, type Extras, type Persona } from './api'
 import XRay from './XRay'
 import { Compare, Changes } from './Compare'
+import { Controls, CopyLink, Page, PersonaNav } from './Shell'
+import { INSTITUTION } from './xray'
 
 interface Item {
   product: { id: string; name: string; issuer: string; symbols: string[] }
@@ -15,48 +17,47 @@ interface Item {
 export default function App() {
   const [route, setRoute] = useState(() => parseHash(location.hash))
   useEffect(() => { const f = () => setRoute(parseHash(location.hash)); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
-  if (route.view === 'compare') return <main className="ts"><Compare persona={route.persona} /></main>
-  if (route.view === 'changes') return <main className="ts"><Changes persona={route.persona} /></main>
-  if (route.id) return <main className="ts"><XRay id={route.id} persona={route.persona} lens={route.lens} /></main>
-  return <Overview persona={route.persona} />
+  const extras: Extras = { budget: route.budget, collateral: route.collateral }
+  if (route.view === 'compare') return <Page title="Compare · Token Station"><Compare persona={route.persona} extras={extras} /></Page>
+  if (route.view === 'changes') return <Page title="What changed · Token Station"><Changes persona={route.persona} /></Page>
+  if (route.id) return <Page title={`${route.id.toUpperCase()} X-ray · Token Station`}><XRay id={route.id} persona={route.persona} lens={route.lens} extras={extras} /></Page>
+  return <Page title="Token Station: six tokenized Treasuries, one honest verdict"><Overview persona={route.persona} extras={extras} /></Page>
 }
 
-function Overview({ persona }: { persona: Persona }) {
+function Overview({ persona, extras }: { persona: Persona; extras: Extras }) {
   const [items, setItems] = useState<Item[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const q = apiQuery(persona, extras)
 
   useEffect(() => {
     setItems(null); setError(null)
-    fetch(`/api/verdicts?persona=${persona}`)
+    fetch(`/api/verdicts?${q}`)
       .then(r => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
       .then(setItems)
       .catch(e => setError(String(e.message ?? e)))
-  }, [persona])
+  }, [q])
 
   return (
-    <main className="ts">
+    <>
       <header>
         <h1>Token Station</h1>
-        <p className="sub">Six tokenized Treasury products, one rule-based verdict each, against the plain Treasury ETF (SGOV).</p>
-        <div className="personas" role="tablist" aria-label="Who are you?">
-          {PERSONAS.map(p => (
-            <button key={p.id} role="tab" aria-selected={p.id === persona} onClick={() => { location.hash = hashFor(null, p.id) }}>{p.label}</button>
-          ))}
-        </div>
-        <p className="muted"><a href={viewHash('compare', persona)}>Compare all six side by side →</a> · <a href={viewHash('changes', persona)}>What changed →</a></p>
+        <p className="sub">Six tokenized Treasury products, one rule-based verdict each, against the plain Treasury ETF (SGOV). Pick who you are; every number shows its source and date.</p>
+        <PersonaNav persona={persona} make={p => hashFor(null, p, null, extras)} />
+        <Controls persona={persona} id={null} extras={extras} institution={INSTITUTION.includes(persona)} />
+        <p className="muted"><a href={viewHash('compare', persona, extras)}>Compare all six side by side →</a> · <a href={viewHash('changes', persona, extras)}>What changed →</a> · <CopyLink /></p>
       </header>
 
-      {error && <p className="err">Could not load verdicts ({error}).</p>}
+      {error && <p className="err" role="alert">Could not load verdicts ({error}).</p>}
       {!items && !error && <p className="muted">Loading…</p>}
 
-      <section className="grid">
+      <section className="grid" aria-label="Products">
         {items?.map(({ product, verdict, unconfirmed, metrics }) => {
           const aum = metrics.find(m => m.metric === 'aum_usd')
           return (
             <article key={product.id} className={`card ${verdict.outcome}`}>
               <div className="top">
                 <div>
-                  <h2><a href={hashFor(product.id, persona)}>{product.symbols.join(' / ')}</a></h2>
+                  <h2><a href={hashFor(product.id, persona, null, extras)}>{product.symbols.join(' / ')}</a></h2>
                   <p className="muted">{product.name} · {product.issuer}</p>
                 </div>
                 <span className={`pill ${verdict.outcome}`}>{OUTCOME_LABEL[verdict.outcome]}</span>
@@ -71,7 +72,7 @@ function Overview({ persona }: { persona: Persona }) {
               <p className="meta">
                 {aum ? <>Size {usd(aum.value)} (DefiLlama, {aum.asOf.slice(0, 10)}) · </> : <>Size: not fetched yet · </>}
                 {unconfirmed.length > 0 ? <>Unconfirmed inputs: {unconfirmed.join(', ')} · </> : null}
-                Rules v{verdict.ruleVersion} · <a href={hashFor(product.id, persona)}>X-ray →</a>
+                Rules v{verdict.ruleVersion} · <a href={hashFor(product.id, persona, null, extras)}>X-ray →</a>
               </p>
             </article>
           )
@@ -79,6 +80,6 @@ function Overview({ persona }: { persona: Persona }) {
       </section>
 
       <footer>Educational tool. Not investment advice. Yields move with rates; nothing here is guaranteed.</footer>
-    </main>
+    </>
   )
 }

@@ -37,18 +37,31 @@ async function ingest(env: Env): Promise<number> {
   return rows.length;
 }
 
-const json = (d: unknown) => new Response(JSON.stringify(d), {
-  headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': 'public, max-age=300' } });
+async function runIngest(env: Env): Promise<void> {
+  const ranAt = new Date().toISOString();
+  let ok = 1, rows = 0, error: string | null = null;
+  try { rows = await ingest(env); } catch (e) { ok = 0; error = String(e).slice(0, 500); }
+  try { await env.DB.prepare('INSERT INTO ingest_runs (ran_at, ok, rows, error) VALUES (?,?,?,?)').bind(ranAt, ok, rows, error).run(); } catch { /* run log is best-effort */ }
+}
+
+const json = (d: unknown, ttl = 300) => new Response(JSON.stringify(d), {
+  headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': ttl ? `public, max-age=${ttl}` : 'no-store' } });
+
+/** Optional user inputs from the query string. Bad values are ignored, never guessed. */
+function userOpts(q: URLSearchParams): { budgetUsd?: number; needsCollateral?: boolean } {
+  const b = Number(q.get('budget'));
+  return { budgetUsd: Number.isFinite(b) && b > 0 ? b : undefined, needsCollateral: q.get('collateral') === '1' ? true : undefined };
+}
 
 export default {
-  async scheduled(_e: ScheduledController, env: Env, ctx: ExecutionContext) { ctx.waitUntil(ingest(env)); },
+  async scheduled(_e: ScheduledController, env: Env, ctx: ExecutionContext) { ctx.waitUntil(runIngest(env)); },
   async fetch(req: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(req.url);
     if (pathname === '/api/verdicts') {
       const q = new URL(req.url).searchParams;
       const persona = q.get('persona') as Persona;
       if (!PERSONAS.includes(persona)) return new Response('persona must be one of ' + PERSONAS.join(', '), { status: 400 });
-      const budget = q.get('budget') ? Number(q.get('budget')) : undefined;
+      const opts = userOpts(q);
       const [prods, facts, mets, twinRows] = await Promise.all([
         env.DB.prepare('SELECT id, name, issuer, symbols FROM products').all<{ id: string; name: string; issuer: string; symbols: string }>(),
         env.DB.prepare('SELECT product_id, field, value, scope, status, source_url, retrieved_at FROM facts WHERE superseded_at IS NULL').all<FactRow>(),
@@ -60,7 +73,7 @@ export default {
       const out = prods.results.map(p => {
         const { input, unconfirmed } = toProductInput(p.id, facts.results, mets.results, twin, now);
         const metrics = mets.results.filter(m => m.product_id === p.id).map(m => ({ metric: m.metric, value: m.value, asOf: m.fetched_at }));
-        return { product: { id: p.id, name: p.name, issuer: p.issuer, symbols: JSON.parse(p.symbols) }, verdict: computeVerdict(input, { persona, budgetUsd: budget }), unconfirmed, metrics };
+        return { product: { id: p.id, name: p.name, issuer: p.issuer, symbols: JSON.parse(p.symbols) }, verdict: computeVerdict(input, { persona, ...opts }), unconfirmed, metrics };
       });
       return json(out);
     }
@@ -77,15 +90,15 @@ export default {
         env.DB.prepare(`SELECT metric, value, is_net, source_url, as_of FROM twin_metrics WHERE twin_id = 'sgov'`).all<TwinMetricRow & { source_url: string }>(),
       ]);
       const { input, unconfirmed } = toProductInput(id, facts.results, mets.results, twinYieldFrom(twinRows.results), new Date());
-      const budget = q.get('budget') ? Number(q.get('budget')) : undefined;
       return json({
         product: { id: p.id, name: p.name, issuer: p.issuer, symbols: JSON.parse(p.symbols) },
-        verdict: computeVerdict(input, { persona, budgetUsd: budget }),
+        verdict: computeVerdict(input, { persona, ...userOpts(q) }),
         input, unconfirmed, facts: facts.results, metrics: mets.results, twin: twinRows.results,
       });
     }
     if (pathname === '/api/compare') {
-      const persona = (new URL(req.url).searchParams.get('persona') ?? 'us_retail') as Persona;
+      const cq = new URL(req.url).searchParams;
+      const persona = (cq.get('persona') ?? 'us_retail') as Persona;
       if (!PERSONAS.includes(persona)) return new Response('bad persona', { status: 400 });
       const [prods, facts, mets, twinRows] = await Promise.all([
         env.DB.prepare('SELECT id, name, issuer, symbols FROM products').all<{ id: string; name: string; issuer: string; symbols: string }>(),
@@ -98,9 +111,19 @@ export default {
         const pf = facts.results.filter(f => f.product_id === p.id);
         const { input } = toProductInput(p.id, pf, mets.results, twin, new Date());
         return { product: { id: p.id, name: p.name, issuer: p.issuer, symbols: JSON.parse(p.symbols) },
-          verdict: computeVerdict(input, { persona }), facts: pf, metrics: mets.results.filter(m => m.product_id === p.id) };
+          verdict: computeVerdict(input, { persona, ...userOpts(cq) }), facts: pf, metrics: mets.results.filter(m => m.product_id === p.id) };
       });
       return json({ twin: twinRows.results, items });
+    }
+    if (pathname === '/api/health') {
+      const one = async <T,>(sql: string): Promise<T | null> => { try { return await env.DB.prepare(sql).first<T>(); } catch { return null; } };
+      const [lastRun, m, f, n] = await Promise.all([
+        one<{ ran_at: string; ok: number; rows: number; error: string | null }>('SELECT ran_at, ok, rows, error FROM ingest_runs ORDER BY id DESC LIMIT 1'),
+        one<{ t: string | null }>('SELECT max(fetched_at) AS t FROM metrics'),
+        one<{ t: string | null }>('SELECT max(retrieved_at) AS t FROM facts WHERE superseded_at IS NULL'),
+        one<{ n: number }>('SELECT count(*) AS n FROM facts WHERE superseded_at IS NULL'),
+      ]);
+      return json({ lastRun, latestMetricAt: m?.t ?? null, latestFactAt: f?.t ?? null, currentFacts: n?.n ?? 0 }, 0);
     }
     if (pathname === '/api/changes') {
       const { results } = await env.DB.prepare('SELECT product_id, field, old_value, new_value, source_url, changed_at FROM changes ORDER BY changed_at DESC, id DESC LIMIT 200').all();

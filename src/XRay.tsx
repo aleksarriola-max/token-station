@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { OUTCOME_LABEL, PERSONAS, hashFor, usd, type Persona, type ProductDetail } from './api'
-import { factsFor, feeMultiple, host, parseVal, show, yieldMath, type Fact } from './xray'
+import { OUTCOME_LABEL, PERSONAS, apiQuery, hashFor, usd, type Extras, type Persona, type ProductDetail } from './api'
+import { INSTITUTION, factsFor, feeDrag, feeMultiple, host, parseVal, provenance, show, yieldMath, type Fact } from './xray'
+import { Controls, CopyLink, PersonaNav } from './Shell'
+import { plainLine } from './plain'
 
 const Src = ({ url, date }: { url: string; date: string }) => (
   <span className="src"><a href={url} target="_blank" rel="noreferrer">{host(url)}</a> · {date.slice(0, 10)}</span>
@@ -18,17 +20,30 @@ const FactRows = ({ facts, field, label }: { facts: Fact[]; field: string; label
   ))}</>
 }
 
-export default function XRay({ id, persona, lens }: { id: string; persona: Persona; lens: number | null }) {
+function FeeDrag({ fee, twinFee }: { fee: number; twinFee: number }) {
+  const [amt, setAmt] = useState('50000')
+  const n = Number(amt.replace(/[$,\s]/g, ''))
+  const d = n > 0 ? feeDrag(n, fee, twinFee) : null
+  return (
+    <Row label="Fee on your amount">
+      <label className="inline">Amount <input inputMode="numeric" value={amt} onChange={e => setAmt(e.target.value)} aria-label="Amount to invest" /></label>
+      {d ? <div>{usd(d.product)} per year at {fee}% versus {usd(d.twin)} at {twinFee}% for SGOV: {d.extra >= 0 ? usd(d.extra) + ' more' : usd(-d.extra) + ' less'} per year.
+        <span className="na"> Fees only, as sourced above. Ignores yield, taxes and trading costs.</span></div> : <span className="na">Enter an amount.</span>}
+    </Row>
+  )
+}
+
+export default function XRay({ id, persona, lens, extras }: { id: string; persona: Persona; lens: number | null; extras: Extras }) {
   const [d, setD] = useState<ProductDetail | null>(null)
   const [err, setErr] = useState<string | null>(null)
   useEffect(() => {
     setD(null); setErr(null)
-    fetch(`/api/product?id=${id}&persona=${persona}`)
+    fetch(`/api/product?id=${id}&${apiQuery(persona, extras)}`)
       .then(r => (r.ok ? r.json() : Promise.reject(new Error(r.status === 404 ? 'Unknown product' : `HTTP ${r.status}`))))
       .then(setD).catch(e => setErr(String(e.message ?? e)))
-  }, [id, persona])
+  }, [id, persona, extras.budget, extras.collateral])
 
-  if (err) return <p className="err">Could not load this product ({err}). <a href={hashFor(null, persona)}>Back to all products</a></p>
+  if (err) return <p className="err">Could not load this product ({err}). <a href={hashFor(null, persona, null, extras)}>Back to all products</a></p>
   if (!d) return <p className="muted">Loading…</p>
 
   const { product, verdict, facts, metrics, twin } = d
@@ -65,6 +80,7 @@ export default function XRay({ id, persona, lens }: { id: string; persona: Perso
         <FactRows facts={facts} field="redemption_fee_pct" label="Redeem fee" />
         <FactRows facts={facts} field="fee_cap_note" label="Fee cap note" />
         <Row label="Gas and transaction costs"><span className="na">Varies by chain and day; no estimate shown.</span></Row>
+        {topFee !== null && twinExp && <FeeDrag fee={topFee} twinFee={twinExp.value} />}
         {twinExp && <Row label="Traditional twin (SGOV)">{twinExp.value}% per year <Src url={twinExp.source_url} date={twinExp.as_of} />{mult && topFee !== null ? <> · this product costs {mult}× as much at {topFee}%</> : null}</Row>}
       </dl> },
     { n: 3, title: 'Real net yield', answer: ym ? (ym.gap !== null ? `${ym.net}% net vs SGOV ${ym.twin}% (${ym.gap > 0 ? '+' : ''}${ym.gap} pts)` : `${ym.net}% net; not comparable to SGOV ${ym.twin}% (different measure)`) : apyDl ? `Not comparable yet (${apyDl.value}% reported, convention unstated)` : 'Net yield not established',
@@ -102,7 +118,7 @@ export default function XRay({ id, persona, lens }: { id: string; persona: Perso
 
   return (
     <div className="xray">
-      <p><a href={hashFor(null, persona)}>← All products</a></p>
+      <p><a href={hashFor(null, persona, null, extras)}>← All products</a> · <CopyLink /></p>
       <header>
         <h1>{product.symbols.join(' / ')}</h1>
         <p className="sub">{product.name} · {product.issuer}</p>
@@ -113,11 +129,10 @@ export default function XRay({ id, persona, lens }: { id: string; persona: Perso
         </div>
       </header>
 
-      <div className="personas" role="tablist" aria-label="Who are you?">
-        {PERSONAS.map(p => <a key={p.id} role="tab" aria-selected={p.id === persona} href={hashFor(id, p.id, lens)}>{p.label}</a>)}
-      </div>
+      <PersonaNav persona={persona} make={p => hashFor(id, p, lens, extras)} />
+      <Controls persona={persona} id={id} extras={extras} institution={INSTITUTION.includes(persona)} />
       <div className={`banner ${eligible ? 'ok' : 'no'}`}>
-        {eligible ? `You can buy this as a ${personaLabel}.` : `You cannot buy this as a ${personaLabel}. ${verdict.reasons[0]?.text ?? ''}`}
+        {eligible ? `You can buy this as a ${personaLabel}.` : `You cannot buy this as a ${personaLabel}.`}
       </div>
 
       <section className={`hero ${verdict.outcome}`}>
@@ -126,7 +141,17 @@ export default function XRay({ id, persona, lens }: { id: string; persona: Perso
         <ul className="reasons">{verdict.reasons.map((r, i) => (
           <li key={i}><code>{r.rule}</code> {r.text}
             <span className="inputs"> {Object.entries(r.inputs).map(([k, v]) => `${k}: ${v}`).join(' · ')}</span></li>))}</ul>
+        <p className="plain">{plainLine(verdict, d.input.eligibility, { personaLabel, institution: INSTITUTION.includes(persona), needsCollateral: extras.collateral })}</p>
         {verdict.flags.length > 0 && <ul className="flags">{verdict.flags.map(f => <li key={f.code}>⚑ {f.text}</li>)}</ul>}
+        <details className="how">
+          <summary>How we know</summary>
+          <table className="prov"><thead><tr><th>Input</th><th>Value</th><th>Source</th></tr></thead><tbody>
+            {provenance(facts, metrics).map((r, i) => (
+              <tr key={i}><td>{r.input}</td><td>{r.value} {r.status !== 'confirmed' && r.status !== 'metric' && r.status !== 'missing' ? <span className={`badge ${r.status}`}>{r.status}</span> : null}</td>
+                <td>{r.source_url && r.date ? <Src url={r.source_url} date={r.date} /> : <span className="na">no source yet</span>}</td></tr>))}
+          </tbody></table>
+          <p className="meta">Your inputs: amount {extras.budget ? usd(extras.budget) : 'not given'}; collateral need {extras.collateral ? 'yes' : 'not stated'}.</p>
+        </details>
         <p className="meta">Rules v{verdict.ruleVersion}. Same inputs always give the same verdict.</p>
       </section>
 
