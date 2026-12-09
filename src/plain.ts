@@ -17,7 +17,11 @@ export function plainLine(v: VerdictDto, eligibility: string[], o: { personaLabe
     case 'R3_COST_NO_BENEFIT':
       return `After fees it yields about ${i.productYieldPct}% against ${i.twinYieldPct}% for SGOV, and no verified benefit makes up the difference.`
     case 'R4_YES_INSTITUTION':
-      return `You said you need 24/7 on-chain collateral, and a verified 24/7 benefit exists. The costs are the ${usd(num(i.minInUsd) ?? 0)} minimum and a ${i.feePct}% yearly fee.`
+      {
+        const min = num(i.minInUsd), fee = num(i.feePct)
+        const costs = [min !== null ? `the ${usd(min)} minimum` : null, fee !== null ? `a ${fee}% yearly fee` : 'a fee we have not established yet'].filter(Boolean).join(' and ')
+        return `You said you need 24/7 on-chain collateral, and a verified 24/7 benefit exists. The costs are ${costs}.`
+      }
     case 'R5_YES_RETAIL':
       return 'It is a registered fund you can hold on-chain at a low minimum. Check the flags below before relying on weekend access.'
     default: {
