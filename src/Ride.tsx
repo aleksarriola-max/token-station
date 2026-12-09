@@ -60,12 +60,13 @@ function Rail() {
       const tops = CHAPTERS.map(c => document.getElementById(c.id)?.getBoundingClientRect().top ?? 0)
       const at = Math.max(0, tops.reduce((acc, t, i) => (t <= window.innerHeight * 0.5 ? i : acc), 0))
       const max = document.documentElement.scrollHeight - window.innerHeight
-      setState({ p: max > 0 ? clamp(window.scrollY / max) : 0, at })
+      const started = (document.getElementById(CHAPTERS[0].id)?.getBoundingClientRect().top ?? 0) <= window.innerHeight * 0.5
+      setState({ p: max > 0 ? clamp(window.scrollY / max) : 0, at: started ? at : -1 })
     }
     on(); window.addEventListener('scroll', on, { passive: true }); return () => window.removeEventListener('scroll', on)
   }, [])
   return (
-    <nav className={`rail ${state.at === CHAPTERS.length - 1 ? 'gone' : ''}`} aria-label="Chapters">
+    <nav className={`rail ${state.at < 0 || state.at === CHAPTERS.length - 1 ? 'gone' : ''}`} aria-label="Chapters">
       <div className="rail-line"><div className="rail-fill" style={{ height: `${state.p * 100}%` }} /></div>
       <ol>{CHAPTERS.map((c, i) => <li key={c.id} className={i < state.at ? 'passed' : i === state.at ? 'here' : ''}><a href={`#/ride`} onClick={e => { e.preventDefault(); document.getElementById(c.id)?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' }) }}>{c.name}</a></li>)}</ol>
     </nav>
