@@ -110,7 +110,7 @@ export function Changes({ persona }: { persona: Persona }) {
     <>
       <p><a href={hashFor(null, persona)}>← All products</a></p>
       <h1>What changed</h1>
-      <p className="sub">Every time a recorded fact is replaced by a newer one, it is logged here with the new source.</p>
+      <p className="sub">Every time a recorded fact is replaced by a newer one, it is logged here with the new source. <a href="/api/changes.rss">RSS feed</a> (no account needed).</p>
       {err && <p className="err">Could not load ({err}).</p>}
       {!rows && !err && <p className="muted">Loading…</p>}
       {rows && rows.length === 0 && <p className="muted">No changes recorded yet.</p>}

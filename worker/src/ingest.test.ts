@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parsePools, parseTreasury } from './ingest';
+import { parsePools, parseTreasury, changesRss } from './ingest';
 
 const T = '2026-12-08T11:00:00Z';
 describe('parsePools', () => {
@@ -50,4 +50,13 @@ describe('parseTreasury', () => {
     expect(parseTreasury('<feed></feed>')).toBeNull()
     expect(parseTreasury(`<feed>${entry('2026-12-08', 'N/A', '4.37')}</feed>`)).toBeNull()
   })
+})
+
+describe('changesRss', () => {
+  const row = { id: 7, product_id: 'ustb', field: 'min_out_usd', old_value: '0', new_value: null, source_url: 'https://x.y/z?a=1&b=2', changed_at: '2026-12-09' }
+  it('escapes markup and keeps a stable guid', () => {
+    const x = changesRss([row], 'https://s.example')
+    expect(x).toContain('ts-change-7'); expect(x).toContain('a=1&amp;b=2'); expect(x).not.toContain('&b=2')
+  })
+  it('is valid with no changes', () => expect(changesRss([], 'https://s.example')).toContain('</channel></rss>'))
 })

@@ -4,6 +4,7 @@ export interface Health {
   latestMetricAt: string | null
   latestFactAt: string | null
   currentFacts: number
+  sources?: { defillama: string | null; holders: string | null; treasury: string | null }
 }
 export interface Freshness { level: 'ok' | 'warn' | 'none'; text: string }
 export const STALE_HOURS = 36
@@ -22,4 +23,21 @@ export function freshness(h: Health, now: Date): Freshness {
   if (ageH > STALE_HOURS)
     return { level: 'warn', text: `Sizes, yields and holder counts were last refreshed ${day(h.latestMetricAt)}, more than a day and a half ago.${facts}` }
   return { level: 'ok', text: `Sizes, yields and holder counts refreshed ${day(h.latestMetricAt)} (daily, 06:00 ET).${facts}` }
+}
+
+export interface SourceRow { key: string; label: string; lastGood: string | null; level: 'ok' | 'warn' | 'none'; text: string }
+/** Treasury publishes on business days only, so it gets 5 days before it counts as stale. */
+const LIMITS: Record<string, number> = { defillama: STALE_HOURS, holders: STALE_HOURS, treasury: 120 }
+const LABELS: Record<string, string> = { defillama: 'Size and APY (DefiLlama)', holders: 'Ethereum holders (Blockscout)', treasury: 'Treasury bill rates (U.S. Treasury)' }
+
+export function sourceStatus(h: Health, now: Date): SourceRow[] {
+  const src = h.sources
+  return Object.keys(LABELS).map(key => {
+    const t = src ? (src as Record<string, string | null>)[key] : null
+    const label = LABELS[key]
+    if (!t) return { key, label, lastGood: null, level: 'none' as const, text: 'No successful fetch yet' }
+    const hours = (now.getTime() - new Date(t.length === 10 ? t + 'T23:59:59Z' : t).getTime()) / 3_600_000
+    const stale = hours > LIMITS[key]
+    return { key, label, lastGood: day(t), level: stale ? 'warn' as const : 'ok' as const, text: `Last good ${day(t)}${stale ? ', older than expected' : ''}` }
+  })
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { freshness, type Health } from './health'
+import { freshness, sourceStatus, type Health } from './health'
 import { plainLine } from './plain'
 import { feeDrag, provenance, type Fact } from './xray'
 import type { VerdictDto } from './api'
@@ -46,5 +46,21 @@ describe('provenance', () => {
     const rows = provenance([f('min_in_usd', 5000000)], [])
     expect(rows.find(r => r.input === 'Minimum to enter')).toMatchObject({ source_url: 'https://x.test/a', date: '2026-12-09' })
     expect(rows.find(r => r.input === 'Fee')).toMatchObject({ status: 'missing', source_url: null })
+  })
+})
+
+describe('sourceStatus', () => {
+  it('flags a source with no good fetch', () => {
+    const r = sourceStatus(h({ sources: { defillama: '2026-12-10T11:00:00Z', holders: null, treasury: '2026-12-09' } }), now)
+    expect(r.find(x => x.key === 'holders')?.level).toBe('none')
+    expect(r.find(x => x.key === 'defillama')?.level).toBe('ok')
+  })
+  it('gives Treasury five days because it publishes on business days', () => {
+    const r = sourceStatus(h({ sources: { defillama: null, holders: null, treasury: '2026-12-07' } }), now)
+    expect(r.find(x => x.key === 'treasury')?.level).toBe('ok')
+  })
+  it('warns when a source is stale', () => {
+    const r = sourceStatus(h({ sources: { defillama: '2026-12-07T11:00:00Z', holders: null, treasury: null } }), now)
+    expect(r.find(x => x.key === 'defillama')?.level).toBe('warn')
   })
 })

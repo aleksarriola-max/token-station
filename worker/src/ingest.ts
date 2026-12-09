@@ -82,3 +82,17 @@ export function parseTreasury(xml: string): TreasuryRates | null {
   }
   return best
 }
+
+export interface ChangeRow { id: number; product_id: string; field: string; old_value: string | null; new_value: string | null; source_url: string | null; changed_at: string }
+const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+const brief = (v: string | null) => (v === null ? 'none' : v.length > 120 ? v.slice(0, 117) + '...' : v)
+/** RSS 2.0 for the changes table. Read-only; no accounts. */
+export function changesRss(rows: ChangeRow[], site: string): string {
+  const items = rows.map(r => {
+    const title = `${r.product_id.toUpperCase()}: ${r.field.replace(/_/g, ' ')} changed`
+    const desc = `Was: ${brief(r.old_value)}. Now: ${brief(r.new_value)}.${r.source_url ? ' Source: ' + r.source_url : ''}`
+    const when = new Date(r.changed_at.length === 10 ? r.changed_at + 'T00:00:00Z' : r.changed_at)
+    return `<item><title>${esc(title)}</title><link>${esc(site)}/#/changes</link><guid isPermaLink="false">ts-change-${r.id}</guid><pubDate>${isNaN(when.getTime()) ? '' : when.toUTCString()}</pubDate><description>${esc(desc)}</description></item>`
+  }).join('')
+  return `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>Token Station changes</title><link>${esc(site)}/#/changes</link><description>Every sourced fact that changed. Educational tool. Not investment advice.</description>${items}</channel></rss>`
+}

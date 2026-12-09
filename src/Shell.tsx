@@ -1,14 +1,24 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { PERSONAS, hashFor, type Extras, type Persona } from './api'
-import { freshness, type Freshness, type Health } from './health'
+import { freshness, sourceStatus, type Freshness, type Health, type SourceRow } from './health'
 
 export function FreshnessBanner() {
   const [f, setF] = useState<Freshness | null>(null)
+  const [src, setSrc] = useState<SourceRow[]>([])
   useEffect(() => {
-    fetch('/api/health').then(r => (r.ok ? r.json() : Promise.reject())).then((h: Health) => setF(freshness(h, new Date()))).catch(() => setF(null))
+    fetch('/api/health').then(r => (r.ok ? r.json() : Promise.reject())).then((h: Health) => { const n = new Date(); setF(freshness(h, n)); setSrc(sourceStatus(h, n)) }).catch(() => setF(null))
   }, [])
   if (!f) return null
-  return <p className={`fresh ${f.level}`} role={f.level === 'warn' ? 'alert' : 'status'}>{f.text}</p>
+  return (
+    <div className={`fresh ${f.level}`} role={f.level === 'warn' ? 'alert' : 'status'}>
+      <p>{f.text}</p>
+      {src.length > 0 && (
+        <details><summary>Status by data source</summary>
+          <ul className="srcs">{src.map(r => <li key={r.key} className={r.level}><strong>{r.label}</strong>: {r.text}</li>)}</ul>
+        </details>
+      )}
+    </div>
+  )
 }
 
 /** Budget and collateral. Both are optional; the verdict says what it could not use. */
@@ -32,6 +42,10 @@ export function Controls({ persona, id, extras, institution }: { persona: Person
 export function CopyLink() {
   const [done, setDone] = useState(false)
   return <button className="linkbtn" onClick={() => { navigator.clipboard?.writeText(location.href).then(() => { setDone(true); setTimeout(() => setDone(false), 2000) }) }}>{done ? 'Link copied' : 'Copy link to this view'}</button>
+}
+
+export function PrintButton() {
+  return <button className="linkbtn noprint" onClick={() => window.print()}>Print or save as PDF</button>
 }
 
 export function PersonaNav({ persona, make }: { persona: Persona; make: (p: Persona) => string }) {

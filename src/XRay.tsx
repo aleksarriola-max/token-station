@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { OUTCOME_LABEL, PERSONAS, apiQuery, hashFor, usd, type Extras, type Persona, type ProductDetail } from './api'
-import { INSTITUTION, MIN_HISTORY_POINTS, factsFor, fieldLabel, sparkPoints, feeDrag, feeMultiple, host, parseVal, provenance, show, yieldMath, type Fact } from './xray'
-import { Controls, CopyLink, PersonaNav } from './Shell'
+import { INSTITUTION, MIN_HISTORY_POINTS, factsFor, fieldLabel, sparkPoints, feeDrag, feeMultiple, gapOverYears, RULE_INFO, host, parseVal, provenance, show, yieldMath, type Fact } from './xray'
+import { Controls, CopyLink, PersonaNav, PrintButton } from './Shell'
 import { plainLine } from './plain'
 
 const Src = ({ url, date }: { url: string; date: string }) => (
@@ -36,7 +36,7 @@ function History({ id, metric, label, fmt }: { id: string; metric: string; label
   )
 }
 
-function FeeDrag({ fee, twinFee }: { fee: number; twinFee: number }) {
+function FeeDrag({ fee, twinFee, gap }: { fee: number; twinFee: number; gap: number | null }) {
   const [amt, setAmt] = useState('50000')
   const n = Number(amt.replace(/[$,\s]/g, ''))
   const d = n > 0 ? feeDrag(n, fee, twinFee) : null
@@ -45,6 +45,10 @@ function FeeDrag({ fee, twinFee }: { fee: number; twinFee: number }) {
       <label className="inline">Amount <input inputMode="numeric" value={amt} onChange={e => setAmt(e.target.value)} aria-label="Amount to invest" /></label>
       {d ? <div>{usd(d.product)} per year at {fee}% versus {usd(d.twin)} at {twinFee}% for SGOV: {d.extra >= 0 ? usd(d.extra) + ' more' : usd(-d.extra) + ' less'} per year.
         <span className="na"> Fees only, as sourced above. Ignores yield, taxes and trading costs.</span></div> : <span className="na">Enter an amount.</span>}
+      {n > 0 && gap !== null && (
+        <div>Net yield gap versus SGOV ({gap > 0 ? '+' : ''}{gap} points), if it stayed the same: {gapOverYears(n, gap, [1, 3, 5]).map(g => `${g.dollars >= 0 ? '+' : '−'}${usd(Math.abs(g.dollars))} over ${g.years} yr`).join(' · ')}.
+          <span className="na"> Illustration only: rates move, so the gap will too. No compounding.</span></div>
+      )}
     </Row>
   )
 }
@@ -102,7 +106,7 @@ export default function XRay({ id, persona, lens, extras }: { id: string; person
         <FactRows facts={facts} field="redemption_fee_pct" label="Redeem fee" />
         <FactRows facts={facts} field="fee_cap_note" label="Fee cap note" />
         <Row label="Gas and transaction costs"><span className="na">Varies by chain and day; no estimate shown.</span></Row>
-        {topFee !== null && twinExp && <FeeDrag fee={topFee} twinFee={twinExp.value} />}
+        {topFee !== null && twinExp && <FeeDrag fee={topFee} twinFee={twinExp.value} gap={ym?.comparable ? ym.gap : null} />}
         {twinExp && <Row label="Traditional twin (SGOV)">{twinExp.value}% per year <Src url={twinExp.source_url} date={twinExp.as_of} />{mult && topFee !== null ? <> · this product costs {mult}× as much at {topFee}%</> : null}</Row>}
       </dl> },
     { n: 3, title: 'Real net yield', answer: ym ? (ym.gap !== null ? `${ym.net}% net vs SGOV ${ym.twin}% (${ym.gap > 0 ? '+' : ''}${ym.gap} pts)` : `${ym.net}% net; not comparable to SGOV ${ym.twin}% (different measure)`) : apyDl ? `Not comparable yet (${apyDl.value}% reported, convention unstated)` : 'Net yield not established',
@@ -142,7 +146,7 @@ export default function XRay({ id, persona, lens, extras }: { id: string; person
 
   return (
     <div className="xray">
-      <p><a href={hashFor(null, persona, null, extras)}>← All products</a> · <CopyLink /></p>
+      <p><a href={hashFor(null, persona, null, extras)}>← All products</a> · <CopyLink /> · <PrintButton /></p>
       <header>
         <h1>{product.symbols.join(' / ')}</h1>
         <p className="sub">{product.name} · {product.issuer}</p>
@@ -167,6 +171,11 @@ export default function XRay({ id, persona, lens, extras }: { id: string; person
             <span className="inputs"> {Object.entries(r.inputs).map(([k, v]) => `${k}: ${v}`).join(' · ')}</span></li>))}</ul>
         <p className="plain">{plainLine(verdict, d.input.eligibility, { personaLabel, institution: INSTITUTION.includes(persona), needsCollateral: extras.collateral })}</p>
         {verdict.flags.length > 0 && <ul className="flags">{verdict.flags.map(f => <li key={f.code}>⚑ {f.text}</li>)}</ul>}
+        <details className="how rules">
+          <summary>Which rules decided this</summary>
+          <ul>{verdict.reasons.map((r, i) => { const info = RULE_INFO[r.rule]; return info ? <li key={i}><code>{r.rule}</code> checks: {info.checks} <span className="na">What would change it: {info.changes}</span></li> : null })}</ul>
+          <p className="na">Rule set version {verdict.ruleVersion}. The same inputs always give the same verdict.</p>
+        </details>
         <details className="how">
           <summary>How we know</summary>
           <table className="prov"><thead><tr><th>Input</th><th>Value</th><th>Source</th></tr></thead><tbody>

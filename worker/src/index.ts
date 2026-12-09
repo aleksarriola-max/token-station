@@ -1,4 +1,4 @@
-import { parsePools, parseHolders, parseTreasury, treasuryUrl, treasuryPage, POOLS_URL, ETH_TOKENS, BLOCKSCOUT, type Pool } from './ingest';
+import { changesRss, type ChangeRow, parsePools, parseHolders, parseTreasury, treasuryUrl, treasuryPage, POOLS_URL, ETH_TOKENS, BLOCKSCOUT, type Pool } from './ingest';
 import { toProductInput, twinYieldFrom, type FactRow, type MetricRowDb, type TwinMetricRow } from '../../src/engine/adapt';
 import { computeVerdict } from '../../src/engine/verdict';
 import type { Persona } from '../../src/engine/types';
@@ -144,13 +144,17 @@ export default {
     }
     if (pathname === '/api/health') {
       const one = async <T,>(sql: string): Promise<T | null> => { try { return await env.DB.prepare(sql).first<T>(); } catch { return null; } };
-      const [lastRun, m, f, n] = await Promise.all([
+      const [lastRun, m, f, n, sd, sh, st] = await Promise.all([
         one<{ ran_at: string; ok: number; rows: number; error: string | null }>('SELECT ran_at, ok, rows, error FROM ingest_runs ORDER BY id DESC LIMIT 1'),
         one<{ t: string | null }>('SELECT max(fetched_at) AS t FROM metrics'),
         one<{ t: string | null }>('SELECT max(retrieved_at) AS t FROM facts WHERE superseded_at IS NULL'),
         one<{ n: number }>('SELECT count(*) AS n FROM facts WHERE superseded_at IS NULL'),
+        one<{ t: string | null }>("SELECT max(fetched_at) AS t FROM metrics WHERE metric IN ('aum_usd','apy_defillama')"),
+        one<{ t: string | null }>("SELECT max(fetched_at) AS t FROM metrics WHERE metric = 'holders_ethereum'"),
+        one<{ t: string | null }>("SELECT max(as_of) AS t FROM twin_metrics WHERE metric = 'tbill_1m_cmt_pct'"),
       ]);
-      return json({ lastRun, latestMetricAt: m?.t ?? null, latestFactAt: f?.t ?? null, currentFacts: n?.n ?? 0 }, 0);
+      return json({ lastRun, latestMetricAt: m?.t ?? null, latestFactAt: f?.t ?? null, currentFacts: n?.n ?? 0,
+        sources: { defillama: sd?.t ?? null, holders: sh?.t ?? null, treasury: st?.t ?? null } }, 0);
     }
     if (pathname === '/api/history') {
       const q = new URL(req.url).searchParams;
@@ -158,6 +162,10 @@ export default {
       if (!['aum_usd', 'apy_defillama', 'holders_ethereum', 'holders'].includes(metric)) return new Response('bad metric', { status: 400 });
       const { results } = await env.DB.prepare('SELECT value, fetched_at AS t FROM metrics WHERE product_id = ? AND metric = ? ORDER BY fetched_at ASC LIMIT 400').bind(q.get('product') ?? '', metric).all<{ value: number; t: string }>();
       return json(results);
+    }
+    if (pathname === '/api/changes.rss') {
+      const { results } = await env.DB.prepare('SELECT id, product_id, field, old_value, new_value, source_url, changed_at FROM changes ORDER BY changed_at DESC, id DESC LIMIT 50').all<ChangeRow>();
+      return new Response(changesRss(results, new URL(req.url).origin), { headers: { 'content-type': 'application/rss+xml; charset=utf-8', 'cache-control': 'public, max-age=300' } });
     }
     if (pathname === '/api/changes') {
       const { results } = await env.DB.prepare('SELECT product_id, field, old_value, new_value, source_url, changed_at FROM changes ORDER BY changed_at DESC, id DESC LIMIT 200').all();

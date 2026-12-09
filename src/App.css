@@ -76,3 +76,13 @@ main:focus { outline: none; }
   .controls input { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
+.fresh p { margin: 0; } .fresh details { margin-top: 6px; } .fresh summary { cursor: pointer; }
+.srcs { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 2px; } .srcs .warn { color: #fcd34d; }
+@media print {
+  :root { color-scheme: light; --bg:#fff; --panel:#fff; --line:#cfd6dd; --text:#111; --muted:#444; --accent:#0b6b5e; }
+  .noprint, .personas, .controls, .skip, .fresh, .linkbtn { display: none !important; }
+  details > * { display: block; } details:not([open]) > :not(summary) { display: block; }
+  a { color: inherit; text-decoration: underline; }
+  .card, .hero, section { break-inside: avoid; }
+  footer { display: block; }
+}

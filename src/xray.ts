@@ -94,3 +94,18 @@ export function sparkPoints(values: number[], w: number, h: number, pad = 4): st
     return `${Math.round(x * 10) / 10},${Math.round(y * 10) / 10}`
   }).join(' ')
 }
+
+/** What a constant yield gap would be worth on an amount over whole years. Simple (no compounding); the gap itself moves with rates. */
+export function gapOverYears(amount: number, gapPts: number, years: number[]): { years: number; dollars: number }[] {
+  return years.map(y => ({ years: y, dollars: Math.round((amount * gapPts * y) / 100) }))
+}
+
+/** One line per verdict rule: what it checks and what would change the answer. Shown under every verdict. */
+export const RULE_INFO: Record<string, { checks: string; changes: string }> = {
+  R1_ELIGIBILITY: { checks: 'Whether your investor type is allowed to buy this product at all.', changes: 'A different investor type, or the issuer opening the product to more buyers.' },
+  R2_MINIMUM: { checks: 'Whether your amount meets the product minimum.', changes: 'A larger amount, or a lower minimum.' },
+  R3_COST_NO_BENEFIT: { checks: 'Whether the product costs more than SGOV without a verified benefit and without a higher comparable yield.', changes: 'A verified benefit (24/7 redemption, collateral use, registered fund on-chain) or a lower fee.' },
+  R4_YES_INSTITUTION: { checks: 'For institutions: collateral use and 24/7 redemption are both verified.', changes: 'Unticking the collateral box, or either benefit losing its verification.' },
+  R5_YES_RETAIL: { checks: 'For individuals: the product is a registered fund held on-chain.', changes: 'The registration status changing.' },
+  R6_DEFAULT: { checks: 'None of the rules above found a clear reason to choose or avoid the product.', changes: 'A verified benefit, a comparable higher yield, or a lower fee.' },
+}
