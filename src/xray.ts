@@ -122,3 +122,6 @@ export function oldestInput(rows: { date: string | null }[]): string | null {
   const ds = rows.map(r => r.date).filter((d): d is string => !!d).sort()
   return ds[0] ?? null
 }
+
+/** 'R6_DEFAULT' -> 'Rule 6'. The full id stays in the rules explainer. */
+export const ruleNo = (rule: string) => { const m = /^R(\d)/.exec(rule); return m ? `Rule ${m[1]}` : rule }

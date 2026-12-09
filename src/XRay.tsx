@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { OUTCOME_LABEL, PERSONAS, apiQuery, hashFor, usd, type Extras, type Persona, type ProductDetail } from './api'
-import { INSTITUTION, MIN_HISTORY_POINTS, factsFor, fieldLabel, sparkPoints, feeDrag, feeMultiple, gapOverYears, RULE_INFO, host, oldestInput, parseVal, provenance, show, yieldMath, type Fact } from './xray'
+import { INSTITUTION, MIN_HISTORY_POINTS, factsFor, fieldLabel, sparkPoints, feeDrag, feeMultiple, gapOverYears, RULE_INFO, ruleNo, host, oldestInput, parseVal, provenance, show, yieldMath, type Fact } from './xray'
 import { Controls, CopyLink, PersonaNav, PrintButton } from './Shell'
 import { plainLine } from './plain'
 import { StatusMark } from './Status'
@@ -150,7 +150,7 @@ export default function XRay({ id, persona, lens, extras }: { id: string; person
 
   return (
     <div className="xray">
-      <p><a href={hashFor(null, persona, null, extras)}>← All products</a> · <CopyLink /> · <PrintButton /></p>
+      <nav className="nav-links"><a href={hashFor(null, persona, null, extras)}>← All products</a><CopyLink /><PrintButton /></nav>
       <header>
         <h1>{product.symbols.join(' / ')}</h1>
         <p className="sub">{product.name} · {product.issuer}</p>
@@ -168,16 +168,13 @@ export default function XRay({ id, persona, lens, extras }: { id: string; person
       </div>
 
       <section className={`hero ${verdict.outcome}`}>
-        <span className={`pill ${verdict.outcome}`}>{OUTCOME_LABEL[verdict.outcome]}</span>
-        <h2>{verdict.headline}</h2>
-        <ul className="reasons">{verdict.reasons.map((r, i) => (
-          <li key={i}><code>{r.rule}</code> {r.text}
-            <span className="inputs"> {Object.entries(r.inputs).map(([k, v]) => `${k}: ${v}`).join(' · ')}</span></li>))}</ul>
+        <h2 className="verdict-line"><span className={`stamp xl ${verdict.outcome}`}>{OUTCOME_LABEL[verdict.outcome]}</span> <span className="for">for a {personaLabel}</span></h2>
+        <ul className="reasons">{verdict.reasons.map((r, i) => <li key={i}><span className="ruleno">{ruleNo(r.rule)}</span> {r.text}</li>)}</ul>
         <p className="plain">{plainLine(verdict, d.input.eligibility, { personaLabel, institution: INSTITUTION.includes(persona), needsCollateral: extras.collateral })}</p>
-        {verdict.flags.length > 0 && <ul className="flags">{verdict.flags.map(f => <li key={f.code}>⚑ {f.text}</li>)}</ul>}
+        {verdict.flags.length > 0 && <ul className="flags">{verdict.flags.map(f => <li key={f.code}>{f.text}</li>)}</ul>}
         <details className="how rules">
           <summary>Which rules decided this</summary>
-          <ul>{verdict.reasons.map((r, i) => { const info = RULE_INFO[r.rule]; return info ? <li key={i}><code>{r.rule}</code> checks: {info.checks} <span className="na">What would change it: {info.changes}</span></li> : null })}</ul>
+          <ul>{verdict.reasons.map((r, i) => { const info = RULE_INFO[r.rule]; return info ? <li key={i}><code>{r.rule}</code> checks: {info.checks} <span className="na">What would change it: {info.changes}</span> <span className="inputs">Inputs: {Object.entries(r.inputs).map(([k, v]) => `${k}: ${v}`).join(', ') || 'none'}</span></li> : null })}</ul>
           <p className="na">Rule set version {verdict.ruleVersion}. The same inputs always give the same verdict.</p>
         </details>
         <details className="how">

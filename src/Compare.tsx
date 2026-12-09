@@ -65,7 +65,7 @@ export function Compare({ persona, extras }: { persona: Persona; extras: Extras 
 
   return (
     <>
-      <p><a href={hashFor(null, persona, null, extras)}>← All products</a> · <CopyLink /></p>
+      <nav className="nav-links"><a href={hashFor(null, persona, null, extras)}>← All products</a><CopyLink /></nav>
       <h1>Compare</h1>
       <p className="sub">Every cell shows its source and date. A blank means we have not established it yet, not that it is zero.</p>
       <StatusLegend />

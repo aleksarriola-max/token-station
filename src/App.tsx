@@ -6,7 +6,7 @@ import { Compare, Changes } from './Compare'
 import { Matrix } from './Matrix'
 import { Methodology } from './Methodology'
 import { Controls, CopyLink, Page, PersonaNav } from './Shell'
-import { INSTITUTION, fieldLabel } from './xray'
+import { INSTITUTION, fieldLabel, ruleNo } from './xray'
 
 interface Item {
   product: { id: string; name: string; issuer: string; symbols: string[] }
@@ -45,43 +45,38 @@ function Overview({ persona, extras }: { persona: Persona; extras: Extras }) {
     <>
       <header>
         <h1>Token Station</h1>
-        <p className="sub">Six tokenized Treasury products, one rule-based verdict each, against the plain Treasury ETF (SGOV). Pick who you are; every number shows its source and date.</p>
+        <p className="sub">Six tokenized Treasury products, each checked against the plain Treasury ETF (SGOV). Pick who you are. Every number shows its source and date.</p>
         <PersonaNav persona={persona} make={p => hashFor(null, p, null, extras)} />
         <Controls persona={persona} id={null} extras={extras} institution={INSTITUTION.includes(persona)} />
-        <p className="muted"><a href={viewHash('compare', persona, extras)}>Compare all six side by side →</a> · <a href={viewHash('matrix', persona, extras)}>What changes my answer →</a> · <a href={viewHash('changes', persona, extras)}>What changed →</a> · <a href={viewHash('methodology', persona, extras)}>How it works →</a> · <CopyLink /></p>
+        <nav className="nav-links" aria-label="More views"><a href={viewHash('compare', persona, extras)}>Compare all six</a><a href={viewHash('matrix', persona, extras)}>What changes my answer</a><a href={viewHash('changes', persona, extras)}>What changed</a><a href={viewHash('methodology', persona, extras)}>How it works</a><CopyLink /></nav>
       </header>
 
       {error && <p className="err" role="alert">Could not load verdicts ({error}).</p>}
       {!items && !error && <p className="muted">Loading…</p>}
 
-      <section className="grid" aria-label="Products">
+      <ol className="board" aria-label="Products">
         {items?.map(({ product, verdict, unconfirmed, metrics }) => {
           const aum = metrics.find(m => m.metric === 'aum_usd')
+          const why = verdict.reasons[0]
           return (
-            <article key={product.id} className={`card ${verdict.outcome}`}>
-              <div className="top">
-                <div>
-                  <h2><a href={hashFor(product.id, persona, null, extras)}>{product.symbols.join(' / ')}</a></h2>
-                  <p className="muted">{product.name} · {product.issuer}</p>
-                </div>
-                <span className={`pill ${verdict.outcome}`}>{OUTCOME_LABEL[verdict.outcome]}</span>
+            <li key={product.id} className={`slot ${verdict.outcome}`}>
+              <div className="who">
+                <h2><a href={hashFor(product.id, persona, null, extras)}>{product.symbols.join(' / ')}</a></h2>
+                <p>{product.name}<br />{product.issuer}</p>
               </div>
-              <p className="headline">{verdict.headline}</p>
-              <ul className="reasons">
-                {verdict.reasons.map((r, i) => <li key={i}><code>{r.rule}</code> {r.text}</li>)}
-              </ul>
-              {verdict.flags.length > 0 && (
-                <ul className="flags">{verdict.flags.map(f => <li key={f.code}>⚑ {f.text}</li>)}</ul>
-              )}
-              <p className="meta">
-                {aum ? <>Size {usd(aum.value)} (DefiLlama, {aum.asOf.slice(0, 10)}) · </> : <>Size: not fetched yet · </>}
-                {unconfirmed.length > 0 ? <>Unconfirmed inputs: {unconfirmed.map(fieldLabel).join(', ')} · </> : null}
-                Rules v{verdict.ruleVersion} · <a href={hashFor(product.id, persona, null, extras)}>X-ray →</a>
-              </p>
-            </article>
+              <div className="status"><span className={`stamp ${verdict.outcome}`}>{OUTCOME_LABEL[verdict.outcome]}</span></div>
+              <div className="why">
+                <p><span className="ruleno">{why ? ruleNo(why.rule) : ''}</span> {why?.text}</p>
+                {verdict.flags.length > 0 && <ul className="flags">{verdict.flags.map(f => <li key={f.code}>{f.text}</li>)}</ul>}
+                {unconfirmed.length > 0 && <p className="todo">Not yet verified: {unconfirmed.map(fieldLabel).join(', ')}.</p>}
+              </div>
+              <div className="size">
+                {aum ? <><strong>{usd(aum.value)}</strong><span>size, DefiLlama, {aum.asOf.slice(0, 10)}</span></> : <><strong>Size pending</strong><span>first refresh not stored yet</span></>}
+              </div>
+            </li>
           )
         })}
-      </section>
+      </ol>
 
       <footer>Educational tool. Not investment advice. Yields move with rates; nothing here is guaranteed.</footer>
     </>

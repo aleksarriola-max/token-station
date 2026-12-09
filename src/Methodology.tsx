@@ -37,7 +37,7 @@ export function Methodology({ persona, extras }: { persona: Persona; extras: Ext
   }, [])
   const total = counts ? Object.values(counts).reduce((a, b) => a + b, 0) : 0
   return (
-    <>
+    <div className="prose">
       <p><a href={hashFor(null, persona, null, extras)}>← All products</a></p>
       <h1>How Token Station works</h1>
       <p className="sub">Three promises: no number without a source and a date, no verdict without a rule, and nothing to sign up for. This page lists the rules, the sources, and what we do not yet know.</p>
@@ -69,6 +69,6 @@ export function Methodology({ persona, extras }: { persona: Persona; extras: Ext
       <ul>{GAPS.map(g => <li key={g}>{g}</li>)}</ul>
 
       <footer>Educational tool. Not investment advice. Yields move with rates; nothing here is guaranteed.</footer>
-    </>
+    </div>
   )
 }

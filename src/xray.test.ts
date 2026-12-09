@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { parseHash, viewHash } from './api'
-import { show, feeMultiple, yieldMath, gapOverYears, oldestInput, STATUS_MARK, type Fact } from './xray'
+import { show, feeMultiple, yieldMath, gapOverYears, oldestInput, ruleNo, STATUS_MARK, type Fact } from './xray'
 const f = (field: string, value: unknown, unit: string | null = null): Fact =>
   ({ field, value: JSON.stringify(value), unit, scope: null, status: 'confirmed', source_url: 'https://a.b/c', retrieved_at: '2026-12-08' })
 describe('xray helpers', () => {
@@ -71,4 +71,9 @@ describe('new views', () => {
     const r = parseHash(h)
     expect(r.view).toBe('matrix'); expect(r.budget).toBe(25000); expect(r.collateral).toBe(true)
   })
+})
+
+describe('ruleNo', () => {
+  it('shortens rule ids for display', () => { expect(ruleNo('R6_DEFAULT')).toBe('Rule 6'); expect(ruleNo('R4_YES_INSTITUTION')).toBe('Rule 4') })
+  it('leaves unknown ids alone', () => expect(ruleNo('X')).toBe('X'))
 })

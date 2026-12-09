@@ -19,7 +19,7 @@ export function Matrix({ persona, extras }: { persona: Persona; extras: Extras }
   const products = data?.[PERSONAS[0].id]?.map(r => r.product) ?? []
   return (
     <>
-      <p><a href={hashFor(null, persona, null, extras)}>← All products</a> · <CopyLink /></p>
+      <nav className="nav-links"><a href={hashFor(null, persona, null, extras)}>← All products</a><CopyLink /></nav>
       <h1>What changes my answer</h1>
       <p className="sub">Every product's verdict for every investor type, with the same amount and collateral setting. Change either below and all {products.length || 'six'} rows update. Open a cell for the rules and sources behind it.</p>
       <Controls persona={persona} id={null} extras={extras} institution view="matrix" />
@@ -39,7 +39,7 @@ export function Matrix({ persona, extras }: { persona: Persona; extras: Extras }
                     if (!v) return <td key={p.id}><span className="na">No data</span></td>
                     return (
                       <td key={p.id}>
-                        <a className={`pill ${v.outcome}`} href={hashFor(pr.id, p.id, null, extras)} aria-label={`${pr.symbols[0]} for ${p.label}: ${OUTCOME_LABEL[v.outcome]}. Open details.`}>{OUTCOME_LABEL[v.outcome]}</a>
+                        <a className={`stamp sm ${v.outcome}`} href={hashFor(pr.id, p.id, null, extras)} aria-label={`${pr.symbols[0]} for ${p.label}: ${OUTCOME_LABEL[v.outcome]}. Open details.`}>{OUTCOME_LABEL[v.outcome]}</a>
                         <div className="muted rules">{v.reasons.map(r => r.rule.split('_')[0]).join(' ')}{v.flags.length ? ` · ${v.flags.length} flag${v.flags.length > 1 ? 's' : ''}` : ''}</div>
                       </td>
                     )
