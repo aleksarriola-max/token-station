@@ -176,7 +176,7 @@ export default function XRay({ id, persona, lens, extras }: { id: string; person
         {verdict.flags.length > 0 && <ul className="flags">{verdict.flags.map(f => <li key={f.code}>{f.text}</li>)}</ul>}
         <details className="how rules">
           <summary>Which rules decided this</summary>
-          <ul>{verdict.reasons.map((r, i) => { const info = RULE_INFO[r.rule]; return info ? <li key={i}><code>{r.rule}</code> checks: {info.checks} <span className="na">What would change it: {info.changes}</span> <span className="inputs">Inputs: {plainInputs(r.inputs)}</span></li> : null })}</ul>
+          <ul>{verdict.reasons.map((r, i) => { const info = RULE_INFO[r.rule]; return info ? <li key={i}><strong>{ruleNo(r.rule)}</strong> checks: {info.checks} <span className="na">What would change it: {info.changes}</span> <span className="inputs">Inputs: {plainInputs(r.inputs)}</span></li> : null })}</ul>
           <p className="na">Rule set version {verdict.ruleVersion}. The same inputs always give the same verdict.</p>
         </details>
         <details className="how">
