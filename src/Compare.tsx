@@ -105,7 +105,7 @@ export function Compare({ persona, extras }: { persona: Persona; extras: Extras 
 }
 
 interface Change { product_id: string; field: string; old_value: string | null; new_value: string | null; source_url: string | null; changed_at: string }
-const disp = (v: string | null) => (v === null ? '—' : plainValue(parseVal(v)))
+const disp = (v: string | null, field = '') => { if (v === null) return '—'; const x = parseVal(v); return field.endsWith('_usd') && typeof x === 'number' ? '$' + x.toLocaleString('en-US') : field.endsWith('_pct') && typeof x === 'number' ? `${x}%` : plainValue(x) }
 
 export function Changes({ persona }: { persona: Persona }) {
   const [rows, setRows] = useState<Change[] | null>(null)
@@ -121,7 +121,7 @@ export function Changes({ persona }: { persona: Persona }) {
       {rows && rows.length === 0 && <p className="muted">No changes recorded yet.</p>}
       <ul className="feed">
         {rows?.map((c, i) => (
-          <li key={i}><strong>{c.product_id.toUpperCase()}</strong> · {fieldLabel(c.field)}: <span className="muted">{disp(c.old_value)}</span> → {disp(c.new_value)}
+          <li key={i}><strong>{c.product_id.toUpperCase()}</strong> · {fieldLabel(c.field)}: <span className="muted">{disp(c.old_value, c.field)}</span> → {disp(c.new_value, c.field)}
             <br /><span className="src">{c.source_url ? <a href={c.source_url} target="_blank" rel="noreferrer">{host(c.source_url)}</a> : 'no source'} · {c.changed_at.slice(0, 10)}</span></li>
         ))}
       </ul>
