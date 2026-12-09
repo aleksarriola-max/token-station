@@ -151,3 +151,5 @@ main:focus { outline: none; }
 @keyframes draw { to { stroke-dashoffset: 0; } }
 @media (max-width: 560px) { .ruleline .sname { display: none; } }
 @media (prefers-reduced-motion: reduce) { .spark { animation: none; stroke-dashoffset: 0; } .ruleline .track-on, .ruleline circle { transition: none; } }
+.explainer { margin: 8px 0 28px; max-width: 860px; } .explainer video { width: 100%; height: auto; display: block; border-top: 2px solid var(--text); background: var(--raise); }
+.explainer figcaption { color: var(--muted); font-size: 14px; margin-top: 8px; }

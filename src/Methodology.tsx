@@ -43,6 +43,13 @@ export function Methodology({ persona, extras }: { persona: Persona; extras: Ext
       <h1>How Token Station works</h1>
       <p className="sub">Three promises: no number without a source and a date, no verdict without a rule, and nothing to sign up for. This page lists the rules, the sources, and what we do not yet know.</p>
 
+      <figure className="explainer">
+        <video controls preload="none" poster="/media/explainer-poster.jpg" width="1280" height="720" aria-describedby="explainer-desc">
+          <source src="/media/token-station-explainer.mp4" type="video/mp4" />
+        </video>
+        <figcaption id="explainer-desc">A 38-second walkthrough: who you are decides what you can buy, six rules decide the verdict, and every fact carries its source. No sound.</figcaption>
+      </figure>
+
       <h2>The rules</h2>
       <p>Rules run in order and the first match decides. The same inputs always give the same verdict. Below, a product that reaches the end of the line with nothing decided gets No clear edge.</p>
       <RuleLine rule="R6_DEFAULT" outcome="NO_CLEAR_EDGE" />
