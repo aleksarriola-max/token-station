@@ -78,12 +78,12 @@ export function Ride({ persona, extras }: { persona: Persona; extras: Extras }) 
     <div className="ride">
       <Rail />
 
-      <Chapter id="ride-open" screens={2}>{p => {
+      <Chapter id="ride-open" screens={1.7}>{p => {
         const k = easeOut(seg(p, 0, 0.8))
         return (
           <div className="portal" style={{ ['--k' as string]: k }}>
             <div className="portal-frame" />
-            <h1 className="ride-title" style={{ transform: `scale(${1 + k * 1.6})`, opacity: 1 - seg(p, 0.55, 0.9) }}>Token<br />Station</h1>
+            <h1 className="ride-title" style={{ transform: `scale(${1 + k * 1.6})`, opacity: 1 - seg(p, 0.6, 0.95) }}>Token<br />Station</h1>
             <p className="ride-cue" style={{ opacity: 1 - seg(p, 0, 0.2) }}>Scroll to board</p>
           </div>
         )
@@ -144,9 +144,9 @@ export function Ride({ persona, extras }: { persona: Persona; extras: Extras }) 
             const hit = p > 0.35 + i * 0.15
             return (
               <li key={i} style={{ transform: `translateY(${(1 - drop) * -120}%) rotate(${(i - 1) * 3}deg)`, opacity: drop }}>
-                <span className="tk">{f.product_id.toUpperCase()} · {f.field.replace(/_/g, ' ')}</span>
-                <span className="tv">{show(f)}</span>
-                <span className="ts"><a href={f.source_url} target="_blank" rel="noreferrer">{host(f.source_url)}</a>, {f.retrieved_at.slice(0, 10)}</span>
+                <span className="tag-k">{f.product_id.toUpperCase()} · {f.field.replace(/_/g, ' ')}</span>
+                <span className="tag-v">{show(f)}</span>
+                <span className="tag-s"><a href={f.source_url} target="_blank" rel="noreferrer">{host(f.source_url)}</a>, {f.retrieved_at.slice(0, 10)}</span>
                 <span className={`rubber ${f.status} ${hit ? 'hit' : ''}`}>{STATUS_MARK[f.status].label}</span>
               </li>
             )

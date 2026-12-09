@@ -166,7 +166,7 @@ main:focus { outline: none; }
 .portal { position: absolute; inset: 0; display: grid; place-items: center; }
 .portal-frame { position: absolute; left: 50%; top: 50%; width: calc(34vw + var(--k) * 66vw); height: calc(46vh + var(--k) * 54vh); transform: translate(-50%, -50%);
   border: 2px solid var(--text); background:
-  repeating-linear-gradient(90deg, transparent 0 46px, rgba(236,232,216,.05) 46px 48px), var(--raise); opacity: calc(1 - var(--k) * .6); }
+  repeating-linear-gradient(90deg, transparent 0 46px, rgba(236,232,216,.05) 46px 48px), var(--raise); opacity: calc(1 - var(--k)); }
 .ride-title { position: relative; font-family: var(--sign); font-weight: 700; font-size: clamp(64px, 11vw, 150px); line-height: .85; text-align: center; margin: 0; transform-origin: center; }
 .ride-cue { position: absolute; bottom: 8vh; left: 0; right: 0; text-align: center; color: var(--muted); font-size: 15px; }
 .ride-cue::after { content: ''; display: block; width: 2px; height: 34px; margin: 10px auto 0; background: var(--accent); animation: cue 1.6s ease-in-out infinite; transform-origin: top; }
@@ -207,8 +207,8 @@ main:focus { outline: none; }
 .tags { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
 .tags li { position: relative; background: var(--text); color: var(--ink); padding: 44px 22px 22px; clip-path: polygon(12% 0, 88% 0, 100% 10%, 100% 100%, 0 100%, 0 10%); min-height: 260px; display: flex; flex-direction: column; gap: 10px; }
 .tags li::before { content: ''; position: absolute; top: 14px; left: 50%; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; background: var(--bg); }
-.tk { font-size: 14px; font-weight: 600; color: #55635c; } .tv { font-family: var(--prose); font-size: 21px; line-height: 1.3; flex: 1; }
-.ts { font-size: 14px; color: #55635c; border-top: 1px solid #c9c4b2; padding-top: 10px; } .ts a { color: inherit; text-decoration: underline; }
+.tag-k { font-size: 14px; font-weight: 600; color: #55635c; } .tag-v { font-family: var(--prose); font-size: 21px; line-height: 1.3; flex: 1; }
+.tag-s { font-size: 14px; color: #55635c; border-top: 1px solid #c9c4b2; padding-top: 10px; } .tag-s a { color: inherit; text-decoration: underline; }
 .rubber { position: absolute; left: 50%; top: 52%; font-family: var(--sign); font-weight: 700; font-size: 38px; text-transform: none; padding: 4px 14px; border: 5px solid var(--ink); color: var(--ink); opacity: 0; transform: translate(-50%, -50%) rotate(-10deg) scale(2.4); pointer-events: none; }
 .rubber.unconfirmed { border-style: dashed; } .rubber.conflicting { color: #b9790f; border-color: #b9790f; }
 .rubber.hit { animation: thump .22s cubic-bezier(.2,.9,.3,1.2) forwards; }
