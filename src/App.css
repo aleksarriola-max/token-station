@@ -229,3 +229,7 @@ main:focus { outline: none; }
   .rubber { opacity: .88; transform: translate(-50%, -50%) rotate(-10deg); animation: none !important; } .t-who, .stop.here .sign { animation: none; } .ride-cue::after { animation: none; }
 }
 html, body { overflow-x: clip; }
+.board-wrap { position: relative; z-index: 6; background: var(--bg); padding-top: 24px; scroll-margin-top: 0; }
+.board-title { font-family: var(--sign); font-weight: 700; font-size: clamp(44px, 8vw, 76px); line-height: .92; letter-spacing: -0.01em; margin: 18px 0 10px; }
+.ride-cue a { display: inline-block; margin-top: 6px; font-size: 14px; }
+.board-wrap .nav-links .linkbtn { font-size: inherit; }

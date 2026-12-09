@@ -33,7 +33,7 @@ function Chapter({ id, screens, children }: { id: string; screens: number; child
   return <section id={id} ref={ref} className="ch" style={{ height: `${screens * 100}vh` }}><div className="stage">{children(p)}</div></section>
 }
 
-const CHAPTERS = [{ id: 'ride-ticket', name: 'Your ticket' }, { id: 'ride-rules', name: 'The rules' }, { id: 'ride-tags', name: 'The tags' }, { id: 'ride-board', name: 'The board' }]
+const CHAPTERS = [{ id: 'ride-ticket', name: 'Your ticket' }, { id: 'ride-rules', name: 'The rules' }, { id: 'ride-tags', name: 'The tags' }, { id: 'board', name: 'The board' }]
 
 /** Fixed train line at the side: one stop per chapter, a marker that follows the scroll. */
 function Rail() {
@@ -57,7 +57,7 @@ function Rail() {
 
 const STOPS = [['R1', 'Allowed?'], ['R2', 'Minimum?'], ['R3', 'Cost, no benefit?'], ['R4', 'Institution benefit?'], ['R5', 'Registered fund?'], ['R6', 'No clear edge']]
 
-export function Ride({ persona, extras }: { persona: Persona; extras: Extras }) {
+export function Ride({ persona, extras, embedded = false }: { persona: Persona; extras: Extras; embedded?: boolean }) {
   const [rows, setRows] = useState<Partial<Record<Persona, Row[]>> | null>(null)
   const [example, setExample] = useState<Row | null>(null)
   const [tags, setTags] = useState<(Fact & { product_id: string })[]>([])
@@ -84,7 +84,7 @@ export function Ride({ persona, extras }: { persona: Persona; extras: Extras }) 
           <div className="portal" style={{ ['--k' as string]: k }}>
             <div className="portal-frame" />
             <h1 className="ride-title" style={{ transform: `scale(${1 + k * 1.6})`, opacity: 1 - seg(p, 0.6, 0.95) }}>Token<br />Station</h1>
-            <p className="ride-cue" style={{ opacity: 1 - seg(p, 0, 0.2) }}>Scroll to board</p>
+            <p className="ride-cue" style={{ opacity: 1 - seg(p, 0, 0.2) }}>Scroll to board<br /><a href="#board" onClick={e => { e.preventDefault(); document.getElementById('board')?.scrollIntoView() }}>Skip to the departures board</a></p>
           </div>
         )
       }}</Chapter>
@@ -154,7 +154,7 @@ export function Ride({ persona, extras }: { persona: Persona; extras: Extras }) 
         </div>
       )}</Chapter>
 
-      <Chapter id="ride-board" screens={2}>{p => {
+      {!embedded && <Chapter id="board" screens={2}>{p => {
         const k = easeOut(seg(p, 0, 0.6))
         return (
           <div className="scene finale" style={{ ['--k' as string]: k }}>
@@ -164,7 +164,7 @@ export function Ride({ persona, extras }: { persona: Persona; extras: Extras }) 
             <p className="muted small">Educational tool. Not investment advice. Yields move with rates; nothing here is guaranteed.</p>
           </div>
         )
-      }}</Chapter>
+      }}</Chapter>}
     </div>
   )
 }

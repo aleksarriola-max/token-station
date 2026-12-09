@@ -18,10 +18,14 @@ interface Item {
   metrics: { metric: string; value: number; asOf: string }[]
 }
 
+// The ride plays from the top only on the first page of a visit; coming back from another page lands on the board.
+let firstView = true
+
 export default function App() {
   const [route, setRoute] = useState(() => parseHash(location.hash))
   useEffect(() => { const f = () => setRoute(parseHash(location.hash)); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
   const extras: Extras = { budget: route.budget, collateral: route.collateral }
+  useEffect(() => { if (route.view || route.id) { firstView = false; window.scrollTo(0, 0) } }, [route.view, route.id])
   if (route.view === 'compare') return <Page title="Compare · Token Station"><Compare persona={route.persona} extras={extras} /></Page>
   if (route.view === 'ride') return <Page title="The ride · Token Station"><Ride persona={route.persona} extras={extras} /></Page>
   if (route.view === 'matrix') return <Page title="What changes my answer · Token Station"><Matrix persona={route.persona} extras={extras} /></Page>
@@ -35,6 +39,10 @@ function Overview({ persona, extras }: { persona: Persona; extras: Extras }) {
   const [items, setItems] = useState<Item[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const q = apiQuery(persona, extras)
+  useEffect(() => {
+    if (firstView) { firstView = false; return }
+    requestAnimationFrame(() => document.getElementById('board')?.scrollIntoView())
+  }, [])
 
   useEffect(() => {
     setItems(null); setError(null)
@@ -46,12 +54,14 @@ function Overview({ persona, extras }: { persona: Persona; extras: Extras }) {
 
   return (
     <>
+      <Ride persona={persona} extras={extras} embedded />
+      <section id="board" className="board-wrap" aria-labelledby="board-title">
       <header>
-        <h1>Token Station</h1>
+        <h2 id="board-title" className="board-title">Departures</h2>
         <p className="sub">Six tokenized Treasury products, each checked against the plain Treasury ETF (SGOV). Pick who you are. Every number shows its source and date.</p>
         <PersonaNav persona={persona} make={p => hashFor(null, p, null, extras)} />
         <Controls persona={persona} id={null} extras={extras} institution={INSTITUTION.includes(persona)} />
-        <nav className="nav-links" aria-label="More views"><a href={viewHash('ride', persona, extras)}>Take the ride</a><a href={viewHash('compare', persona, extras)}>Compare all six</a><a href={viewHash('matrix', persona, extras)}>What changes my answer</a><a href={viewHash('changes', persona, extras)}>What changed</a><a href={viewHash('methodology', persona, extras)}>How it works</a><CopyLink /></nav>
+        <nav className="nav-links" aria-label="More views"><button className="linkbtn" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>Replay the ride</button><a href={viewHash('compare', persona, extras)}>Compare all six</a><a href={viewHash('matrix', persona, extras)}>What changes my answer</a><a href={viewHash('changes', persona, extras)}>What changed</a><a href={viewHash('methodology', persona, extras)}>How it works</a><CopyLink /></nav>
       </header>
 
       {error && <p className="err" role="alert">Could not load verdicts ({error}).</p>}
@@ -82,6 +92,7 @@ function Overview({ persona, extras }: { persona: Persona; extras: Extras }) {
       </ol>
 
       <footer>Educational tool. Not investment advice. Yields move with rates; nothing here is guaranteed.</footer>
+      </section>
     </>
   )
 }
