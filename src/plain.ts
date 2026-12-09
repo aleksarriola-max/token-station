@@ -10,7 +10,7 @@ export function plainLine(v: VerdictDto, eligibility: string[], o: { personaLabe
   switch (r?.rule) {
     case 'R1_ELIGIBILITY': {
       const who = eligibility.length ? `It is open to: ${eligibility.map(label).join(', ')}.` : 'Who may buy it is not established yet.'
-      return `As a ${o.personaLabel.toLowerCase()}, you cannot buy this directly. ${who} A plain Treasury ETF such as SGOV is open to anyone with a brokerage account.`
+      return `As a ${o.personaLabel}, you cannot buy this directly. ${who} A plain Treasury ETF such as SGOV is open to anyone with a brokerage account.`
     }
     case 'R2_MINIMUM':
       return `The minimum to enter is ${usd(num(i.minInUsd) ?? 0)}, above your budget of ${usd(num(i.budgetUsd) ?? 0)}.`
