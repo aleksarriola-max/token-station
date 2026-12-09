@@ -66,9 +66,9 @@ export default function XRay({ id, persona, lens }: { id: string; persona: Perso
         <Row label="Gas and transaction costs"><span className="na">Varies by chain and day; no estimate shown.</span></Row>
         {twinExp && <Row label="Traditional twin (SGOV)">{twinExp.value}% per year <Src url={twinExp.source_url} date={twinExp.as_of} />{mult && topFee !== null ? <> · this product costs {mult}× as much at {topFee}%</> : null}</Row>}
       </dl> },
-    { n: 3, title: 'Real net yield', answer: ym ? `${ym.net}% net vs SGOV ${ym.twin}% (${ym.gap > 0 ? '+' : ''}${ym.gap} pts)` : apyDl ? `Not comparable yet (${apyDl.value}% reported, convention unstated)` : 'Net yield not established',
+    { n: 3, title: 'Real net yield', answer: ym ? (ym.gap !== null ? `${ym.net}% net vs SGOV ${ym.twin}% (${ym.gap > 0 ? '+' : ''}${ym.gap} pts)` : `${ym.net}% net; not comparable to SGOV ${ym.twin}% (different measure)`) : apyDl ? `Not comparable yet (${apyDl.value}% reported, convention unstated)` : 'Net yield not established',
       body: <dl>
-        {ym ? <Row label="The math">{ym.line}</Row> : <Row label="The math"><span className="na">Not shown: a yield is ranked only when it is net of fees and uses the same convention as the twin.</span></Row>}
+        {ym ? <Row label={ym.comparable ? 'The math' : 'Comparison'}>{ym.line}</Row> : <Row label="The math"><span className="na">Not shown: a yield is ranked only when it is net of fees and uses the same convention as the twin.</span></Row>}
         {factsFor(facts, 'yield_7d').map((f, i) => <Row key={i} label="Reported yield">{show(f)} <Badge s={f.status} /> <Src url={f.source_url} date={f.retrieved_at} /></Row>)}
         {apyDl && <Row label="DefiLlama APY (TVL-weighted)">{apyDl.value}% <span className="na">convention not stated, not ranked</span> <Src url={apyDl.source_url} date={apyDl.fetched_at} /></Row>}
         {twin.filter(t => t.metric === 'sec_yield_30d_pct').map(t => <Row key={t.metric} label="SGOV 30-day SEC yield (net)">{t.value}% <Src url={t.source_url} date={t.as_of} /></Row>)}

@@ -14,8 +14,10 @@ describe('xray helpers', () => {
   })
   it('shows yield math only for a net yield and prints the arithmetic', () => {
     const twin = [{ metric: 'sec_yield_30d_pct', value: 3.89, is_net: 1, source_url: 'x', as_of: '2026-11-19' }]
-    const net = f('yield_7d', { value: 3.79, convention: 'money_market_7d', isNet: true, asOf: '2026-11-16' })
-    expect(yieldMath([net], twin)?.gap).toBe(-0.1)
+    const same = f('yield_7d', { value: 3.79, convention: 'sec_30d', isNet: true, asOf: '2026-11-16' })
+    expect(yieldMath([same], twin)?.gap).toBe(-0.1)
+    const other = f('yield_7d', { value: 3.79, convention: 'money_market_7d', isNet: true, asOf: '2026-11-16' })
+    expect(yieldMath([other], twin)).toMatchObject({ comparable: false, gap: null })
     const gross = f('yield_7d', { value: 3.79, convention: 'apy_7d', isNet: null, asOf: '2026-11-16' })
     expect(yieldMath([gross], twin)).toBeNull()
   })

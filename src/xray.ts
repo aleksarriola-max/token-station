@@ -33,15 +33,21 @@ export function feeMultiple(facts: Fact[], twinExpense: number | undefined): num
   return Math.round((Math.max(...fees) / twinExpense) * 10) / 10
 }
 
-export interface YieldMath { gross: number | null; net: number; convention: string; asOf: string; twin: number; twinAsOf: string; gap: number; line: string }
-/** Net-yield arithmetic, only when the product's yield is known to be net and uses the twin's convention. */
+export interface YieldMath { net: number; convention: string; asOf: string; twin: number; twinAsOf: string; comparable: boolean; gap: number | null; line: string }
+/** Net-yield arithmetic. The gap is computed only when the yield is net AND uses the twin's convention (same rule as the verdict engine). */
 export function yieldMath(facts: Fact[], twin: TwinRow[]): YieldMath | null {
   const y = factsFor(facts, 'yield_7d')[0]
   const t = twin.find(r => r.metric === 'sec_yield_30d_pct')
   if (!y || !t) return null
-  const p = parseVal(y.value) as { value: number; convention: string; isNet: boolean; asOf: string }
+  const p = parseVal(y.value) as { value: number; convention: string; isNet: boolean | null; asOf: string }
   if (!p || typeof p.value !== 'number' || p.isNet !== true) return null
+  const conv = p.convention.replace(/_/g, ' ')
+  const comparable = p.convention === 'sec_30d' && t.is_net === 1
+  if (!comparable) {
+    return { net: p.value, convention: p.convention, asOf: p.asOf, twin: t.value, twinAsOf: t.as_of, comparable, gap: null,
+      line: `${p.value}% (net, ${conv}) and SGOV ${t.value}% (net, 30-day SEC) are measured differently, so no gap is computed.` }
+  }
   const gap = Math.round((p.value - t.value) * 100) / 100
-  return { gross: null, net: p.value, convention: p.convention, asOf: p.asOf, twin: t.value, twinAsOf: t.as_of, gap,
-    line: `${p.value}% (net, ${p.convention.replace(/_/g, ' ')}) − ${t.value}% (SGOV, net, 30-day SEC) = ${gap > 0 ? '+' : ''}${gap} points` }
+  return { net: p.value, convention: p.convention, asOf: p.asOf, twin: t.value, twinAsOf: t.as_of, comparable, gap,
+    line: `${p.value}% (net, ${conv}) − ${t.value}% (SGOV, net, 30-day SEC) = ${gap > 0 ? '+' : ''}${gap} points` }
 }
