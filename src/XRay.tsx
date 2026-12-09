@@ -137,7 +137,9 @@ export default function XRay({ id, persona, lens, extras }: { id: string; person
         <Row label="Does it work on a Saturday night?"><strong>{saturday}</strong></Row>
         <FactRows facts={facts} field="redemption_route" label="Redemption route" />
         <FactRows facts={facts} field="redemption_business_days_only" label="Business days only" />
-        <Unknown label="Settlement time" />
+        <FactRows facts={facts} field="settlement_speed" label="Cash back in" />
+        <FactRows facts={facts} field="redemption_cutoff" label="Order cutoff" />
+        <FactRows facts={facts} field="redemption_limit" label="Limits and lockups" />
       </dl> },
     { n: 6, title: 'Who can even buy it', answer: factsFor(facts, 'eligibility')[0] ? show(factsFor(facts, 'eligibility')[0]).replace(/_/g, ' ') : 'Eligibility not established',
       body: <dl>

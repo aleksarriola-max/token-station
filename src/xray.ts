@@ -5,7 +5,7 @@ export interface TwinRow { metric: string; value: number; is_net: number | null;
 
 export const INSTITUTION = ['us_qualified_purchaser', 'non_us_institution']
 const PERSONA_NAMES: Record<string, string> = { us_retail: 'US individual', us_accredited: 'US accredited', us_qualified_purchaser: 'US qualified purchaser', non_us_individual: 'Non-US individual', non_us_institution: 'Non-US institution' }
-const FIELD_NAMES: Record<string, string> = { min_out_usd: 'minimum to sell', min_in_usd: 'minimum to buy', redemption_route: 'redemption route', redemption_route_standard: 'standard redemption route', circle_usdc_offramp: 'Circle USDC off-ramp', fee_waiver_note: 'fee waiver', yield_7d: 'reported yield', fee_pct: 'fee', eligibility: 'eligible buyers', redeem_24x7: '24/7 redemption', collateral_accepted: 'collateral use' }
+const FIELD_NAMES: Record<string, string> = { min_out_usd: 'minimum to sell', min_in_usd: 'minimum to buy', redemption_route: 'redemption route', redemption_route_standard: 'standard redemption route', circle_usdc_offramp: 'Circle USDC off-ramp', fee_waiver_note: 'fee waiver', yield_7d: 'reported yield', fee_pct: 'fee', eligibility: 'eligible buyers', redeem_24x7: '24/7 redemption', collateral_accepted: 'collateral use', settlement_speed: 'cash-back time', redemption_cutoff: 'order cutoff', redemption_limit: 'redemption limits' }
 export const fieldLabel = (f: string) => FIELD_NAMES[f] ?? f.replace(/_/g, ' ')
 export const parseVal = (v: string): unknown => { try { return JSON.parse(v) } catch { return v } }
 
