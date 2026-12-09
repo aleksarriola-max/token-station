@@ -130,3 +130,12 @@ describe('flags and determinism', () => {
     expect(a.ruleVersion).toBe('2.0.0')
   })
 })
+
+describe('R6 text', () => {
+  it('names only what is actually unverified', () => {
+    const base = USYC
+    const v = computeVerdict({ ...base, redeem24x7: true, collateralAccepted: null }, { persona: 'non_us_institution' })
+    const r6 = v.reasons.find(r => r.rule === 'R6_DEFAULT')
+    if (r6) { expect(r6.text).not.toMatch(/24\/7/); expect(r6.text).toMatch(/collateral/) }
+  })
+})

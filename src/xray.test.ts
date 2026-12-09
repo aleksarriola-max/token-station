@@ -22,3 +22,12 @@ describe('xray helpers', () => {
     expect(yieldMath([gross], twin)).toBeNull()
   })
 })
+
+import { parseHash } from './api'
+describe('parseHash views', () => {
+  it('routes compare and changes', () => {
+    expect(parseHash('#/compare?persona=us_accredited')).toMatchObject({ view: 'compare', persona: 'us_accredited', id: null })
+    expect(parseHash('#/changes').view).toBe('changes')
+    expect(parseHash('#/p/buidl?persona=us_retail').view).toBeNull()
+  })
+})

@@ -84,6 +84,28 @@ export default {
         input, unconfirmed, facts: facts.results, metrics: mets.results, twin: twinRows.results,
       });
     }
+    if (pathname === '/api/compare') {
+      const persona = (new URL(req.url).searchParams.get('persona') ?? 'us_retail') as Persona;
+      if (!PERSONAS.includes(persona)) return new Response('bad persona', { status: 400 });
+      const [prods, facts, mets, twinRows] = await Promise.all([
+        env.DB.prepare('SELECT id, name, issuer, symbols FROM products').all<{ id: string; name: string; issuer: string; symbols: string }>(),
+        env.DB.prepare('SELECT product_id, field, value, unit, scope, status, source_url, retrieved_at FROM facts WHERE superseded_at IS NULL').all<FactRow & { unit: string | null }>(),
+        env.DB.prepare(`SELECT m.product_id, m.metric, m.value, m.source, m.source_url, m.fetched_at FROM metrics m WHERE m.fetched_at = (SELECT max(fetched_at) FROM metrics WHERE product_id = m.product_id AND metric = m.metric)`).all<MetricRowDb & { source: string; source_url: string }>(),
+        env.DB.prepare(`SELECT metric, value, is_net, source_url, as_of FROM twin_metrics WHERE twin_id = 'sgov'`).all<TwinMetricRow & { source_url: string }>(),
+      ]);
+      const twin = twinYieldFrom(twinRows.results);
+      const items = prods.results.map(p => {
+        const pf = facts.results.filter(f => f.product_id === p.id);
+        const { input } = toProductInput(p.id, pf, mets.results, twin, new Date());
+        return { product: { id: p.id, name: p.name, issuer: p.issuer, symbols: JSON.parse(p.symbols) },
+          verdict: computeVerdict(input, { persona }), facts: pf, metrics: mets.results.filter(m => m.product_id === p.id) };
+      });
+      return json({ twin: twinRows.results, items });
+    }
+    if (pathname === '/api/changes') {
+      const { results } = await env.DB.prepare('SELECT product_id, field, old_value, new_value, source_url, changed_at FROM changes ORDER BY changed_at DESC, id DESC LIMIT 200').all();
+      return json(results);
+    }
     if (pathname === '/api/products') {
       const { results } = await env.DB.prepare('SELECT id, name, issuer, symbols FROM products').all();
       return json(results);

@@ -42,3 +42,9 @@ a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: un
 .na { color: var(--muted); } .warn { color: #fbbf24; }
 .badge { font-size: 11px; border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; color: #fbbf24; margin-left: 4px; }
 @media (max-width: 560px) { .row { grid-template-columns: 1fr; gap: 2px; } .lens .ans { margin-left: 0; } }
+.tablewrap { overflow-x: auto; margin: 16px 0; border: 1px solid var(--line); border-radius: 12px; }
+.cmp { border-collapse: collapse; min-width: 980px; width: 100%; font-size: 13px; }
+.cmp th, .cmp td { text-align: left; vertical-align: top; padding: 10px 12px; border-top: 1px solid var(--line); }
+.cmp thead th { border-top: 0; background: var(--panel); position: sticky; top: 0; }
+.cmp tbody th { color: var(--muted); font-weight: 500; white-space: nowrap; position: sticky; left: 0; background: var(--bg); }
+.feed { list-style: none; padding: 0; } .feed li { padding: 10px 0; border-top: 1px solid var(--line); }

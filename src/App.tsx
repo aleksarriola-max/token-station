@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import './App.css'
-import { OUTCOME_LABEL, PERSONAS, hashFor, parseHash, usd, type Persona } from './api'
+import { OUTCOME_LABEL, PERSONAS, hashFor, parseHash, usd, viewHash, type Persona } from './api'
 import XRay from './XRay'
+import { Compare, Changes } from './Compare'
 
 interface Item {
   product: { id: string; name: string; issuer: string; symbols: string[] }
@@ -14,6 +15,8 @@ interface Item {
 export default function App() {
   const [route, setRoute] = useState(() => parseHash(location.hash))
   useEffect(() => { const f = () => setRoute(parseHash(location.hash)); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
+  if (route.view === 'compare') return <main className="ts"><Compare persona={route.persona} /></main>
+  if (route.view === 'changes') return <main className="ts"><Changes persona={route.persona} /></main>
   if (route.id) return <main className="ts"><XRay id={route.id} persona={route.persona} lens={route.lens} /></main>
   return <Overview persona={route.persona} />
 }
@@ -40,6 +43,7 @@ function Overview({ persona }: { persona: Persona }) {
             <button key={p.id} role="tab" aria-selected={p.id === persona} onClick={() => { location.hash = hashFor(null, p.id) }}>{p.label}</button>
           ))}
         </div>
+        <p className="muted"><a href={viewHash('compare', persona)}>Compare all six side by side →</a> · <a href={viewHash('changes', persona)}>What changed →</a></p>
       </header>
 
       {error && <p className="err">Could not load verdicts ({error}).</p>}

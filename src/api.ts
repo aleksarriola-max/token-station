@@ -18,14 +18,16 @@ export const OUTCOME_LABEL: Record<string, string> = { YES: 'Yes', NO: 'No', NO_
 export const usd = (n: number) => '$' + Math.round(n).toLocaleString('en-US')
 
 /** Hash routes: #/?persona=x  or  #/p/<id>?persona=x&lens=3 */
-export function parseHash(h: string): { id: string | null; persona: Persona; lens: number | null } {
+export function parseHash(h: string): { id: string | null; persona: Persona; lens: number | null; view: 'compare' | 'changes' | null } {
   const [path, qs = ''] = h.replace(/^#/, '').split('?')
   const q = new URLSearchParams(qs)
   const p = q.get('persona') as Persona | null
   const persona = PERSONAS.some(x => x.id === p) ? (p as Persona) : 'us_retail'
   const m = path.match(/^\/p\/([a-z0-9-]+)/)
   const lens = Number(q.get('lens'))
-  return { id: m ? m[1] : null, persona, lens: lens >= 1 && lens <= 6 ? lens : null }
+  const view = path === '/compare' ? 'compare' : path === '/changes' ? 'changes' : null
+  return { id: m ? m[1] : null, persona, lens: lens >= 1 && lens <= 6 ? lens : null, view }
 }
 export const hashFor = (id: string | null, persona: Persona, lens?: number | null) =>
   `#/${id ? 'p/' + id : ''}?persona=${persona}${lens ? '&lens=' + lens : ''}`
+export const viewHash = (view: 'compare' | 'changes', persona: Persona) => `#/${view}?persona=${persona}`

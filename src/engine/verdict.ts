@@ -197,7 +197,7 @@ export function computeVerdict(product: ProductInput, user: UserInput): Verdict 
   const reasons: Reason[] = [
     {
       rule: 'R6_DEFAULT',
-      text: 'No rule found a clear edge. Some benefits may be unverified.',
+      text: r6Text(product),
       inputs: {
         redeem24x7: product.redeem24x7,
         collateralAccepted: product.collateralAccepted,
@@ -206,4 +206,13 @@ export function computeVerdict(product: ProductInput, user: UserInput): Verdict 
     },
   ]
   return { ...base, outcome, headline: `NO CLEAR EDGE for ${who}`, reasons }
+}
+
+function r6Text(product: ProductInput): string {
+  const unknown: string[] = []
+  if (product.redeem24x7 === null) unknown.push('24/7 redemption')
+  if (product.collateralAccepted === null) unknown.push('collateral use')
+  const base = 'No rule found a clear edge.'
+  if (unknown.length === 0) return base + ' The benefits that were checked did not outweigh the cost.'
+  return `${base} Not verified yet: ${unknown.join(' and ')}.`
 }
