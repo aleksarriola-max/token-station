@@ -31,3 +31,9 @@ describe('parseHash views', () => {
     expect(parseHash('#/p/buidl?persona=us_retail').view).toBeNull()
   })
 })
+
+import { fieldLabel } from './xray'
+describe('labels', () => {
+  it('shows eligibility as readable names', () => expect(show(f('eligibility', ['us_qualified_purchaser', 'non_us_individual']))).toBe('US qualified purchaser, Non-US individual'))
+  it('falls back to spaced words for unknown fields', () => { expect(fieldLabel('min_out_usd')).toBe('minimum to sell'); expect(fieldLabel('some_new_field')).toBe('some new field') })
+})

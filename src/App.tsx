@@ -4,7 +4,7 @@ import { OUTCOME_LABEL, apiQuery, hashFor, parseHash, usd, viewHash, type Extras
 import XRay from './XRay'
 import { Compare, Changes } from './Compare'
 import { Controls, CopyLink, Page, PersonaNav } from './Shell'
-import { INSTITUTION } from './xray'
+import { INSTITUTION, fieldLabel } from './xray'
 
 interface Item {
   product: { id: string; name: string; issuer: string; symbols: string[] }
@@ -71,7 +71,7 @@ function Overview({ persona, extras }: { persona: Persona; extras: Extras }) {
               )}
               <p className="meta">
                 {aum ? <>Size {usd(aum.value)} (DefiLlama, {aum.asOf.slice(0, 10)}) · </> : <>Size: not fetched yet · </>}
-                {unconfirmed.length > 0 ? <>Unconfirmed inputs: {unconfirmed.join(', ')} · </> : null}
+                {unconfirmed.length > 0 ? <>Unconfirmed inputs: {unconfirmed.map(fieldLabel).join(', ')} · </> : null}
                 Rules v{verdict.ruleVersion} · <a href={hashFor(product.id, persona, null, extras)}>X-ray →</a>
               </p>
             </article>

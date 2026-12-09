@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { OUTCOME_LABEL, PERSONAS, apiQuery, hashFor, usd, type Extras, type Persona, type ProductDetail } from './api'
-import { INSTITUTION, factsFor, feeDrag, feeMultiple, host, parseVal, provenance, show, yieldMath, type Fact } from './xray'
+import { INSTITUTION, factsFor, fieldLabel, feeDrag, feeMultiple, host, parseVal, provenance, show, yieldMath, type Fact } from './xray'
 import { Controls, CopyLink, PersonaNav } from './Shell'
 import { plainLine } from './plain'
 
@@ -65,12 +65,16 @@ export default function XRay({ id, persona, lens, extras }: { id: string; person
   const saturday = bizOnly ? 'No' : routeDisputed ? 'Disputed' : 'Not verified'
 
   const lenses: { n: number; title: string; answer: string; body: ReactNode }[] = [
-    { n: 1, title: 'What is actually inside', answer: factsFor(facts, 'underlying')[0] ? show(factsFor(facts, 'underlying')[0]) : 'Underlying assets not established yet',
+    { n: 1, title: 'What is actually inside', answer: factsFor(facts, 'underlying')[0] ? show(factsFor(facts, 'underlying')[0]) : factsFor(facts, 'legal_structure')[0] ? show(factsFor(facts, 'legal_structure')[0]) : 'Underlying assets not established yet',
       body: <dl>
         <FactRows facts={facts} field="underlying" label="Underlying assets" />
         <FactRows facts={facts} field="regulator" label="Regulator" />
         <FactRows facts={facts} field="chains" label="Chains" />
-        <Unknown label="Legal structure" /><Unknown label="Custodian" /><Unknown label="Administrator / transfer agent" /><Unknown label="Auditor" />
+        <FactRows facts={facts} field="legal_structure" label="Legal structure" />
+        <FactRows facts={facts} field="custodian" label="Custodian" />
+        <FactRows facts={facts} field="administrator" label="Administrator" />
+        <FactRows facts={facts} field="transfer_agent" label="Transfer agent" />
+        <FactRows facts={facts} field="auditor" label="Auditor" />
       </dl> },
     { n: 2, title: 'Fees (the real cost)', answer: topFee !== null ? `${topFee}% per year${mult ? ` (${mult}× SGOV)` : ''}` : 'Fee not established',
       body: <dl>
@@ -164,7 +168,7 @@ export default function XRay({ id, persona, lens, extras }: { id: string; person
       ))}
 
       <footer>
-        {d.unconfirmed.length > 0 && <p>Unconfirmed or disputed inputs for this product: {d.unconfirmed.join(', ')}.</p>}
+        {d.unconfirmed.length > 0 && <p>Unconfirmed or disputed inputs for this product: {d.unconfirmed.map(fieldLabel).join(', ')}.</p>}
         Educational tool. Not investment advice. Yields move with rates; nothing here is guaranteed.
       </footer>
     </div>
