@@ -1,6 +1,7 @@
 {
   "name": "token-station",
   "main": "worker/src/index.ts",
+  "build": { "command": "npm run build" },
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./dist",
