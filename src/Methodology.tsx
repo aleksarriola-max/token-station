@@ -54,7 +54,7 @@ export function Methodology({ persona, extras }: { persona: Persona; extras: Ext
       <ul>{FLAGS.map(([c, t]) => <li key={c}><code>{c}</code> {t}</li>)}</ul>
 
       <h2>Who you are</h2>
-      <p>Verdicts depend on investor type: {PERSONAS.map(p => p.label).join(', ')}. <a href={viewHash('matrix', persona, extras)}>See every product for every type →</a></p>
+      <p>Verdicts depend on investor type: {PERSONAS.map(p => p.label).join(', ')}. <a href={viewHash('matrix', persona, extras)}>See every product for every type</a></p>
 
       <h2>Where the numbers come from</h2>
       <table className="prov"><thead><tr><th>Data</th><th>Source</th><th>Updated</th></tr></thead>

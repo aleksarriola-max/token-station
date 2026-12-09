@@ -186,7 +186,7 @@ export default function XRay({ id, persona, lens, extras }: { id: string; person
           </tbody></table>
           <p className="meta">Your inputs: amount {extras.budget ? usd(extras.budget) : 'not given'}; collateral need {extras.collateral ? 'yes' : 'not stated'}.</p>
         </details>
-        <p className="meta">Rules v{verdict.ruleVersion}. Same inputs always give the same verdict.{oldest ? <> Oldest input checked {oldest}.</> : null} <a href="#/methodology">How this works →</a></p>
+        <p className="meta">Rules v{verdict.ruleVersion}. Same inputs always give the same verdict.{oldest ? <> Oldest input checked {oldest}.</> : null} <a href="#/methodology">How this works</a></p>
       </section>
 
       {lenses.map(l => (

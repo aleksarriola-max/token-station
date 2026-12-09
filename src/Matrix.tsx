@@ -50,7 +50,7 @@ export function Matrix({ persona, extras }: { persona: Persona; extras: Extras }
           </table>
         </div>
       )}
-      <p className="muted">The collateral box applies to the institution columns only. <a href={viewHash('compare', persona, extras)}>Compare facts side by side →</a> · <a href="#/methodology">How the rules work →</a></p>
+      <p className="muted">The collateral box applies to the institution columns only. <a href={viewHash('compare', persona, extras)}>Compare facts side by side</a> · <a href="#/methodology">How the rules work</a></p>
       <footer>Educational tool. Not investment advice. Yields move with rates; nothing here is guaranteed.</footer>
     </>
   )
