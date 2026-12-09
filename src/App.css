@@ -122,7 +122,7 @@ main:focus { outline: none; }
   .cmp-table { display: none; } .cmp-cards { display: grid; gap: 22px; }
   .cmp-cards .card { border-top: 2px solid var(--text); padding-top: 8px; } .cmp-cards h2 { font-size: 30px; margin: 4px 0; } .cmp-cards h2 a { color: var(--text); }
   .row { grid-template-columns: 1fr; gap: 2px; } .lens .ans { margin-left: 0; text-align: left; max-width: none; } .lens dl { padding-left: 4px; }
-  .controls input { width: 100%; } .personas { gap: 0 16px; }
+  .controls input { width: 100%; } .personas { gap: 0 18px; flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
 @media print {
