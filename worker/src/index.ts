@@ -1,4 +1,9 @@
 import { parsePools, POOLS_URL, type Pool } from './ingest';
+import { toProductInput, twinYieldFrom, type FactRow, type MetricRowDb, type TwinMetricRow } from '../../src/engine/adapt';
+import { computeVerdict } from '../../src/engine/verdict';
+import type { Persona } from '../../src/engine/types';
+
+const PERSONAS: Persona[] = ['us_retail', 'us_accredited', 'us_qualified_purchaser', 'non_us_individual', 'non_us_institution'];
 
 export interface Env { DB: D1Database }
 
@@ -21,6 +26,26 @@ export default {
   async scheduled(_e: ScheduledController, env: Env, ctx: ExecutionContext) { ctx.waitUntil(ingest(env)); },
   async fetch(req: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(req.url);
+    if (pathname === '/api/verdicts') {
+      const q = new URL(req.url).searchParams;
+      const persona = q.get('persona') as Persona;
+      if (!PERSONAS.includes(persona)) return new Response('persona must be one of ' + PERSONAS.join(', '), { status: 400 });
+      const budget = q.get('budget') ? Number(q.get('budget')) : undefined;
+      const [prods, facts, mets, twinRows] = await Promise.all([
+        env.DB.prepare('SELECT id, name, issuer, symbols FROM products').all<{ id: string; name: string; issuer: string; symbols: string }>(),
+        env.DB.prepare('SELECT product_id, field, value, scope, status, source_url, retrieved_at FROM facts WHERE superseded_at IS NULL').all<FactRow>(),
+        env.DB.prepare(`SELECT m.product_id, m.metric, m.value, m.fetched_at FROM metrics m WHERE m.fetched_at = (SELECT max(fetched_at) FROM metrics WHERE product_id = m.product_id AND metric = m.metric)`).all<MetricRowDb>(),
+        env.DB.prepare(`SELECT metric, value, is_net, as_of FROM twin_metrics WHERE twin_id = 'sgov'`).all<TwinMetricRow>(),
+      ]);
+      const twin = twinYieldFrom(twinRows.results);
+      const now = new Date();
+      const out = prods.results.map(p => {
+        const { input, unconfirmed } = toProductInput(p.id, facts.results, mets.results, twin, now);
+        const metrics = mets.results.filter(m => m.product_id === p.id).map(m => ({ metric: m.metric, value: m.value, asOf: m.fetched_at }));
+        return { product: { id: p.id, name: p.name, issuer: p.issuer, symbols: JSON.parse(p.symbols) }, verdict: computeVerdict(input, { persona, budgetUsd: budget }), unconfirmed, metrics };
+      });
+      return json(out);
+    }
     if (pathname === '/api/products') {
       const { results } = await env.DB.prepare('SELECT id, name, issuer, symbols FROM products').all();
       return json(results);
