@@ -46,6 +46,26 @@ export default {
       });
       return json(out);
     }
+    if (pathname === '/api/product') {
+      const q = new URL(req.url).searchParams;
+      const id = q.get('id') ?? '';
+      const persona = (q.get('persona') ?? 'us_retail') as Persona;
+      if (!PERSONAS.includes(persona)) return new Response('bad persona', { status: 400 });
+      const p = await env.DB.prepare('SELECT id, name, issuer, symbols FROM products WHERE id = ?').bind(id).first<{ id: string; name: string; issuer: string; symbols: string }>();
+      if (!p) return new Response('unknown product', { status: 404 });
+      const [facts, mets, twinRows] = await Promise.all([
+        env.DB.prepare('SELECT product_id, field, value, unit, scope, status, source_url, retrieved_at FROM facts WHERE superseded_at IS NULL AND product_id = ?').bind(id).all<FactRow & { unit: string | null }>(),
+        env.DB.prepare(`SELECT m.product_id, m.metric, m.value, m.source, m.source_url, m.fetched_at FROM metrics m WHERE m.product_id = ? AND m.fetched_at = (SELECT max(fetched_at) FROM metrics WHERE product_id = m.product_id AND metric = m.metric)`).bind(id).all<MetricRowDb & { source: string; source_url: string }>(),
+        env.DB.prepare(`SELECT metric, value, is_net, source_url, as_of FROM twin_metrics WHERE twin_id = 'sgov'`).all<TwinMetricRow & { source_url: string }>(),
+      ]);
+      const { input, unconfirmed } = toProductInput(id, facts.results, mets.results, twinYieldFrom(twinRows.results), new Date());
+      const budget = q.get('budget') ? Number(q.get('budget')) : undefined;
+      return json({
+        product: { id: p.id, name: p.name, issuer: p.issuer, symbols: JSON.parse(p.symbols) },
+        verdict: computeVerdict(input, { persona, budgetUsd: budget }),
+        input, unconfirmed, facts: facts.results, metrics: mets.results, twin: twinRows.results,
+      });
+    }
     if (pathname === '/api/products') {
       const { results } = await env.DB.prepare('SELECT id, name, issuer, symbols FROM products').all();
       return json(results);

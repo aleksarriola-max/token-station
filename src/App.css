@@ -21,3 +21,24 @@ h1 { font-size: 28px; margin: 0 0 6px; letter-spacing: -0.02em; }
 .meta { font-size: 12px; margin: 12px 0 0; border-top: 1px solid var(--line); padding-top: 10px; }
 .err { color: #fca5a5; }
 footer { margin-top: 32px; color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); padding-top: 14px; }
+a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
+.card h2 a { color: var(--text); }
+.xray header { margin-bottom: 16px; } .xray .scan { display: flex; gap: 28px; flex-wrap: wrap; margin-top: 14px; }
+.scan .k { display: block; font-size: 12px; color: var(--muted); }
+.personas a { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; }
+.personas a[aria-selected="true"] { border-color: var(--accent); color: var(--accent); text-decoration: none; }
+.banner { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 16px; }
+.banner.ok { border-color: var(--accent); } .banner.no { color: var(--muted); }
+.hero { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px; margin-bottom: 18px; }
+.hero h2 { font-size: 26px; margin: 12px 0; letter-spacing: -0.01em; }
+.hero .inputs { color: var(--muted); font-size: 12px; display: block; margin-left: 2px; }
+.lens { border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; background: var(--panel); }
+.lens summary { cursor: pointer; padding: 14px 16px; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.lens .n { color: var(--accent); font-size: 12px; } .lens .ans { color: var(--muted); margin-left: auto; font-size: 13px; }
+.lens dl { margin: 0; padding: 4px 16px 14px; }
+.row { display: grid; grid-template-columns: 200px 1fr; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.row dt { color: var(--muted); } .row dd { margin: 0; }
+.src { color: var(--muted); font-size: 12px; margin-left: 6px; } .src a { color: var(--muted); text-decoration: underline; }
+.na { color: var(--muted); } .warn { color: #fbbf24; }
+.badge { font-size: 11px; border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; color: #fbbf24; margin-left: 4px; }
+@media (max-width: 560px) { .row { grid-template-columns: 1fr; gap: 2px; } .lens .ans { margin-left: 0; } }

@@ -1,0 +1,145 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import { OUTCOME_LABEL, PERSONAS, hashFor, usd, type Persona, type ProductDetail } from './api'
+import { factsFor, feeMultiple, host, parseVal, show, yieldMath, type Fact } from './xray'
+
+const Src = ({ url, date }: { url: string; date: string }) => (
+  <span className="src"><a href={url} target="_blank" rel="noreferrer">{host(url)}</a> · {date.slice(0, 10)}</span>
+)
+const Badge = ({ s }: { s: Fact['status'] }) => (s === 'confirmed' ? null : <span className={`badge ${s}`}>{s}</span>)
+const Row = ({ label, children }: { label: string; children: ReactNode }) => (
+  <div className="row"><dt>{label}</dt><dd>{children}</dd></div>
+)
+const Unknown = ({ label }: { label: string }) => <Row label={label}><span className="na">Not established yet</span></Row>
+const FactRows = ({ facts, field, label }: { facts: Fact[]; field: string; label: string }) => {
+  const fs = factsFor(facts, field)
+  if (!fs.length) return <Unknown label={label} />
+  return <>{fs.map((f, i) => (
+    <Row key={i} label={label + (f.scope ? ` (${f.scope})` : '')}>{show(f)} <Badge s={f.status} /> <Src url={f.source_url} date={f.retrieved_at} /></Row>
+  ))}</>
+}
+
+export default function XRay({ id, persona, lens }: { id: string; persona: Persona; lens: number | null }) {
+  const [d, setD] = useState<ProductDetail | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  useEffect(() => {
+    setD(null); setErr(null)
+    fetch(`/api/product?id=${id}&persona=${persona}`)
+      .then(r => (r.ok ? r.json() : Promise.reject(new Error(r.status === 404 ? 'Unknown product' : `HTTP ${r.status}`))))
+      .then(setD).catch(e => setErr(String(e.message ?? e)))
+  }, [id, persona])
+
+  if (err) return <p className="err">Could not load this product ({err}). <a href={hashFor(null, persona)}>Back to all products</a></p>
+  if (!d) return <p className="muted">Loading…</p>
+
+  const { product, verdict, facts, metrics, twin } = d
+  const metric = (m: string) => metrics.find(x => x.metric === m)
+  const twinExp = twin.find(t => t.metric === 'expense_ratio_pct')
+  const mult = feeMultiple(facts, twinExp?.value)
+  const fees = factsFor(facts, 'fee_pct').map(f => parseVal(f.value)).filter((x): x is number => typeof x === 'number')
+  const topFee = fees.length ? Math.max(...fees) : null
+  const minIn = factsFor(facts, 'min_in_usd')[0]
+  const ym = yieldMath(facts, twin)
+  const apyDl = metric('apy_defillama')
+  const holders = metric('holders')
+  const aum = metric('aum_usd')
+  const bizOnly = factsFor(facts, 'redemption_business_days_only').some(f => parseVal(f.value) === true)
+  const routeDisputed = factsFor(facts, 'redemption_route').some(f => f.status === 'conflicting')
+  const eligible = (parseVal(factsFor(facts, 'eligibility')[0]?.value ?? '[]') as string[]).includes(persona)
+  const personaLabel = PERSONAS.find(p => p.id === persona)?.label ?? persona
+  const saturday = bizOnly ? 'No' : routeDisputed ? 'Disputed' : 'Not verified'
+
+  const lenses: { n: number; title: string; answer: string; body: ReactNode }[] = [
+    { n: 1, title: 'What is actually inside', answer: factsFor(facts, 'underlying')[0] ? show(factsFor(facts, 'underlying')[0]) : 'Underlying assets not established yet',
+      body: <dl>
+        <FactRows facts={facts} field="underlying" label="Underlying assets" />
+        <FactRows facts={facts} field="regulator" label="Regulator" />
+        <FactRows facts={facts} field="chains" label="Chains" />
+        <Unknown label="Legal structure" /><Unknown label="Custodian" /><Unknown label="Administrator / transfer agent" /><Unknown label="Auditor" />
+      </dl> },
+    { n: 2, title: 'Fees (the real cost)', answer: topFee !== null ? `${topFee}% per year${mult ? ` (${mult}× SGOV)` : ''}` : 'Fee not established',
+      body: <dl>
+        <FactRows facts={facts} field="fee_pct" label="Management fee" />
+        <FactRows facts={facts} field="performance_fee_pct_of_yield" label="Performance fee" />
+        <FactRows facts={facts} field="subscription_fee_pct" label="Mint fee" />
+        <FactRows facts={facts} field="redemption_fee_pct" label="Redeem fee" />
+        <FactRows facts={facts} field="fee_cap_note" label="Fee cap note" />
+        <Row label="Gas and transaction costs"><span className="na">Varies by chain and day; no estimate shown.</span></Row>
+        {twinExp && <Row label="Traditional twin (SGOV)">{twinExp.value}% per year <Src url={twinExp.source_url} date={twinExp.as_of} />{mult && topFee !== null ? <> · this product costs {mult}× as much at {topFee}%</> : null}</Row>}
+      </dl> },
+    { n: 3, title: 'Real net yield', answer: ym ? `${ym.net}% net vs SGOV ${ym.twin}% (${ym.gap > 0 ? '+' : ''}${ym.gap} pts)` : apyDl ? `Not comparable yet (${apyDl.value}% reported, convention unstated)` : 'Net yield not established',
+      body: <dl>
+        {ym ? <Row label="The math">{ym.line}</Row> : <Row label="The math"><span className="na">Not shown: a yield is ranked only when it is net of fees and uses the same convention as the twin.</span></Row>}
+        {factsFor(facts, 'yield_7d').map((f, i) => <Row key={i} label="Reported yield">{show(f)} <Badge s={f.status} /> <Src url={f.source_url} date={f.retrieved_at} /></Row>)}
+        {apyDl && <Row label="DefiLlama APY (TVL-weighted)">{apyDl.value}% <span className="na">convention not stated, not ranked</span> <Src url={apyDl.source_url} date={apyDl.fetched_at} /></Row>}
+        {twin.filter(t => t.metric === 'sec_yield_30d_pct').map(t => <Row key={t.metric} label="SGOV 30-day SEC yield (net)">{t.value}% <Src url={t.source_url} date={t.as_of} /></Row>)}
+        <Row label="Yield history"><span className="na">Chart appears once enough daily snapshots are stored.</span></Row>
+      </dl> },
+    { n: 4, title: 'Liquidity', answer: holders ? `${Math.round(holders.value).toLocaleString('en-US')} holders` : 'Holder count not fetched yet',
+      body: <dl>
+        {holders ? <Row label="Holders">{Math.round(holders.value).toLocaleString('en-US')} <Src url={holders.source_url} date={holders.fetched_at} /></Row> : <Unknown label="Holders" />}
+        {aum ? <Row label="Size">{usd(aum.value)} <Src url={aum.source_url} date={aum.fetched_at} /></Row> : <Unknown label="Size" />}
+        {aum && holders && holders.value > 0 && <Row label="Average holding">{usd(aum.value / holders.value)}</Row>}
+        <Unknown label="Daily transfer volume" /><Unknown label="Secondary market" /><Unknown label="Collateral use" />
+        {verdict.flags.some(f => f.code === 'LOW_HOLDERS') && <Row label="Flag"><span className="warn">Liquidity is theoretical: very few holders.</span></Row>}
+      </dl> },
+    { n: 5, title: 'Redemption', answer: `Saturday night: ${saturday}`,
+      body: <dl>
+        <FactRows facts={facts} field="min_in_usd" label="Minimum to enter" />
+        <FactRows facts={facts} field="min_out_usd" label="Minimum to redeem" />
+        <Row label="Does it work on a Saturday night?"><strong>{saturday}</strong></Row>
+        <FactRows facts={facts} field="redemption_route" label="Redemption route" />
+        <FactRows facts={facts} field="redemption_business_days_only" label="Business days only" />
+        <Unknown label="Settlement time" />
+      </dl> },
+    { n: 6, title: 'Who can even buy it', answer: factsFor(facts, 'eligibility')[0] ? show(factsFor(facts, 'eligibility')[0]).replace(/_/g, ' ') : 'Eligibility not established',
+      body: <dl>
+        <FactRows facts={facts} field="eligibility" label="Eligible buyers" />
+        <Unknown label="KYC requirements" />
+      </dl> },
+  ]
+
+  return (
+    <div className="xray">
+      <p><a href={hashFor(null, persona)}>← All products</a></p>
+      <header>
+        <h1>{product.symbols.join(' / ')}</h1>
+        <p className="sub">{product.name} · {product.issuer}</p>
+        <div className="scan">
+          <div><span className="k">Reported yield</span>{ym ? `${ym.net}% (net)` : apyDl ? `${apyDl.value}% (DefiLlama)` : 'not established'}</div>
+          <div><span className="k">Fee</span>{topFee !== null ? `${topFee}% per year` : 'not established'}</div>
+          <div><span className="k">Minimum to enter</span>{minIn ? show(minIn) : 'not established'}</div>
+        </div>
+      </header>
+
+      <div className="personas" role="tablist" aria-label="Who are you?">
+        {PERSONAS.map(p => <a key={p.id} role="tab" aria-selected={p.id === persona} href={hashFor(id, p.id, lens)}>{p.label}</a>)}
+      </div>
+      <div className={`banner ${eligible ? 'ok' : 'no'}`}>
+        {eligible ? `You can buy this as a ${personaLabel}.` : `You cannot buy this as a ${personaLabel}. ${verdict.reasons[0]?.text ?? ''}`}
+      </div>
+
+      <section className={`hero ${verdict.outcome}`}>
+        <span className={`pill ${verdict.outcome}`}>{OUTCOME_LABEL[verdict.outcome]}</span>
+        <h2>{verdict.headline}</h2>
+        <ul className="reasons">{verdict.reasons.map((r, i) => (
+          <li key={i}><code>{r.rule}</code> {r.text}
+            <span className="inputs"> {Object.entries(r.inputs).map(([k, v]) => `${k}: ${v}`).join(' · ')}</span></li>))}</ul>
+        {verdict.flags.length > 0 && <ul className="flags">{verdict.flags.map(f => <li key={f.code}>⚑ {f.text}</li>)}</ul>}
+        <p className="meta">Rules v{verdict.ruleVersion}. Same inputs always give the same verdict.</p>
+      </section>
+
+      {lenses.map(l => (
+        <details key={l.n} className="lens" open={lens === l.n}
+          onToggle={e => { if ((e.currentTarget as HTMLDetailsElement).open) history.replaceState(null, '', hashFor(id, persona, l.n)) }}>
+          <summary><span className="n">Lens {l.n}</span> <strong>{l.title}</strong> <span className="ans">{l.answer}</span></summary>
+          {l.body}
+        </details>
+      ))}
+
+      <footer>
+        {d.unconfirmed.length > 0 && <p>Unconfirmed or disputed inputs for this product: {d.unconfirmed.join(', ')}.</p>}
+        Educational tool. Not investment advice. Yields move with rates; nothing here is guaranteed.
+      </footer>
+    </div>
+  )
+}

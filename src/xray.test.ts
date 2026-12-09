@@ -1,0 +1,22 @@
+import { describe, it, expect } from 'vitest'
+import { show, feeMultiple, yieldMath, type Fact } from './xray'
+const f = (field: string, value: unknown, unit: string | null = null): Fact =>
+  ({ field, value: JSON.stringify(value), unit, scope: null, status: 'confirmed', source_url: 'https://a.b/c', retrieved_at: '2026-12-08' })
+describe('xray helpers', () => {
+  it('formats money, percent and null honestly', () => {
+    expect(show(f('min_in_usd', 5000000, 'USD'))).toBe('$5,000,000')
+    expect(show(f('fee_pct', 0.5, 'pct/yr'))).toBe('0.5% per year')
+    expect(show(f('fee_pct', null))).toBe('Not established')
+  })
+  it('computes the fee multiple against the twin, highest share class', () => {
+    expect(feeMultiple([f('fee_pct', 0.5, 'pct/yr'), f('fee_pct', 0.2, 'pct/yr')], 0.09)).toBe(5.6)
+    expect(feeMultiple([], 0.09)).toBeNull()
+  })
+  it('shows yield math only for a net yield and prints the arithmetic', () => {
+    const twin = [{ metric: 'sec_yield_30d_pct', value: 3.89, is_net: 1, source_url: 'x', as_of: '2026-11-19' }]
+    const net = f('yield_7d', { value: 3.79, convention: 'money_market_7d', isNet: true, asOf: '2026-11-16' })
+    expect(yieldMath([net], twin)?.gap).toBe(-0.1)
+    const gross = f('yield_7d', { value: 3.79, convention: 'apy_7d', isNet: null, asOf: '2026-11-16' })
+    expect(yieldMath([gross], twin)).toBeNull()
+  })
+})

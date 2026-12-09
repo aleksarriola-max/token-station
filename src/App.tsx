@@ -1,14 +1,8 @@
 import { useEffect, useState } from 'react'
 import './App.css'
+import { OUTCOME_LABEL, PERSONAS, hashFor, parseHash, usd, type Persona } from './api'
+import XRay from './XRay'
 
-type Persona = 'us_retail' | 'us_accredited' | 'us_qualified_purchaser' | 'non_us_individual' | 'non_us_institution'
-const PERSONAS: { id: Persona; label: string }[] = [
-  { id: 'us_retail', label: 'US individual' },
-  { id: 'us_accredited', label: 'US accredited' },
-  { id: 'us_qualified_purchaser', label: 'US qualified purchaser' },
-  { id: 'non_us_individual', label: 'Non-US individual' },
-  { id: 'non_us_institution', label: 'Non-US institution' },
-]
 interface Item {
   product: { id: string; name: string; issuer: string; symbols: string[] }
   verdict: { outcome: 'YES' | 'NO' | 'NO_CLEAR_EDGE' | 'CANNOT_BUY'; headline: string; ruleVersion: string
@@ -16,11 +10,15 @@ interface Item {
   unconfirmed: string[]
   metrics: { metric: string; value: number; asOf: string }[]
 }
-const LABEL: Record<string, string> = { YES: 'Yes', NO: 'No', NO_CLEAR_EDGE: 'No clear edge', CANNOT_BUY: 'Cannot buy' }
-const usd = (n: number) => '$' + Math.round(n).toLocaleString('en-US')
 
 export default function App() {
-  const [persona, setPersona] = useState<Persona>('us_retail')
+  const [route, setRoute] = useState(() => parseHash(location.hash))
+  useEffect(() => { const f = () => setRoute(parseHash(location.hash)); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
+  if (route.id) return <main className="ts"><XRay id={route.id} persona={route.persona} lens={route.lens} /></main>
+  return <Overview persona={route.persona} />
+}
+
+function Overview({ persona }: { persona: Persona }) {
   const [items, setItems] = useState<Item[] | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -39,7 +37,7 @@ export default function App() {
         <p className="sub">Six tokenized Treasury products, one rule-based verdict each, against the plain Treasury ETF (SGOV).</p>
         <div className="personas" role="tablist" aria-label="Who are you?">
           {PERSONAS.map(p => (
-            <button key={p.id} role="tab" aria-selected={p.id === persona} onClick={() => setPersona(p.id)}>{p.label}</button>
+            <button key={p.id} role="tab" aria-selected={p.id === persona} onClick={() => { location.hash = hashFor(null, p.id) }}>{p.label}</button>
           ))}
         </div>
       </header>
@@ -54,10 +52,10 @@ export default function App() {
             <article key={product.id} className={`card ${verdict.outcome}`}>
               <div className="top">
                 <div>
-                  <h2>{product.symbols.join(' / ')}</h2>
+                  <h2><a href={hashFor(product.id, persona)}>{product.symbols.join(' / ')}</a></h2>
                   <p className="muted">{product.name} · {product.issuer}</p>
                 </div>
-                <span className={`pill ${verdict.outcome}`}>{LABEL[verdict.outcome]}</span>
+                <span className={`pill ${verdict.outcome}`}>{OUTCOME_LABEL[verdict.outcome]}</span>
               </div>
               <p className="headline">{verdict.headline}</p>
               <ul className="reasons">
@@ -69,7 +67,7 @@ export default function App() {
               <p className="meta">
                 {aum ? <>Size {usd(aum.value)} (DefiLlama, {aum.asOf.slice(0, 10)}) · </> : <>Size: not fetched yet · </>}
                 {unconfirmed.length > 0 ? <>Unconfirmed inputs: {unconfirmed.join(', ')} · </> : null}
-                Rules v{verdict.ruleVersion}
+                Rules v{verdict.ruleVersion} · <a href={hashFor(product.id, persona)}>X-ray →</a>
               </p>
             </article>
           )
