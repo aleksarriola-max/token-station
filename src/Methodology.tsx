@@ -47,7 +47,7 @@ export function Methodology({ persona, extras }: { persona: Persona; extras: Ext
         <video controls preload="none" poster="/media/explainer-poster.jpg" width="1280" height="720" aria-describedby="explainer-desc">
           <source src="/media/token-station-explainer.mp4" type="video/mp4" />
         </video>
-        <figcaption id="explainer-desc">A 38-second walkthrough: who you are decides what you can buy, six rules decide the verdict, and every fact carries its source. No sound.</figcaption>
+        <figcaption id="explainer-desc">A 39-second ride through the station: your investor type is the ticket, six rules are the stops, and every fact carries a tagged source. With sound.</figcaption>
       </figure>
 
       <h2>The rules</h2>
