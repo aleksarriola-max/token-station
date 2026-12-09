@@ -37,3 +37,10 @@ describe('labels', () => {
   it('shows eligibility as readable names', () => expect(show(f('eligibility', ['us_qualified_purchaser', 'non_us_individual']))).toBe('US qualified purchaser, Non-US individual'))
   it('falls back to spaced words for unknown fields', () => { expect(fieldLabel('min_out_usd')).toBe('minimum to sell'); expect(fieldLabel('some_new_field')).toBe('some new field') })
 })
+
+import { sparkPoints } from './xray'
+describe('sparkPoints', () => {
+  it('needs two points', () => expect(sparkPoints([3], 100, 20)).toBe(''))
+  it('maps low to the bottom and high to the top', () => expect(sparkPoints([1, 3], 100, 20, 0)).toBe('0,20 100,0'))
+  it('draws a flat series at mid-height', () => expect(sparkPoints([2, 2, 2], 100, 20, 0)).toBe('0,10 50,10 100,10'))
+})

@@ -13,6 +13,10 @@ describe('freshness', () => {
   it('warns past 36 hours', () => expect(freshness(h({ latestMetricAt: '2026-12-08T11:00:00Z' }), now).level).toBe('warn'))
   it('warns when the last run failed, even if metrics are recent', () =>
     expect(freshness(h({ latestMetricAt: '2026-12-10T11:00:00Z', lastRun: { ran_at: '2026-12-10T11:00:00Z', ok: 0, rows: 0, error: 'x' } }), now).level).toBe('warn'))
+  it('warns on a partial run and says what failed', () => {
+    const f = freshness(h({ latestMetricAt: '2026-12-10T11:00:00Z', lastRun: { ran_at: '2026-12-10T11:00:00Z', ok: 1, rows: 9, error: 'partial: Error: Treasury feed had no usable entry' } }), now)
+    expect(f.level).toBe('warn'); expect(f.text).toContain('Treasury feed')
+  })
   it('always states the facts date', () => expect(freshness(h({}), now).text).toContain('2026-12-09'))
 })
 

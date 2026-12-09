@@ -82,3 +82,15 @@ export function feeDrag(amount: number, feePct: number, twinPct: number): { prod
   const product = r((amount * feePct) / 100), twin = r((amount * twinPct) / 100)
   return { product, twin, extra: product - twin }
 }
+
+export const MIN_HISTORY_POINTS = 3
+/** SVG polyline points for a small trend line. Needs at least two values; flat series draw mid-height. */
+export function sparkPoints(values: number[], w: number, h: number, pad = 4): string {
+  if (values.length < 2) return ''
+  const min = Math.min(...values), max = Math.max(...values), span = max - min
+  return values.map((v, i) => {
+    const x = pad + (i * (w - 2 * pad)) / (values.length - 1)
+    const y = span === 0 ? h / 2 : h - pad - ((v - min) * (h - 2 * pad)) / span
+    return `${Math.round(x * 10) / 10},${Math.round(y * 10) / 10}`
+  }).join(' ')
+}

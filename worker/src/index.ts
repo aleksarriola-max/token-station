@@ -1,4 +1,4 @@
-import { parsePools, parseHolders, POOLS_URL, ETH_TOKENS, BLOCKSCOUT, type Pool } from './ingest';
+import { parsePools, parseHolders, parseTreasury, treasuryUrl, treasuryPage, POOLS_URL, ETH_TOKENS, BLOCKSCOUT, type Pool } from './ingest';
 import { toProductInput, twinYieldFrom, type FactRow, type MetricRowDb, type TwinMetricRow } from '../../src/engine/adapt';
 import { computeVerdict } from '../../src/engine/verdict';
 import type { Persona } from '../../src/engine/types';
@@ -7,10 +7,11 @@ const PERSONAS: Persona[] = ['us_retail', 'us_accredited', 'us_qualified_purchas
 
 export interface Env { DB: D1Database }
 
-async function ingest(env: Env): Promise<number> {
+async function ingest(env: Env): Promise<{ rows: number; errors: string[] }> {
   const fetchedAt = new Date().toISOString();
   const rows: { product_id: string; metric: string; value: number; source: string; source_url: string; fetched_at: string }[] = [];
   const errors: string[] = [];
+  let treasuryOk = false;
 
   try {
     const res = await fetch(POOLS_URL);
@@ -30,17 +31,38 @@ async function ingest(env: Env): Promise<number> {
     rows.push(...parseHolders(counts, fetchedAt));
   } catch (e) { errors.push(String(e)); }
 
-  if (rows.length === 0) throw new Error('no rows parsed; refusing to write: ' + errors.join('; '));
+  // Treasury bill reference rates (a context line in Lens 3, never ranked).
+  try {
+    const now = new Date();
+    const ym = (d: Date) => `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+    const prev = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
+    let found: { ym: string; r: NonNullable<ReturnType<typeof parseTreasury>> } | null = null;
+    for (const m of [ym(now), ym(prev)]) {
+      const res = await fetch(treasuryUrl(m));
+      if (!res.ok) continue;
+      const r = parseTreasury(await res.text());
+      if (r) { found = { ym: m, r }; break; }
+    }
+    if (!found) throw new Error('Treasury feed had no usable entry');
+    const url = treasuryPage(found.ym);
+    await env.DB.batch([
+      env.DB.prepare("INSERT OR IGNORE INTO twin_metrics (twin_id, metric, value, is_net, source_url, as_of) VALUES ('sgov','tbill_1m_cmt_pct',?,NULL,?,?)").bind(found.r.m1, url, found.r.asOf),
+      env.DB.prepare("INSERT OR IGNORE INTO twin_metrics (twin_id, metric, value, is_net, source_url, as_of) VALUES ('sgov','tbill_3m_cmt_pct',?,NULL,?,?)").bind(found.r.m3, url, found.r.asOf),
+    ]);
+    treasuryOk = true;
+  } catch (e) { errors.push(String(e)); }
+
+  if (rows.length === 0 && !treasuryOk) throw new Error('no rows parsed; refusing to write: ' + errors.join('; '));
   await env.DB.batch(rows.map(r =>
     env.DB.prepare('INSERT OR IGNORE INTO metrics (product_id, metric, value, source, source_url, fetched_at) VALUES (?,?,?,?,?,?)')
       .bind(r.product_id, r.metric, r.value, r.source, r.source_url, r.fetched_at)));
-  return rows.length;
+  return { rows: rows.length + (treasuryOk ? 2 : 0), errors };
 }
 
 async function runIngest(env: Env): Promise<void> {
   const ranAt = new Date().toISOString();
   let ok = 1, rows = 0, error: string | null = null;
-  try { rows = await ingest(env); } catch (e) { ok = 0; error = String(e).slice(0, 500); }
+  try { const r = await ingest(env); rows = r.rows; if (r.errors.length) error = ('partial: ' + r.errors.join('; ')).slice(0, 500); } catch (e) { ok = 0; error = String(e).slice(0, 500); }
   try { await env.DB.prepare('INSERT INTO ingest_runs (ran_at, ok, rows, error) VALUES (?,?,?,?)').bind(ranAt, ok, rows, error).run(); } catch { /* run log is best-effort */ }
 }
 
@@ -66,7 +88,7 @@ export default {
         env.DB.prepare('SELECT id, name, issuer, symbols FROM products').all<{ id: string; name: string; issuer: string; symbols: string }>(),
         env.DB.prepare('SELECT product_id, field, value, scope, status, source_url, retrieved_at FROM facts WHERE superseded_at IS NULL').all<FactRow>(),
         env.DB.prepare(`SELECT m.product_id, m.metric, m.value, m.fetched_at FROM metrics m WHERE m.fetched_at = (SELECT max(fetched_at) FROM metrics WHERE product_id = m.product_id AND metric = m.metric)`).all<MetricRowDb>(),
-        env.DB.prepare(`SELECT metric, value, is_net, as_of FROM twin_metrics WHERE twin_id = 'sgov'`).all<TwinMetricRow>(),
+        env.DB.prepare(`SELECT metric, value, is_net, as_of FROM twin_metrics t WHERE twin_id = 'sgov' AND as_of = (SELECT max(as_of) FROM twin_metrics WHERE twin_id = t.twin_id AND metric = t.metric)`).all<TwinMetricRow>(),
       ]);
       const twin = twinYieldFrom(twinRows.results);
       const now = new Date();
@@ -87,7 +109,7 @@ export default {
       const [facts, mets, twinRows] = await Promise.all([
         env.DB.prepare('SELECT product_id, field, value, unit, scope, status, source_url, retrieved_at FROM facts WHERE superseded_at IS NULL AND product_id = ?').bind(id).all<FactRow & { unit: string | null }>(),
         env.DB.prepare(`SELECT m.product_id, m.metric, m.value, m.source, m.source_url, m.fetched_at FROM metrics m WHERE m.product_id = ? AND m.fetched_at = (SELECT max(fetched_at) FROM metrics WHERE product_id = m.product_id AND metric = m.metric)`).bind(id).all<MetricRowDb & { source: string; source_url: string }>(),
-        env.DB.prepare(`SELECT metric, value, is_net, source_url, as_of FROM twin_metrics WHERE twin_id = 'sgov'`).all<TwinMetricRow & { source_url: string }>(),
+        env.DB.prepare(`SELECT metric, value, is_net, source_url, as_of FROM twin_metrics t WHERE twin_id = 'sgov' AND as_of = (SELECT max(as_of) FROM twin_metrics WHERE twin_id = t.twin_id AND metric = t.metric)`).all<TwinMetricRow & { source_url: string }>(),
       ]);
       const { input, unconfirmed } = toProductInput(id, facts.results, mets.results, twinYieldFrom(twinRows.results), new Date());
       return json({
@@ -104,7 +126,7 @@ export default {
         env.DB.prepare('SELECT id, name, issuer, symbols FROM products').all<{ id: string; name: string; issuer: string; symbols: string }>(),
         env.DB.prepare('SELECT product_id, field, value, unit, scope, status, source_url, retrieved_at FROM facts WHERE superseded_at IS NULL').all<FactRow & { unit: string | null }>(),
         env.DB.prepare(`SELECT m.product_id, m.metric, m.value, m.source, m.source_url, m.fetched_at FROM metrics m WHERE m.fetched_at = (SELECT max(fetched_at) FROM metrics WHERE product_id = m.product_id AND metric = m.metric)`).all<MetricRowDb & { source: string; source_url: string }>(),
-        env.DB.prepare(`SELECT metric, value, is_net, source_url, as_of FROM twin_metrics WHERE twin_id = 'sgov'`).all<TwinMetricRow & { source_url: string }>(),
+        env.DB.prepare(`SELECT metric, value, is_net, source_url, as_of FROM twin_metrics t WHERE twin_id = 'sgov' AND as_of = (SELECT max(as_of) FROM twin_metrics WHERE twin_id = t.twin_id AND metric = t.metric)`).all<TwinMetricRow & { source_url: string }>(),
       ]);
       const twin = twinYieldFrom(twinRows.results);
       const items = prods.results.map(p => {
@@ -124,6 +146,13 @@ export default {
         one<{ n: number }>('SELECT count(*) AS n FROM facts WHERE superseded_at IS NULL'),
       ]);
       return json({ lastRun, latestMetricAt: m?.t ?? null, latestFactAt: f?.t ?? null, currentFacts: n?.n ?? 0 }, 0);
+    }
+    if (pathname === '/api/history') {
+      const q = new URL(req.url).searchParams;
+      const metric = q.get('metric') ?? '';
+      if (!['aum_usd', 'apy_defillama', 'holders_ethereum', 'holders'].includes(metric)) return new Response('bad metric', { status: 400 });
+      const { results } = await env.DB.prepare('SELECT value, fetched_at AS t FROM metrics WHERE product_id = ? AND metric = ? ORDER BY fetched_at ASC LIMIT 400').bind(q.get('product') ?? '', metric).all<{ value: number; t: string }>();
+      return json(results);
     }
     if (pathname === '/api/changes') {
       const { results } = await env.DB.prepare('SELECT product_id, field, old_value, new_value, source_url, changed_at FROM changes ORDER BY changed_at DESC, id DESC LIMIT 200').all();

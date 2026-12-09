@@ -63,3 +63,22 @@ export function parseHolders(counts: Record<string, (string | number | null | un
   }
   return rows;
 }
+
+export const treasuryUrl = (yyyymm: string) =>
+  `https://home.treasury.gov/resource-center/data-chart-center/interest-rates/pages/xml?data=daily_treasury_yield_curve&field_tdr_date_value_month=${yyyymm}`
+export const treasuryPage = (yyyymm: string) =>
+  `https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve&field_tdr_date_value_month=${yyyymm}`
+
+export interface TreasuryRates { asOf: string; m1: number; m3: number }
+/** Newest daily par-yield entry in Treasury's monthly Atom feed. Returns null when the month has no usable entry. */
+export function parseTreasury(xml: string): TreasuryRates | null {
+  let best: TreasuryRates | null = null
+  for (const entry of xml.split('<entry').slice(1)) {
+    const date = /<d:NEW_DATE[^>]*>(\d{4}-\d{2}-\d{2})/.exec(entry)?.[1]
+    const m1 = Number(/<d:BC_1MONTH[^>]*>([\d.]+)</.exec(entry)?.[1])
+    const m3 = Number(/<d:BC_3MONTH[^>]*>([\d.]+)</.exec(entry)?.[1])
+    if (!date || !Number.isFinite(m1) || !Number.isFinite(m3) || m1 <= 0 || m3 <= 0) continue
+    if (!best || date > best.asOf) best = { asOf: date, m1, m3 }
+  }
+  return best
+}

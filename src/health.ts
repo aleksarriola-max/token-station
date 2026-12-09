@@ -14,6 +14,8 @@ export function freshness(h: Health, now: Date): Freshness {
   const facts = h.latestFactAt ? ` Facts last checked ${day(h.latestFactAt)}.` : ''
   if (h.lastRun && h.lastRun.ok === 0)
     return { level: 'warn', text: `The last daily refresh (${day(h.lastRun.ran_at)}) failed, so sizes, yields and holder counts may be out of date.${facts}` }
+  if (h.lastRun && h.lastRun.ok === 1 && h.lastRun.error)
+    return { level: 'warn', text: `The ${day(h.lastRun.ran_at)} refresh was partial: ${h.lastRun.error.replace(/^partial: /, '')}.${facts}` }
   if (!h.latestMetricAt)
     return { level: 'none', text: `Sizes, yields and holder counts have not been fetched yet; the first daily refresh runs at 06:00 ET.${facts}` }
   const ageH = (now.getTime() - new Date(h.latestMetricAt).getTime()) / 3_600_000

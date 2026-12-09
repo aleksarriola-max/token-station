@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parsePools } from './ingest';
+import { parsePools, parseTreasury } from './ingest';
 
 const T = '2026-12-08T11:00:00Z';
 describe('parsePools', () => {
@@ -39,3 +39,15 @@ describe('parseHolders', () => {
     expect(parseHolders({ ousg: ['52', null], ustb: ['abc'], usyc: ['24'] }, T).map(r => r.product_id)).toEqual(['usyc']);
   });
 });
+
+describe('parseTreasury', () => {
+  const entry = (d: string, m1: string, m3: string) => `<entry><content><m:properties><d:NEW_DATE m:type="Edm.DateTime">${d}T00:00:00</d:NEW_DATE><d:BC_1MONTH m:type="Edm.Double">${m1}</d:BC_1MONTH><d:BC_3MONTH m:type="Edm.Double">${m3}</d:BC_3MONTH></m:properties></content></entry>`
+  it('picks the newest dated entry, whatever the order', () => {
+    const xml = `<feed>${entry('2026-12-08', '4.29', '4.37')}${entry('2026-12-05', '4.30', '4.38')}</feed>`
+    expect(parseTreasury(xml)).toEqual({ asOf: '2026-12-08', m1: 4.29, m3: 4.37 })
+  })
+  it('returns null for an empty month or bad numbers', () => {
+    expect(parseTreasury('<feed></feed>')).toBeNull()
+    expect(parseTreasury(`<feed>${entry('2026-12-08', 'N/A', '4.37')}</feed>`)).toBeNull()
+  })
+})

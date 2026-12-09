@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { OUTCOME_LABEL, PERSONAS, apiQuery, hashFor, usd, type Extras, type Persona, type ProductDetail } from './api'
-import { INSTITUTION, factsFor, fieldLabel, feeDrag, feeMultiple, host, parseVal, provenance, show, yieldMath, type Fact } from './xray'
+import { INSTITUTION, MIN_HISTORY_POINTS, factsFor, fieldLabel, sparkPoints, feeDrag, feeMultiple, host, parseVal, provenance, show, yieldMath, type Fact } from './xray'
 import { Controls, CopyLink, PersonaNav } from './Shell'
 import { plainLine } from './plain'
 
@@ -18,6 +18,22 @@ const FactRows = ({ facts, field, label }: { facts: Fact[]; field: string; label
   return <>{fs.map((f, i) => (
     <Row key={i} label={label + (f.scope ? ` (${f.scope})` : '')}>{show(f)} <Badge s={f.status} /> <Src url={f.source_url} date={f.retrieved_at} /></Row>
   ))}</>
+}
+
+function History({ id, metric, label, fmt }: { id: string; metric: string; label: string; fmt: (n: number) => string }) {
+  const [pts, setPts] = useState<{ value: number; t: string }[] | null>(null)
+  useEffect(() => { setPts(null); fetch(`/api/history?product=${id}&metric=${metric}`).then(r => (r.ok ? r.json() : [])).then(setPts).catch(() => setPts([])) }, [id, metric])
+  if (!pts) return <Row label={label}><span className="na">Loading…</span></Row>
+  if (pts.length < MIN_HISTORY_POINTS) return <Row label={label}><span className="na">Appears once {MIN_HISTORY_POINTS} daily snapshots are stored ({pts.length} so far).</span></Row>
+  const vals = pts.map(p => p.value)
+  return (
+    <Row label={label}>
+      <svg viewBox="0 0 240 48" width="240" height="48" role="img" aria-label={`${label}: from ${fmt(vals[0])} on ${pts[0].t.slice(0, 10)} to ${fmt(vals[vals.length - 1])} on ${pts[pts.length - 1].t.slice(0, 10)}`}>
+        <polyline points={sparkPoints(vals, 240, 48)} fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" />
+      </svg>
+      <div className="na">{fmt(vals[0])} on {pts[0].t.slice(0, 10)} → {fmt(vals[vals.length - 1])} on {pts[pts.length - 1].t.slice(0, 10)} · {pts.length} daily snapshots</div>
+    </Row>
+  )
 }
 
 function FeeDrag({ fee, twinFee }: { fee: number; twinFee: number }) {
@@ -55,6 +71,8 @@ export default function XRay({ id, persona, lens, extras }: { id: string; person
   const minIn = factsFor(facts, 'min_in_usd')[0]
   const ym = yieldMath(facts, twin)
   const apyDl = metric('apy_defillama')
+  const tbill1 = twin.find(t => t.metric === 'tbill_1m_cmt_pct')
+  const tbill3 = twin.find(t => t.metric === 'tbill_3m_cmt_pct')
   const holders = metric('holders')
   const holdersEth = metric('holders_ethereum')
   const aum = metric('aum_usd')
@@ -93,13 +111,15 @@ export default function XRay({ id, persona, lens, extras }: { id: string; person
         {factsFor(facts, 'yield_7d').map((f, i) => <Row key={i} label="Reported yield">{show(f)} <Badge s={f.status} /> <Src url={f.source_url} date={f.retrieved_at} /></Row>)}
         {apyDl && <Row label="DefiLlama APY (TVL-weighted)">{apyDl.value}% <span className="na">convention not stated, not ranked</span> <Src url={apyDl.source_url} date={apyDl.fetched_at} /></Row>}
         {twin.filter(t => t.metric === 'sec_yield_30d_pct').map(t => <Row key={t.metric} label="SGOV 30-day SEC yield (net)">{t.value}% <Src url={t.source_url} date={t.as_of} /></Row>)}
-        <Row label="Yield history"><span className="na">Chart appears once enough daily snapshots are stored.</span></Row>
+        {tbill1 && <Row label="Treasury bill reference">{tbill1.value}% (1-month){tbill3 ? `, ${tbill3.value}% (3-month)` : ''} <span className="na">constant-maturity yields; a different measure, shown for context and not ranked</span> <Src url={tbill1.source_url} date={tbill1.as_of} /></Row>}
+        <History id={id} metric="apy_defillama" label="DefiLlama APY history" fmt={n => n.toFixed(2) + '%'} />
       </dl> },
     { n: 4, title: 'Liquidity', answer: holders ? `${Math.round(holders.value).toLocaleString('en-US')} holders` : holdersEth ? `${Math.round(holdersEth.value).toLocaleString('en-US')} holders on Ethereum (other chains not counted)` : 'Holder count not fetched yet',
       body: <dl>
         {holdersEth && <Row label="Holders on Ethereum">{Math.round(holdersEth.value).toLocaleString('en-US')} <span className="na">lower bound for this chain only; {holdersEth.source.replace('blockscout-ethereum', 'Blockscout')}</span> <Src url={holdersEth.source_url} date={holdersEth.fetched_at} /></Row>}
         {holders ? <Row label="Holders">{Math.round(holders.value).toLocaleString('en-US')} <Src url={holders.source_url} date={holders.fetched_at} /></Row> : <Row label="Holders (all chains)"><span className="na">Not established yet</span></Row>}
         {aum ? <Row label="Size">{usd(aum.value)} <Src url={aum.source_url} date={aum.fetched_at} /></Row> : <Unknown label="Size" />}
+        <History id={id} metric="aum_usd" label="Size history" fmt={usd} />
         {aum && holders && holders.value > 0 && <Row label="Average holding">{usd(aum.value / holders.value)}</Row>}
         <Unknown label="Daily transfer volume" /><Unknown label="Secondary market" /><Unknown label="Collateral use" />
         {verdict.flags.some(f => f.code === 'LOW_HOLDERS') && <Row label="Flag"><span className="warn">Liquidity is theoretical: very few holders.</span></Row>}
