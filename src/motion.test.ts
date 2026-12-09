@@ -18,3 +18,13 @@ describe('decidingStop', () => {
   })
   it('falls back to the last stop', () => expect(decidingStop(undefined)).toBe(5))
 })
+
+import { sectionProgress } from './Ride'
+describe('sectionProgress', () => {
+  it('runs 0 to 1 across the sticky stretch', () => {
+    expect(sectionProgress(0, 3000, 1000)).toBe(0)
+    expect(sectionProgress(-1000, 3000, 1000)).toBe(0.5)
+    expect(sectionProgress(-5000, 3000, 1000)).toBe(1)
+  })
+  it('is complete when the section is no taller than the screen', () => expect(sectionProgress(0, 800, 1000)).toBe(1))
+})

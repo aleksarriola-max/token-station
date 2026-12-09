@@ -153,3 +153,79 @@ main:focus { outline: none; }
 @media (prefers-reduced-motion: reduce) { .spark { animation: none; stroke-dashoffset: 0; } .ruleline .track-on, .ruleline circle { transition: none; } }
 .explainer { margin: 8px 0 28px; max-width: 860px; } .explainer video { width: 100%; height: auto; display: block; border-top: 2px solid var(--text); background: var(--raise); }
 .explainer figcaption { color: var(--muted); font-size: 14px; margin-top: 8px; }
+
+/* ---------- The ride: a scroll story ---------- */
+.ride { margin: 0 calc(50% - 50vw); position: relative; }
+.ch { position: relative; }
+.stage { position: sticky; top: 0; height: 100vh; overflow: hidden; display: flex; align-items: center; }
+.scene { width: min(1120px, 100% - 48px); margin: 0 auto; padding-left: 170px; box-sizing: border-box; }
+.big { font-family: var(--sign); font-weight: 700; font-size: clamp(48px, 8vw, 112px); line-height: .92; margin: 0 0 14px; letter-spacing: -0.01em; }
+.lede { font-family: var(--prose); font-size: 20px; color: var(--muted); max-width: 52ch; margin: 0 0 30px; } .lede.strong { color: var(--text); margin-top: 26px; }
+
+/* opening portal: a frame that grows until it is the screen */
+.portal { position: absolute; inset: 0; display: grid; place-items: center; }
+.portal-frame { position: absolute; left: 50%; top: 50%; width: calc(34vw + var(--k) * 66vw); height: calc(46vh + var(--k) * 54vh); transform: translate(-50%, -50%);
+  border: 2px solid var(--text); background:
+  repeating-linear-gradient(90deg, transparent 0 46px, rgba(236,232,216,.05) 46px 48px), var(--raise); opacity: calc(1 - var(--k) * .6); }
+.ride-title { position: relative; font-family: var(--sign); font-weight: 700; font-size: clamp(64px, 11vw, 150px); line-height: .85; text-align: center; margin: 0; transform-origin: center; }
+.ride-cue { position: absolute; bottom: 8vh; left: 0; right: 0; text-align: center; color: var(--muted); font-size: 15px; }
+.ride-cue::after { content: ''; display: block; width: 2px; height: 34px; margin: 10px auto 0; background: var(--accent); animation: cue 1.6s ease-in-out infinite; transform-origin: top; }
+@keyframes cue { 0%, 100% { transform: scaleY(.2); } 50% { transform: scaleY(1); } }
+
+/* side rail */
+.rail { position: fixed; left: max(20px, calc(50vw - 560px)); top: 50%; transform: translateY(-50%); z-index: 5; display: flex; gap: 14px; }
+.rail-line { width: 4px; background: var(--line); position: relative; } .rail-fill { position: absolute; top: 0; left: 0; right: 0; background: var(--accent); }
+.rail ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 42px; }
+.rail a { font-family: var(--sign); font-size: 19px; color: var(--muted); text-decoration: none; } .rail .passed a { color: var(--text); } .rail .here a { color: var(--accent); }
+
+/* chapter: ticket and gates */
+.ticket { display: inline-grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; background: var(--text); color: var(--ink); padding: 16px 0 16px 22px; min-width: 420px; margin-bottom: 40px; transition: transform .1s linear; }
+.t-k { font-size: 14px; color: #55635c; } .t-who { grid-row: 2; font-family: var(--sign); font-size: 46px; line-height: 1; animation: pop .35s ease-out; }
+.t-stub { grid-row: 1 / 3; grid-column: 2; border-left: 3px dotted var(--ink); padding: 0 20px; margin-left: 20px; font-family: var(--sign); font-size: 18px; display: flex; flex-direction: column; justify-content: center; }
+.t-stub b { font-size: 40px; }
+@keyframes pop { from { transform: translateY(12px); opacity: 0; } }
+.gates { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+.gates li { border-left: 8px solid var(--line); border-right: 8px solid var(--line); height: 120px; position: relative; text-align: center; padding-top: 128px; }
+.gates .bar { position: absolute; left: 0; right: 0; top: 56px; height: 8px; background: var(--muted); transform-origin: left center; transition: transform .45s cubic-bezier(.3,1.5,.5,1), background .3s; }
+.gates li.open .bar { transform: rotate(-78deg); background: var(--accent); }
+.gates b { display: block; font-family: var(--sign); font-size: 28px; } .gates small { color: var(--muted); font-size: 14px; } .gates li.open small { color: var(--accent); }
+
+/* chapter: the rule line */
+.line { position: relative; height: 230px; margin: 50px 30px 0; }
+.track { position: absolute; left: 0; right: 0; top: 140px; height: 4px; background: repeating-linear-gradient(90deg, var(--muted) 0 18px, transparent 18px 26px); }
+.stop { position: absolute; top: 0; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; width: 140px; }
+.stop .sign { font-family: var(--sign); font-weight: 700; font-size: 24px; min-width: 92px; text-align: center; padding: 6px 8px; background: var(--raise); border: 1px solid var(--line); color: var(--muted); transition: background .2s, color .2s; }
+.stop .pole { width: 5px; height: 78px; background: var(--line); } .stop small { margin-top: 18px; color: var(--muted); font-size: 14px; text-align: center; }
+.stop.passed .sign, .stop.passed small { color: var(--text); }
+.stop.here .sign { background: var(--accent); color: var(--ink); border-color: var(--accent); animation: pop .3s ease-out; } .stop.here small { color: var(--accent); }
+.stop.never { opacity: .4; }
+.train { position: absolute; top: 96px; transform: translateX(-92%); display: flex; gap: 6px; }
+.train i { width: 74px; height: 42px; background: var(--text); border-radius: 6px 6px 2px 2px; box-shadow: inset 0 -10px 0 -4px var(--accent), inset 0 12px 0 -2px var(--text); background-image: linear-gradient(90deg, var(--text) 10px, var(--bg) 10px 24px, var(--text) 24px 32px, var(--bg) 32px 46px, var(--text) 46px 54px, var(--bg) 54px 66px, var(--text) 66px); background-size: 100% 14px; background-repeat: no-repeat; background-position: 0 8px; }
+.train i:last-child { border-top-right-radius: 22px; }
+
+/* chapter: tags and stamps */
+.tags { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; }
+.tags li { position: relative; background: var(--text); color: var(--ink); padding: 44px 22px 22px; clip-path: polygon(12% 0, 88% 0, 100% 10%, 100% 100%, 0 100%, 0 10%); min-height: 260px; display: flex; flex-direction: column; gap: 10px; }
+.tags li::before { content: ''; position: absolute; top: 14px; left: 50%; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; background: var(--bg); }
+.tk { font-size: 14px; font-weight: 600; color: #55635c; } .tv { font-family: var(--prose); font-size: 21px; line-height: 1.3; flex: 1; }
+.ts { font-size: 14px; color: #55635c; border-top: 1px solid #c9c4b2; padding-top: 10px; } .ts a { color: inherit; text-decoration: underline; }
+.rubber { position: absolute; left: 50%; top: 52%; font-family: var(--sign); font-weight: 700; font-size: 38px; text-transform: none; padding: 4px 14px; border: 5px solid var(--ink); color: var(--ink); opacity: 0; transform: translate(-50%, -50%) rotate(-10deg) scale(2.4); pointer-events: none; }
+.rubber.unconfirmed { border-style: dashed; } .rubber.conflicting { color: #b9790f; border-color: #b9790f; }
+.rubber.hit { animation: thump .22s cubic-bezier(.2,.9,.3,1.2) forwards; }
+@keyframes thump { to { opacity: .88; transform: translate(-50%, -50%) rotate(-10deg) scale(1); } }
+
+/* finale */
+.finale { transform: scale(calc(.9 + var(--k) * .1)); opacity: var(--k); }
+.ctas { display: flex; gap: 26px; align-items: center; margin: 10px 0 40px; } .ctas .stamp { font-size: 28px; padding: 12px 22px 10px; } .small { font-size: 14px; }
+
+@media (max-width: 860px) {
+  .scene { padding-left: 0; } .rail { display: none; }
+  .gates { grid-template-columns: repeat(3, 1fr); row-gap: 30px; } .ticket { min-width: 0; width: 100%; box-sizing: border-box; }
+  .tags { grid-template-columns: 1fr; gap: 12px; } .tags li { min-height: 0; } .line { margin: 30px 10px 0; } .stop small { display: none; } .stop .sign { font-size: 16px; min-width: 0; }
+  .train i { width: 40px; height: 26px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ch { height: auto !important; } .stage { position: static; height: auto; padding: 60px 0; }
+  .rubber { opacity: .88; transform: translate(-50%, -50%) rotate(-10deg); animation: none !important; } .t-who, .stop.here .sign { animation: none; } .ride-cue::after { animation: none; }
+}
+html, body { overflow-x: clip; }

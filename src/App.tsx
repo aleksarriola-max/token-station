@@ -5,6 +5,7 @@ import XRay from './XRay'
 import { Compare, Changes } from './Compare'
 import { Matrix } from './Matrix'
 import { Methodology } from './Methodology'
+import { Ride } from './Ride'
 import { Controls, CopyLink, Page, PersonaNav } from './Shell'
 import { INSTITUTION, fieldLabel, ruleNo } from './xray'
 import { SplitFlap } from './motion'
@@ -22,6 +23,7 @@ export default function App() {
   useEffect(() => { const f = () => setRoute(parseHash(location.hash)); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
   const extras: Extras = { budget: route.budget, collateral: route.collateral }
   if (route.view === 'compare') return <Page title="Compare · Token Station"><Compare persona={route.persona} extras={extras} /></Page>
+  if (route.view === 'ride') return <Page title="The ride · Token Station"><Ride persona={route.persona} extras={extras} /></Page>
   if (route.view === 'matrix') return <Page title="What changes my answer · Token Station"><Matrix persona={route.persona} extras={extras} /></Page>
   if (route.view === 'methodology') return <Page title="How it works · Token Station"><Methodology persona={route.persona} extras={extras} /></Page>
   if (route.view === 'changes') return <Page title="What changed · Token Station"><Changes persona={route.persona} /></Page>
@@ -49,7 +51,7 @@ function Overview({ persona, extras }: { persona: Persona; extras: Extras }) {
         <p className="sub">Six tokenized Treasury products, each checked against the plain Treasury ETF (SGOV). Pick who you are. Every number shows its source and date.</p>
         <PersonaNav persona={persona} make={p => hashFor(null, p, null, extras)} />
         <Controls persona={persona} id={null} extras={extras} institution={INSTITUTION.includes(persona)} />
-        <nav className="nav-links" aria-label="More views"><a href={viewHash('compare', persona, extras)}>Compare all six</a><a href={viewHash('matrix', persona, extras)}>What changes my answer</a><a href={viewHash('changes', persona, extras)}>What changed</a><a href={viewHash('methodology', persona, extras)}>How it works</a><CopyLink /></nav>
+        <nav className="nav-links" aria-label="More views"><a href={viewHash('ride', persona, extras)}>Take the ride</a><a href={viewHash('compare', persona, extras)}>Compare all six</a><a href={viewHash('matrix', persona, extras)}>What changes my answer</a><a href={viewHash('changes', persona, extras)}>What changed</a><a href={viewHash('methodology', persona, extras)}>How it works</a><CopyLink /></nav>
       </header>
 
       {error && <p className="err" role="alert">Could not load verdicts ({error}).</p>}
