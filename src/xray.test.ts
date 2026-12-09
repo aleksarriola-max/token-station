@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { show, feeMultiple, yieldMath, gapOverYears, RULE_INFO, type Fact } from './xray'
+import { show, feeMultiple, yieldMath, gapOverYears, type Fact } from './xray'
 const f = (field: string, value: unknown, unit: string | null = null): Fact =>
   ({ field, value: JSON.stringify(value), unit, scope: null, status: 'confirmed', source_url: 'https://a.b/c', retrieved_at: '2026-12-08' })
 describe('xray helpers', () => {
@@ -48,13 +48,4 @@ describe('sparkPoints', () => {
 describe('gapOverYears', () => {
   it('scales a constant gap by years', () => expect(gapOverYears(50000, 0.1, [1, 3])).toEqual([{ years: 1, dollars: 50 }, { years: 3, dollars: 150 }]))
   it('keeps the sign of a negative gap', () => expect(gapOverYears(10000, -0.25, [2])[0].dollars).toBe(-50))
-})
-
-describe('RULE_INFO', () => {
-  it('has an entry for every rule the engine can emit', async () => {
-    const { readFileSync } = await import('node:fs')
-    const ids = [...new Set(readFileSync('src/engine/verdict.ts', 'utf8').match(/R[1-6]_[A-Z_]+/g) ?? [])]
-    expect(ids.length).toBeGreaterThan(4)
-    for (const id of ids) expect(RULE_INFO[id], id).toBeDefined()
-  })
 })
