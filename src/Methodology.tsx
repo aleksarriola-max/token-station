@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { PERSONAS, hashFor, viewHash, type Extras, type Persona } from './api'
-import { RULE_INFO } from './xray'
+import { FLAG_LABEL, RULE_INFO, ruleNo } from './xray'
 import { StatusLegend } from './Status'
 import { RuleLine } from './motion'
 
@@ -53,14 +53,14 @@ export function Methodology({ persona, extras }: { persona: Persona; extras: Ext
       <h2>The rules</h2>
       <p>Rules run in order and the first match decides. The same inputs always give the same verdict. Below, a product that reaches the end of the line with nothing decided gets No clear edge.</p>
       <RuleLine rule="R6_DEFAULT" outcome="NO_CLEAR_EDGE" />
-      <ol className="rules-list">
-        {RULE_ORDER.map(id => <li key={id}><code>{id}</code> {RULE_INFO[id]?.checks}</li>)}
-      </ol>
+      <ul className="rules-list">
+        {RULE_ORDER.map(id => <li key={id}><strong>{ruleNo(id)}.</strong> {RULE_INFO[id]?.checks}</li>)}
+      </ul>
       <p className="muted">A benefit counts only when it is verified: 24/7 redemption, collateral use, or a registered fund held on-chain. A missing fact is never guessed; the verdict says what it could not use.</p>
 
       <h2>Flags</h2>
       <p>Flags sit beside a verdict without changing it.</p>
-      <ul>{FLAGS.map(([c, t]) => <li key={c}><code>{c}</code> {t}</li>)}</ul>
+      <ul>{FLAGS.map(([c, t]) => <li key={c}><strong>{FLAG_LABEL[c] ?? c}.</strong> {t}</li>)}</ul>
 
       <h2>Who you are</h2>
       <p>Verdicts depend on investor type: {PERSONAS.map(p => p.label).join(', ')}. <a href={viewHash('matrix', persona, extras)}>See every product for every type</a></p>
