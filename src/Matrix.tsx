@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { OUTCOME_LABEL, PERSONAS, hashFor, viewHash, type Extras, type Persona, type ProductDto, type VerdictDto } from './api'
 import { Controls, CopyLink } from './Shell'
+import { ruleNo } from './xray'
 
 type Row = { product: ProductDto; verdict: VerdictDto }
 type ByPersona = Partial<Record<Persona, Row[]>>
@@ -40,7 +41,7 @@ export function Matrix({ persona, extras }: { persona: Persona; extras: Extras }
                     return (
                       <td key={p.id}>
                         <a className={`stamp sm ${v.outcome}`} href={hashFor(pr.id, p.id, null, extras)} aria-label={`${pr.symbols[0]} for ${p.label}: ${OUTCOME_LABEL[v.outcome]}. Open details.`}>{OUTCOME_LABEL[v.outcome]}</a>
-                        <div className="muted rules">{v.reasons.map(r => r.rule.split('_')[0]).join(' ')}{v.flags.length ? ` · ${v.flags.length} flag${v.flags.length > 1 ? 's' : ''}` : ''}</div>
+                        <div className="muted rules">{v.reasons.map(r => ruleNo(r.rule)).join(', ')}{v.flags.length ? ` · ${v.flags.length} flag${v.flags.length > 1 ? 's' : ''}` : ''}</div>
                       </td>
                     )
                   })}

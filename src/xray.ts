@@ -125,3 +125,9 @@ export function oldestInput(rows: { date: string | null }[]): string | null {
 
 /** 'R6_DEFAULT' -> 'Rule 6'. The full id stays in the rules explainer. */
 export const ruleNo = (rule: string) => { const m = /^R(\d)/.exec(rule); return m ? `Rule ${m[1]}` : rule }
+
+/** Plain names for the flag codes the engine can raise. */
+export const FLAG_LABEL: Record<string, string> = {
+  LOW_HOLDERS: 'Few holders', BUSINESS_DAYS_ONLY: 'Business days only', STALE_DATA: 'Stale data',
+  SOURCES_DISAGREE: 'Sources disagree', YIELD_NOT_COMPARABLE: 'Yield not comparable',
+}

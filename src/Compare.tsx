@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { OUTCOME_LABEL, PERSONAS, apiQuery, hashFor, usd, viewHash, type Extras, type Persona, type ProductDto, type VerdictDto } from './api'
-import { INSTITUTION, factsFor, host, parseVal, show, type Fact, type Metric, type TwinRow } from './xray'
+import { INSTITUTION, FLAG_LABEL, factsFor, host, parseVal, show, type Fact, type Metric, type TwinRow } from './xray'
 import { Controls, CopyLink, PersonaNav } from './Shell'
 import { StatusMark, StatusLegend } from './Status'
 
@@ -47,7 +47,7 @@ export function Compare({ persona, extras }: { persona: Persona; extras: Extras 
   const rows: { label: string; cells: ReactNode[]; twin: ReactNode }[] = d ? [
     { label: `Verdict for ${personaLabel}`, twin: <span className="muted">Baseline</span>,
       cells: d.items.map(i => <><span className={`pill ${i.verdict.outcome}`}>{OUTCOME_LABEL[i.verdict.outcome]}</span>
-        {i.verdict.flags.length > 0 && <div className="muted">{i.verdict.flags.map(f => f.code).join(', ')}</div>}</>) },
+        {i.verdict.flags.length > 0 && <div className="muted">{i.verdict.flags.map(f => FLAG_LABEL[f.code] ?? f.code).join(', ')}</div>}</>) },
     { label: 'Who can buy', twin: <span className="muted">Anyone with a brokerage account</span>, cells: d.items.map(i => factCell(i.facts, 'eligibility')) },
     { label: 'Fee', cells: d.items.map(i => factCell(i.facts, 'fee_pct')),
       twin: t('expense_ratio_pct') ? <div>{t('expense_ratio_pct')!.value}%<br /><Src url={t('expense_ratio_pct')!.source_url} date={t('expense_ratio_pct')!.as_of} /></div> : <NA /> },

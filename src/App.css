@@ -98,7 +98,7 @@ a.stamp:hover { text-decoration: none; filter: brightness(1.15); }
 .cmp, .matrix { border-collapse: collapse; width: 100%; font-size: 14px; }
 .cmp { min-width: 980px; } .matrix { min-width: 780px; }
 .cmp th, .cmp td, .matrix th, .matrix td { text-align: left; vertical-align: top; padding: 10px 12px 10px 0; border-top: 1px solid var(--line-soft); }
-.cmp thead th, .matrix thead th { border-top: 0; border-bottom: 2px solid var(--text); font-family: var(--sign); font-weight: 600; font-size: 22px; position: sticky; top: 0; background: var(--bg); }
+.cmp thead th, .matrix thead th { border-top: 0; border-bottom: 2px solid var(--text); font-family: var(--sign); font-weight: 600; font-size: 22px; position: sticky; top: 0; background: var(--bg); white-space: nowrap; vertical-align: bottom; }
 .matrix thead th { color: var(--muted); font-size: 19px; font-weight: 500; }
 .cmp tbody th, .matrix tbody th { font-weight: 500; color: var(--muted); white-space: nowrap; position: sticky; left: 0; background: var(--bg); }
 .matrix tbody th { font-family: var(--sign); font-size: 24px; color: var(--text); font-weight: 600; white-space: normal; } .matrix .rules { font-size: 12px; margin-top: 4px; }
