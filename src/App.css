@@ -132,3 +132,22 @@ main:focus { outline: none; }
   a { color: inherit; text-decoration: underline; } .slot, .hero, .lens { break-inside: avoid; } .who h2 a::after { display: none; }
 }
 .nav-links { display: flex; flex-wrap: wrap; gap: 6px 22px; }
+
+/* motion: split-flap verdicts, the rule line, sparkline draw */
+.flap { font-variant-numeric: tabular-nums; }
+.ruleline { margin: 6px 0 14px; max-width: 700px; } .ruleline svg { width: 100%; height: auto; overflow: visible; }
+.ruleline .track-off { stroke: var(--line); stroke-width: 4; stroke-dasharray: 2 6; stroke-linecap: round; }
+.ruleline .track-on { stroke: var(--text); stroke-width: 4; stroke-linecap: round; transition: x2 .25s linear; }
+.ruleline .stop circle { fill: var(--bg); stroke: var(--line); stroke-width: 3; transition: r .2s ease-out; }
+.ruleline .stop.passed circle { stroke: var(--text); fill: var(--text); }
+.ruleline .stop.here circle { stroke: var(--accent); fill: var(--bg); stroke-width: 4; }
+.ruleline .stop.here.YES circle, .ruleline .stop.here.NO_CLEAR_EDGE circle { fill: var(--accent); }
+.ruleline .stop.here.CANNOT_BUY circle { stroke-dasharray: 4 3; }
+.ruleline .sid { font-family: var(--sign); font-weight: 600; font-size: 15px; fill: var(--muted); }
+.ruleline .stop.here .sid { fill: var(--accent); } .ruleline .stop.passed .sid { fill: var(--text); }
+.ruleline .sname { font-family: var(--ui); font-size: 11px; fill: var(--muted); }
+.ruleline .stop.ahead { opacity: .45; }
+.spark { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1.1s ease-out forwards; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@media (max-width: 560px) { .ruleline .sname { display: none; } }
+@media (prefers-reduced-motion: reduce) { .spark { animation: none; stroke-dashoffset: 0; } .ruleline .track-on, .ruleline circle { transition: none; } }

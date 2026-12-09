@@ -7,6 +7,7 @@ import { Matrix } from './Matrix'
 import { Methodology } from './Methodology'
 import { Controls, CopyLink, Page, PersonaNav } from './Shell'
 import { INSTITUTION, fieldLabel, ruleNo } from './xray'
+import { SplitFlap } from './motion'
 
 interface Item {
   product: { id: string; name: string; issuer: string; symbols: string[] }
@@ -55,7 +56,7 @@ function Overview({ persona, extras }: { persona: Persona; extras: Extras }) {
       {!items && !error && <p className="muted">Loading…</p>}
 
       <ol className="board" aria-label="Products">
-        {items?.map(({ product, verdict, unconfirmed, metrics }) => {
+        {items?.map(({ product, verdict, unconfirmed, metrics }, row) => {
           const aum = metrics.find(m => m.metric === 'aum_usd')
           const why = verdict.reasons[0]
           return (
@@ -64,7 +65,7 @@ function Overview({ persona, extras }: { persona: Persona; extras: Extras }) {
                 <h2><a href={hashFor(product.id, persona, null, extras)}>{product.symbols.join(' / ')}</a></h2>
                 <p>{product.name}<br />{product.issuer}</p>
               </div>
-              <div className="status"><span className={`stamp ${verdict.outcome}`}>{OUTCOME_LABEL[verdict.outcome]}</span></div>
+              <div className="status"><span className={`stamp ${verdict.outcome}`}><SplitFlap text={OUTCOME_LABEL[verdict.outcome]} delay={row * 3} /></span></div>
               <div className="why">
                 <p><span className="ruleno">{why ? ruleNo(why.rule) : ''}</span> {why?.text}</p>
                 {verdict.flags.length > 0 && <ul className="flags">{verdict.flags.map(f => <li key={f.code}>{f.text}</li>)}</ul>}

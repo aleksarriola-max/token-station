@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { PERSONAS, hashFor, viewHash, type Extras, type Persona } from './api'
 import { RULE_INFO } from './xray'
 import { StatusLegend } from './Status'
+import { RuleLine } from './motion'
 
 const RULE_ORDER = ['R1_ELIGIBILITY', 'R2_MINIMUM', 'R3_COST_NO_BENEFIT', 'R4_YES_INSTITUTION', 'R5_YES_RETAIL', 'R6_DEFAULT']
 const FLAGS: [string, string][] = [
@@ -43,7 +44,8 @@ export function Methodology({ persona, extras }: { persona: Persona; extras: Ext
       <p className="sub">Three promises: no number without a source and a date, no verdict without a rule, and nothing to sign up for. This page lists the rules, the sources, and what we do not yet know.</p>
 
       <h2>The rules</h2>
-      <p>Rules run in order and the first match decides. The same inputs always give the same verdict.</p>
+      <p>Rules run in order and the first match decides. The same inputs always give the same verdict. Below, a product that reaches the end of the line with nothing decided gets No clear edge.</p>
+      <RuleLine rule="R6_DEFAULT" outcome="NO_CLEAR_EDGE" />
       <ol className="rules-list">
         {RULE_ORDER.map(id => <li key={id}><code>{id}</code> {RULE_INFO[id]?.checks}</li>)}
       </ol>

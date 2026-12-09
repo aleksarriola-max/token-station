@@ -4,6 +4,7 @@ import { INSTITUTION, MIN_HISTORY_POINTS, factsFor, fieldLabel, sparkPoints, fee
 import { Controls, CopyLink, PersonaNav, PrintButton } from './Shell'
 import { plainLine } from './plain'
 import { StatusMark } from './Status'
+import { RuleLine, SplitFlap } from './motion'
 
 const Src = ({ url, date }: { url: string; date: string }) => (
   <span className="src"><a href={url} target="_blank" rel="noreferrer">{host(url)}</a> · {date.slice(0, 10)}</span>
@@ -30,7 +31,7 @@ function History({ id, metric, label, fmt }: { id: string; metric: string; label
   return (
     <Row label={label}>
       <svg viewBox="0 0 240 48" width="240" height="48" role="img" aria-label={`${label}: from ${fmt(vals[0])} on ${pts[0].t.slice(0, 10)} to ${fmt(vals[vals.length - 1])} on ${pts[pts.length - 1].t.slice(0, 10)}`}>
-        <polyline points={sparkPoints(vals, 240, 48)} fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" />
+        <polyline className="spark" pathLength={1} points={sparkPoints(vals, 240, 48)} fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" />
       </svg>
       <div className="na">{fmt(vals[0])} on {pts[0].t.slice(0, 10)} → {fmt(vals[vals.length - 1])} on {pts[pts.length - 1].t.slice(0, 10)} · {pts.length} daily snapshots</div>
     </Row>
@@ -168,7 +169,8 @@ export default function XRay({ id, persona, lens, extras }: { id: string; person
       </div>
 
       <section className={`hero ${verdict.outcome}`}>
-        <h2 className="verdict-line"><span className={`stamp xl ${verdict.outcome}`}>{OUTCOME_LABEL[verdict.outcome]}</span> <span className="for">for a {personaLabel}</span></h2>
+        <h2 className="verdict-line"><span className={`stamp xl ${verdict.outcome}`}><SplitFlap text={OUTCOME_LABEL[verdict.outcome]} /></span> <span className="for">for a {personaLabel}</span></h2>
+        <RuleLine rule={verdict.reasons[0]?.rule} outcome={verdict.outcome} />
         <ul className="reasons">{verdict.reasons.map((r, i) => <li key={i}><span className="ruleno">{ruleNo(r.rule)}</span> {r.text}</li>)}</ul>
         <p className="plain">{plainLine(verdict, d.input.eligibility, { personaLabel, institution: INSTITUTION.includes(persona), needsCollateral: extras.collateral })}</p>
         {verdict.flags.length > 0 && <ul className="flags">{verdict.flags.map(f => <li key={f.code}>{f.text}</li>)}</ul>}
