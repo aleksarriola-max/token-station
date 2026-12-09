@@ -153,7 +153,7 @@ export default function XRay({ id, persona, lens, extras }: { id: string; person
     <div className="xray">
       <nav className="nav-links"><a href={hashFor(null, persona, null, extras)}>← All products</a><CopyLink /><PrintButton /></nav>
       <header>
-        <h1>{product.symbols.join(' / ')}</h1>
+        <h1 style={{ viewTransitionName: `sym-${product.id}` }}>{product.symbols.join(' / ')}</h1>
         <p className="sub">{product.name} · {product.issuer}</p>
         <div className="scan">
           <div><span className="k">Reported yield</span>{ym ? `${ym.net}% (net)` : apyDl ? `${apyDl.value}% (DefiLlama)` : 'not established'}</div>

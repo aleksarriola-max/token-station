@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
+import { prefersReducedMotion } from './motion'
 import './App.css'
 import { OUTCOME_LABEL, apiQuery, hashFor, parseHash, usd, viewHash, type Extras, type Persona } from './api'
 import XRay from './XRay'
@@ -23,7 +25,18 @@ let firstView = true
 
 export default function App() {
   const [route, setRoute] = useState(() => parseHash(location.hash))
-  useEffect(() => { const f = () => setRoute(parseHash(location.hash)); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
+  const routeRef = useRef(route); routeRef.current = route
+  useEffect(() => {
+    const f = () => {
+      const next = parseHash(location.hash)
+      const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown }
+      // page changes morph (product name flies into the X-ray title); persona and amount changes stay instant
+      const pageChange = next.view !== routeRef.current.view || next.id !== routeRef.current.id
+      if (pageChange && doc.startViewTransition && !prefersReducedMotion()) doc.startViewTransition(() => flushSync(() => setRoute(next)))
+      else setRoute(next)
+    }
+    addEventListener('hashchange', f); return () => removeEventListener('hashchange', f)
+  }, [])
   const extras: Extras = { budget: route.budget, collateral: route.collateral }
   useEffect(() => { if (route.view || route.id) { firstView = false; window.scrollTo(0, 0) } }, [route.view, route.id])
   if (route.view === 'compare') return <Page title="Compare · Token Station"><Compare persona={route.persona} extras={extras} /></Page>
@@ -73,9 +86,9 @@ function Overview({ persona, extras }: { persona: Persona; extras: Extras }) {
           const aum = metrics.find(m => m.metric === 'aum_usd')
           const why = verdict.reasons[0]
           return (
-            <li key={product.id} className={`slot ${verdict.outcome}`}>
+            <li key={`${product.id}-${persona}`} className={`slot ${verdict.outcome}`} style={{ ['--i' as string]: row }}>
               <div className="who">
-                <h2><a href={hashFor(product.id, persona, null, extras)}>{product.symbols.join(' / ')}</a></h2>
+                <h2><a href={hashFor(product.id, persona, null, extras)} style={{ viewTransitionName: `sym-${product.id}` }}>{product.symbols.join(' / ')}</a></h2>
                 <p>{product.name}<br />{product.issuer}</p>
               </div>
               <div className="status"><span className={`stamp ${verdict.outcome}`}><SplitFlap text={OUTCOME_LABEL[verdict.outcome]} delay={row * 3} /></span></div>

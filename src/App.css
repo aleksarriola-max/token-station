@@ -234,3 +234,46 @@ html, body { overflow-x: clip; }
 .ride-cue a { display: inline-block; margin-top: 6px; font-size: 14px; }
 .board-wrap .nav-links .linkbtn { font-size: inherit; }
 .rail { transition: opacity .3s; } .rail.gone { opacity: 0; pointer-events: none; }
+
+/* ---------- more motion ---------- */
+/* chapter wipe: a passing carriage */
+.wipe { position: absolute; inset: 0; z-index: 4; background: var(--text); display: grid; grid-template-rows: 1fr 60px 18px 1fr; pointer-events: none; }
+.wipe span:nth-child(1) { grid-row: 2; margin: 0 6vw; background: repeating-linear-gradient(90deg, var(--bg) 0 120px, transparent 120px 170px); }
+.wipe span:nth-child(2) { grid-row: 3; background: var(--accent); }
+.wipe span:nth-child(3) { position: absolute; left: 0; right: 0; bottom: 14vh; height: 3px; background: repeating-linear-gradient(90deg, var(--ink) 0 60px, transparent 60px 90px); opacity: .5; }
+.wipe span:nth-child(4), .wipe span:nth-child(5) { position: absolute; top: 0; bottom: 0; width: 6px; background: var(--bg); opacity: .25; }
+.wipe span:nth-child(4) { left: 33%; } .wipe span:nth-child(5) { left: 66%; }
+/* giant parallax words */
+.ghost { position: absolute; left: 0; top: 50%; margin-top: -0.55em; white-space: nowrap; font-family: var(--sign); font-weight: 700; font-size: 34vh; line-height: 1; color: transparent; -webkit-text-stroke: 2px var(--line-soft); z-index: 0; pointer-events: none; will-change: transform; }
+.stage > .scene, .stage > .portal { position: relative; z-index: 1; }
+
+/* board rows arrive like trains, flip on a new passenger */
+@keyframes arrive { from { transform: translateX(14vw); opacity: 0; } 70% { transform: translateX(-6px); opacity: 1; } to { transform: none; } }
+@keyframes flipin { from { transform: perspective(900px) rotateX(-80deg); opacity: 0; } to { transform: none; opacity: 1; } }
+.board .slot { animation: arrive .7s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i) * 70ms); }
+.board .slot .status { animation: flipin .5s ease-out both; animation-delay: calc(var(--i) * 70ms + .25s); transform-origin: top center; }
+.board .slot::after { content: ''; position: absolute; left: 0; bottom: -1px; height: 2px; width: 100%; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform .35s ease-out; }
+.board .slot:hover::after { transform: scaleX(1); }
+
+/* lenses and details open smoothly */
+:root { interpolate-size: allow-keywords; }
+details::details-content { block-size: 0; overflow: hidden; transition: block-size .35s ease, content-visibility .35s allow-discrete; }
+details[open]::details-content { block-size: auto; }
+.lens summary::before { transition: transform .25s; display: inline-block; } .lens[open] summary::before { transform: rotate(180deg); }
+
+/* page transitions: the product name flies into the title; the rest slides */
+::view-transition-old(root) { animation: vt-out .28s ease-in both; }
+::view-transition-new(root) { animation: vt-in .38s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes vt-out { to { opacity: 0; transform: translateY(-24px); } }
+@keyframes vt-in { from { opacity: 0; transform: translateY(32px); } }
+::view-transition-group(*) { animation-duration: .45s; animation-timing-function: cubic-bezier(.2,.8,.2,1); }
+
+/* verdict stamp lands on the X-ray */
+.hero .stamp.xl { animation: land .5s cubic-bezier(.2,1.4,.4,1) both .15s; }
+@keyframes land { from { transform: scale(1.6) rotate(-4deg); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .board .slot, .board .slot .status, .hero .stamp.xl { animation: none; }
+  details::details-content { transition: none; } .ghost { display: none; }
+  ::view-transition-old(root), ::view-transition-new(root), ::view-transition-group(*) { animation: none; }
+}

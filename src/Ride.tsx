@@ -27,10 +27,27 @@ function useProgress(ref: RefObject<HTMLElement | null>): number {
   return p
 }
 
-function Chapter({ id, screens, children }: { id: string; screens: number; children: (p: number) => ReactNode }) {
+/** A passing train covers the screen at the end of a chapter and pulls away at the start of the next. */
+function Wipe({ p, enter, exit }: { p: number; enter: boolean; exit: boolean }) {
+  const inX = enter ? -110 * easeOut(seg(p, 0, 0.12)) : -110 // 0 → -110: leaves to the left
+  const outX = exit ? 110 * (1 - easeOut(seg(p, 0.86, 1))) : 110 // 110 → 0: arrives from the right
+  const x = enter && p < 0.12 ? inX : outX
+  if (x <= -109 || x >= 109) return null
+  return <div className="wipe" aria-hidden="true" style={{ transform: `translateX(${x}%)` }}><span /><span /><span /><span /><span /></div>
+}
+
+function Chapter({ id, screens, word, enter = true, exit = true, children }: { id: string; screens: number; word?: string; enter?: boolean; exit?: boolean; children: (p: number) => ReactNode }) {
   const ref = useRef<HTMLElement>(null)
   const p = useProgress(ref)
-  return <section id={id} ref={ref} className="ch" style={{ height: `${screens * 100}vh` }}><div className="stage">{children(p)}</div></section>
+  return (
+    <section id={id} ref={ref} className="ch" style={{ height: `${screens * 100}vh` }}>
+      <div className="stage">
+        {word && <div className="ghost" aria-hidden="true" style={{ transform: `translateX(${20 - p * 60}%)` }}>{word}</div>}
+        {children(p)}
+        {!prefersReducedMotion() && <Wipe p={p} enter={enter} exit={exit} />}
+      </div>
+    </section>
+  )
 }
 
 const CHAPTERS = [{ id: 'ride-ticket', name: 'Your ticket' }, { id: 'ride-rules', name: 'The rules' }, { id: 'ride-tags', name: 'The tags' }, { id: 'board', name: 'The board' }]
@@ -78,7 +95,7 @@ export function Ride({ persona, extras, embedded = false }: { persona: Persona; 
     <div className="ride">
       <Rail />
 
-      <Chapter id="ride-open" screens={1.7}>{p => {
+      <Chapter id="ride-open" screens={1.7} enter={false}>{p => {
         const k = easeOut(seg(p, 0, 0.8))
         return (
           <div className="portal" style={{ ['--k' as string]: k }}>
@@ -89,7 +106,7 @@ export function Ride({ persona, extras, embedded = false }: { persona: Persona; 
         )
       }}</Chapter>
 
-      <Chapter id="ride-ticket" screens={4}>{p => {
+      <Chapter id="ride-ticket" screens={4} word="Passenger">{p => {
         const idx = Math.min(PERSONAS.length - 1, Math.floor(seg(p, 0.1, 0.95) * PERSONAS.length))
         const who = PERSONAS[idx]
         const list = rows?.[who.id] ?? []
@@ -111,7 +128,7 @@ export function Ride({ persona, extras, embedded = false }: { persona: Persona; 
         )
       }}</Chapter>
 
-      <Chapter id="ride-rules" screens={4}>{p => {
+      <Chapter id="ride-rules" screens={4} word="Rule line">{p => {
         const run = seg(p, 0.1, 0.8)
         const pos = easeOut(run) * decide
         const arrived = run >= 1
@@ -135,7 +152,7 @@ export function Ride({ persona, extras, embedded = false }: { persona: Persona; 
         )
       }}</Chapter>
 
-      <Chapter id="ride-tags" screens={3.5}>{p => (
+      <Chapter id="ride-tags" screens={3.5} word="Sources" exit={!embedded}>{p => (
         <div className="scene">
           <h2 className="big">Every number travels with a tag.</h2>
           <p className="lede">A source, a date, and an honest mark for how sure we are. These three come straight from the database.</p>
@@ -154,7 +171,7 @@ export function Ride({ persona, extras, embedded = false }: { persona: Persona; 
         </div>
       )}</Chapter>
 
-      {!embedded && <Chapter id="board" screens={2}>{p => {
+      {!embedded && <Chapter id="board" screens={2} word="Departures" exit={false}>{p => {
         const k = easeOut(seg(p, 0, 0.6))
         return (
           <div className="scene finale" style={{ ['--k' as string]: k }}>
