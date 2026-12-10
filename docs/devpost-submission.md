@@ -46,6 +46,8 @@ Development used Anthropic Claude Code and OpenAI Codex under my direction. Code
 Token Station and True-Cost Switcher are my own earlier repositories, both started 2026-12-08/09 inside the contest period. The graph, agent, eval and README are the contest work. The Switcher remains a standalone app.
 
 ## Links
+No-install judge walkthrough: https://github.com/aleksarriola-max/token-station/blob/relate-cypher/JUDGE.md
+
 Submission code and setup: https://github.com/aleksarriola-max/token-station/tree/relate-cypher
 
 Repo: https://github.com/aleksarriola-max/token-station · Live app: https://token-station.aleksarriola.workers.dev · Switcher: https://true-cost-switcher.aleksarriola.workers.dev

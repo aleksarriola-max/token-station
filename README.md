@@ -8,6 +8,8 @@ Token Station and fee and tax data from True-Cost Switcher.
 
 ## See what the evidence changes
 
+[Open the two-case judge walkthrough](JUDGE.md) to inspect the results in your browser.
+
 Token Station shows the same Relate questions **before review, after rejection,
 and after approval**. The OUSG example starts with an auditor gap. A real filing
 names an auditor, so it cannot resolve the custody gap. Approving the auditor

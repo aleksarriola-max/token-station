@@ -61,11 +61,18 @@ It works without an API key or a network connection.
 
 ## Two-minute recording
 
-- **0:00–0:20** Ask what a BNY Mellon outage could touch. Show observed and
-  confirmed-only exposure and the unknowns.
-- **0:20–0:45** Show the BENJI evidence gap and the Task created by the Auditor.
-- **0:45–1:25** Run the evidence demo. Point to the wrong-role rejection, the
-  Researcher's proposal, and the reviewer-approved graph relationship.
-- **1:25–1:45** Show the resolved finding in the before/after trace and the
-  SEC source. Mention the March 31 fiscal period.
-- **1:45–2:00** Show the offline replay and golden evaluation commands.
+Open the [judge walkthrough](../JUDGE.md) in one tab and the terminal in
+another. Stage the OUSG command with a new reports directory. Use the same
+case from start to finish.
+
+| Time | Show | Say |
+|---|---|---|
+| 0:00–0:18 | OUSG before-review column | “This fund is missing an auditor and a custodian in our risk graph. We found a primary source. What does it actually let us change?” |
+| 0:18–0:52 | Run the OUSG replay and show the wrong-role rejection | “The filing names an auditor. The verifier rejects it as custody evidence. All watched graph results stay the same.” |
+| 0:52–1:25 | Show the approved result and the linked filing | “With reviewer approval, Relate records BPM LLP for Ondo I LP as of the filing date. The next audit closes that finding. Custody stays unknown and the BNY Mellon claim stays fresh.” |
+| 1:25–1:48 | Open the saved graph's evidence view | “Each decision links to its task, source and run. The same offline replay works for BENJI, using a different primary document.” |
+| 1:48–1:58 | Show the published judge walkthrough and CI | “Both cases are reproducible from the repo. CI checks the before-and-after results and regenerates the evidence views from the saved databases.” |
+
+The default replay uses reviewed evidence and deterministic verification.
+Use the separately verified live-source command if you want to show document
+retrieval. Keep each source date visible on screen.
