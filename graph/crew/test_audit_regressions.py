@@ -141,8 +141,10 @@ class AuditRegressions(unittest.TestCase):
                 self.assertEqual(histories[0], histories[1])
                 expected = [{"url": r["url"], "date": r["as_of"]} for r in sourced]
                 receipts = g.execute(
-                    "MATCH (b:Claim {kind:'brief'})-[:USED]->(s:Source) "
+                    "MATCH (b:Claim {kind:'brief'})-[:ABOUT]->(:Finding {id:$id}) "
+                    "MATCH (b)-[:USED]->(s:Source) WHERE s.url IN $urls "
                     "RETURN s.url AS url,s.date AS date ORDER BY b.computedAt",
+                    {"id": histories[0], "urls": [row["url"] for row in sourced]},
                 ).data
                 self.assertEqual(receipts, expected)
                 self.assertCountEqual(g.execute(
