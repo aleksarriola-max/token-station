@@ -41,6 +41,9 @@ class ImpactTest(unittest.TestCase):
                 comparison = json.loads((root / "impact.json").read_text())
                 self.assertEqual(comparison["before"], comparison["after_rejection"])
                 after = comparison["after_approval"]
+                self.assertEqual(comparison["after_retry"], after)
+                self.assertEqual(comparison["before"]["auditor_effects"], 0)
+                self.assertEqual(after["auditor_effects"], 1)
                 self.assertEqual(after["auditor"], [candidate["value"]])
                 self.assertEqual(after["auditor_dates"], [candidate["as_of"]])
                 self.assertEqual(after["auditor_sources"], [candidate["url"]])

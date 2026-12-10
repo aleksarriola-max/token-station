@@ -17,6 +17,10 @@ def state(g, fund: str, provider: str) -> dict:
         "MATCH (a:Auditor {name:$provider})<-[:AUDITED_BY]-(f:Fund) "
         "RETURN DISTINCT f.id AS id ORDER BY id", {"provider": provider},
     ).data
+    edges = g.execute(
+        "MATCH (:Fund {id:$fund})-[r:AUDITED_BY]->(:Auditor {name:$provider}) "
+        "RETURN count(r) AS count", {"fund": fund, "provider": provider},
+    ).data
     findings = g.execute(
         "MATCH (f:Finding {subjectId:$fund, kind:'orphan'}) "
         "RETURN f.field AS role, f.status AS status", {"fund": fund},
@@ -27,6 +31,7 @@ def state(g, fund: str, provider: str) -> dict:
         "auditor": sorted({r["auditor"] for r in rows if r["auditor"]}) or ["Unknown"],
         "auditor_dates": sorted({r["auditorDate"] for r in rows if r["auditorDate"]}),
         "auditor_sources": sorted({r["auditorSource"] for r in rows if r["auditorSource"]}),
+        "auditor_effects": edges[0]["count"],
         "auditor_funds": [r["id"].upper() for r in audit_path],
         "custodian": sorted({r["custodian"] for r in rows if r["custodian"]}) or ["Unknown"],
         "auditor_finding": next((r["status"] for r in findings if r["role"] == "auditor"), "No finding"),

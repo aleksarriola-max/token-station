@@ -20,6 +20,7 @@ from graph.crew.researcher import read_evidence
 WATCHED = {
     "auditor": "Auditor on record",
     "auditor_dates": "Evidence date",
+    "auditor_effects": "Matching auditor edges",
     "auditor_funds": "Funds linked to this auditor",
     "auditor_finding": "Missing-auditor finding",
     "custodian": "Custodian on record",
@@ -28,8 +29,8 @@ WATCHED = {
 }
 
 
-def cell(value: str | list[str]) -> str:
-    text = (", ".join(value) or "None on record") if isinstance(value, list) else value
+def cell(value: str | int | list[str]) -> str:
+    text = (", ".join(value) or "None on record") if isinstance(value, list) else str(value)
     return text.replace("|", "\\|").replace("\n", " ")
 
 
@@ -46,7 +47,7 @@ def generate() -> str:
         "2. **Approve the auditor proposal.** Relate records the dated dependency. "
         "The next audit resolves the missing-auditor finding.",
         "3. **Recheck the other conclusions.** Custody stays unknown and the saved "
-        "BNY Mellon custody claim stays fresh.",
+        "BNY Mellon custody claim stays fresh. Retrying approval leaves one matching auditor edge.",
         "",
         "These are recorded outputs from isolated copies of the committed Relate database. "
         "The tables show what the graph knew under each review decision.",
@@ -71,11 +72,11 @@ def generate() -> str:
             "",
             f"**Source location** · {candidate['location']}. [Open the primary source]({candidate['url']})",
             "",
-            "| Watched graph result | Before review | After rejection | After approval |",
-            "|---|---|---|---|",
+            "| Watched graph result | Before review | After rejection | After approval | After approval retry |",
+            "|---|---|---|---|---|",
         ])
         for key, label in WATCHED.items():
-            values = [cell(impact[stage][key]) for stage in ("before", "after_rejection", "after_approval")]
+            values = [cell(impact[stage][key]) for stage in ("before", "after_rejection", "after_approval", "after_retry")]
             lines.append("| " + " | ".join([label, *values]) + " |")
     lines.extend([
         "",

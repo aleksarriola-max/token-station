@@ -4,7 +4,7 @@ A fund's auditor is missing from the risk graph. A source names a provider, but 
 
 1. **Reject the custody proposal.** The evidence concerns the audit role. The watched graph answers stay the same.
 2. **Approve the auditor proposal.** Relate records the dated dependency. The next audit resolves the missing-auditor finding.
-3. **Recheck the other conclusions.** Custody stays unknown and the saved BNY Mellon custody claim stays fresh.
+3. **Recheck the other conclusions.** Custody stays unknown and the saved BNY Mellon custody claim stays fresh. Retrying approval leaves one matching auditor edge.
 
 These are recorded outputs from isolated copies of the committed Relate database. The tables show what the graph knew under each review decision.
 
@@ -12,29 +12,31 @@ These are recorded outputs from isolated copies of the committed Relate database
 
 **Source location** · Consent of Independent Registered Public Accounting Firm, opening paragraph and signature. [Open the primary source](https://www.sec.gov/Archives/edgar/data/1786958/000165558926000970/ex99jotheropinin-ji.htm)
 
-| Watched graph result | Before review | After rejection | After approval |
-|---|---|---|---|
-| Auditor on record | Unknown | Unknown | PricewaterhouseCoopers LLP |
-| Evidence date | None on record | None on record | 2026-03-31 |
-| Funds linked to this auditor | BUIDL | BUIDL | BENJI, BUIDL |
-| Missing-auditor finding | open | open | resolved |
-| Custodian on record | Unknown | Unknown | Unknown |
-| Missing-custodian finding | open | open | open |
-| Saved BNY Mellon custody claim | FRESH | FRESH | FRESH |
+| Watched graph result | Before review | After rejection | After approval | After approval retry |
+|---|---|---|---|---|
+| Auditor on record | Unknown | Unknown | PricewaterhouseCoopers LLP | PricewaterhouseCoopers LLP |
+| Evidence date | None on record | None on record | 2026-03-31 | 2026-03-31 |
+| Matching auditor edges | 0 | 0 | 1 | 1 |
+| Funds linked to this auditor | BUIDL | BUIDL | BENJI, BUIDL | BENJI, BUIDL |
+| Missing-auditor finding | open | open | resolved | resolved |
+| Custodian on record | Unknown | Unknown | Unknown | Unknown |
+| Missing-custodian finding | open | open | open | open |
+| Saved BNY Mellon custody claim | FRESH | FRESH | FRESH | FRESH |
 
 ## OUSG
 
 **Source location** · Schedule D, section 7.B.(1), Ondo I LP, question 23(b). [Open the primary source](https://reports.adviserinfo.sec.gov/reports/ADV/325197/PDF/325197.pdf)
 
-| Watched graph result | Before review | After rejection | After approval |
-|---|---|---|---|
-| Auditor on record | Unknown | Unknown | BPM LLP |
-| Evidence date | None on record | None on record | 2026-05-13 |
-| Funds linked to this auditor | None on record | None on record | OUSG |
-| Missing-auditor finding | open | open | resolved |
-| Custodian on record | Unknown | Unknown | Unknown |
-| Missing-custodian finding | open | open | open |
-| Saved BNY Mellon custody claim | FRESH | FRESH | FRESH |
+| Watched graph result | Before review | After rejection | After approval | After approval retry |
+|---|---|---|---|---|
+| Auditor on record | Unknown | Unknown | BPM LLP | BPM LLP |
+| Evidence date | None on record | None on record | 2026-05-13 | 2026-05-13 |
+| Matching auditor edges | 0 | 0 | 1 | 1 |
+| Funds linked to this auditor | None on record | None on record | OUSG | OUSG |
+| Missing-auditor finding | open | open | resolved | resolved |
+| Custodian on record | Unknown | Unknown | Unknown | Unknown |
+| Missing-custodian finding | open | open | open | open |
+| Saved BNY Mellon custody claim | FRESH | FRESH | FRESH | FRESH |
 
 ## Reproduce either investigation
 

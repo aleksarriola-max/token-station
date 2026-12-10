@@ -24,22 +24,28 @@ def evidence_view(g, fund: str, directory: Path) -> Path:
     impacts = {r["impact"] for r in rows if r["impact"]}
     overview = []
     labels = {"auditor": "Auditor on record", "auditor_funds": "Funds linked to this auditor",
+              "auditor_effects": "Matching auditor edges",
               "auditor_finding": "Missing-auditor finding", "custodian": "Custodian on record",
               "custody_finding": "Missing-custodian finding", "bny_custody_claim": "Saved BNY Mellon custody claim"}
     for payload in sorted(impacts):
         impact = json.loads(payload)
         columns = [impact[key] for key in ("before", "after_rejection", "after_approval")]
+        retry = impact.get("after_retry")
+        if retry:
+            columns.append(retry)
         table_rows = []
         for key, label in labels.items():
-            values = [", ".join(col[key]) or "None on record" if isinstance(col[key], list)
-                      else col[key] for col in columns]
+            values = [", ".join(col[key]) or "None on record" if isinstance(col.get(key), list)
+                      else str(col.get(key, "Not recorded")) for col in columns]
             table_rows.append(f'<tr><th scope="row">{escape(label)}</th>'
                               + "".join(f"<td>{escape(value)}</td>" for value in values) + "</tr>")
         overview.append(
             '<section><h2>What changed after review?</h2>'
             '<div class="scroll"><table><thead><tr><th scope="col">Graph result</th>'
             '<th scope="col">Before</th><th scope="col">After rejection</th>'
-            '<th scope="col">After approval</th></tr></thead>'
+            '<th scope="col">After approval</th>'
+            + ('<th scope="col">After approval retry</th>' if retry else '')
+            + '</tr></thead>'
             f'<tbody>{"".join(table_rows)}</tbody></table></div></section>'
         )
     cards = []

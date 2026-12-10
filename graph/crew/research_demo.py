@@ -72,15 +72,23 @@ def demo(g, evidence: list[dict], reports: Path, day: date, *, fund: str = "benj
             or after_approval["custody_finding"] != baseline["custody_finding"]
             or after_approval["bny_custody_claim"] != "FRESH"):
         raise RuntimeError("the verified impact exceeded or missed the proposed relationship")
+    if promote(g, proposal, evidence, approved=True):
+        raise RuntimeError("retry reported a new promotion")
+    after_retry = state(g, fund, candidate["value"])
+    if (after_retry != after_approval
+            or after_retry["auditor_effects"] != baseline["auditor_effects"] + 1):
+        raise RuntimeError("graph readback did not confirm exactly one approved auditor edge")
     comparison = {
         "fund": fund, "provider": candidate["value"], "before": baseline,
         "after_rejection": after_rejection, "after_approval": after_approval,
+        "after_retry": after_retry,
     }
     g.execute("MATCH (p:Proposal {id:$id}) SET p.impact=$impact",
               {"id": proposal, "impact": json.dumps(comparison, sort_keys=True)})
     (reports / "impact.json").write_text(json.dumps(comparison, indent=2) + "\n", encoding="utf-8")
     print("Impact: rejected evidence changed no watched results; approval added the auditor dependency.")
     print("Custody still unknown. Saved BNY Mellon custody claim remains FRESH.")
+    print("Approval retry: Relate confirmed one auditor edge and no duplicate effect.")
     print(f"{row['fund'].upper()} → AUDITED_BY → {row['provider']} ({row['asOf']})")
     print(f"Finding {row['finding']} · Task {row['task']} · Proposal {row['proposal']}")
     print(f"Source {row['source']}\nBefore {before}\nAfter  {after}")
