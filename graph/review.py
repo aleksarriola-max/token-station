@@ -334,3 +334,29 @@ def list_audits(conn):
         pub = json.loads(alert.pop("payload"))
         by_id[alert.pop("audit")].setdefault("alerts", []).append(dict(alert, date=pub["as_of"], source=pub["source"]))
     return audits
+
+def compare_destinations(conn, key):
+    rules = read(conn, "MATCH (a:SwitchAudit {id:$key}) RETURN a.origin AS origin, a.persona AS persona, a.limitBps AS maximum", key=key)
+    if not rules or rules[0]["maximum"] is None or rules[0]["origin"] != "buidl":
+        raise ValueError("Save a BUIDL exposure limit for this audit first.")
+    rule = rules[0]
+    rows = []
+    for target in FUNDS:
+        if target == rule["origin"]:
+            continue
+        audit = audit_on(conn, rule["origin"], target, rule["persona"])
+        positions = read(conn, """
+            MATCH (:Fund {id:$target})-[r:INVESTS_IN]->(:Fund {id:$origin})
+            WHERE r.validUntil IS NULL AND r.status='confirmed'
+            RETURN r.weightBps AS weight, r.source AS source, r.asOf AS date ORDER BY date DESC
+            """, target=target, origin=rule["origin"])
+        position = positions[0] if positions else None
+        pubs = read(conn, "MATCH (p:PortfolioPublication {fund:$fund}) WHERE p.replacedBy IS NULL RETURN p.payload AS payload ORDER BY p.asOf DESC LIMIT 1", fund=target)
+        if pubs:
+            pub = json.loads(pubs[0]["payload"])
+            position = {"weight": pub["positions"].get(rule["origin"]), "source": pub["source"], "date": pub["as_of"]}
+        if position and not (position["source"] and position["date"]):
+            position = None
+        rows.append({"target": target, "position": position, "access": audit["access"],
+                     "minimums": audit["minimums"], "custody": audit["custody"]})
+    return {**rule, "rows": rows}

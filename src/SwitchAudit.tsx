@@ -160,6 +160,45 @@ async function reviewRequest<T>(path: string, options?: RequestInit): Promise<T>
   return payload
 }
 
+type Destination = Pick<Audit, 'target' | 'access' | 'minimums' | 'custody'> & {
+  position: { weight: number | null; source: string; date: string } | null
+}
+type Comparison = { persona: Persona; maximum: number; rows: Destination[] }
+
+function DestinationComparison({ item }: { item: SavedReview }) {
+  const [comparison, setComparison] = useState<Comparison>()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function compare() {
+    setBusy(true)
+    setError('')
+    try {
+      setComparison(await reviewRequest<Comparison>('/api/destinations?audit=' + item.id))
+    } catch (err) { setError(String(err)) }
+    finally { setBusy(false) }
+  }
+  return <div><button type="button" disabled={busy} onClick={() => void compare()}>
+    {busy ? 'Comparing destinations…' : 'Compare destinations with my limit'}</button>
+    {error && <p role="alert">{error}</p>}
+    {comparison && <section><h3>Destination comparison</h3>
+      <p>{PERSONAS.find(p => p.id === comparison.persona)?.label} · Maximum direct BUIDL holding: {comparison.maximum/100}% of each destination portfolio.</p>
+      {comparison.rows.map(row => <article key={row.target}>
+        <h4>{row.target.toUpperCase()}{row.target === item.target ? ' · Current destination' : ''}</h4>
+        <p>{row.position?.weight == null ? 'Exposure unverified. A dated portfolio disclosure reporting the BUIDL weight is needed.'
+          : (row.position.weight/100).toFixed(2)+'% BUIDL · '+(row.position.weight > comparison.maximum ? 'Above limit' : 'Within limit')}
+          {row.position && <> · <a href={row.position.source}>Portfolio evidence · {row.position.date}</a></>}</p>
+        <p>{row.access.status === 'matched' ? 'Access: investor profile matches documented criteria.' :
+          'Access unverified. Issuer eligibility terms confirming this investor profile are needed.'}</p>
+        <details><summary>Inspect {row.target.toUpperCase()} audit evidence</summary>
+          <h5>Investor eligibility</h5><EvidenceList rows={row.access.evidence}/>
+          <h5>Entry minimum</h5><EvidenceList rows={row.minimums}/>
+          <h5>Custody</h5><EvidenceList rows={row.custody.evidence}/>
+        </details>
+      </article>)}
+    </section>}
+  </div>
+}
+
 function Exposure({ audit }: { audit: Audit }) {
   const position = audit.portfolio_positions.find(p => p.fund === audit.target && p.underlying === audit.origin)
   const shared = audit.lookthrough.filter(provider => provider.status === 'retained')
@@ -350,6 +389,7 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
           {item.origin.toUpperCase()} → {item.target.toUpperCase()} · {PERSONAS.find(p => p.id === item.persona)?.label} · {item.revisions} {item.revisions === 1 ? 'revision' : 'revisions'}{pending(item) ? ' · Review update' : ''}
         </button>
         {item.alerts?.map(alert => <p key={alert.publication}>Exposure limit crossed · {item.origin.toUpperCase()} in OUSG went from {(alert.prior/100).toFixed(2)}% to {(alert.weight/100).toFixed(2)}%, above your {alert.maximum/100}% limit. <a href={alert.source}>Issuer evidence · {alert.date}</a></p>)}
+        {item.origin === 'buidl' && item.limitBps != null && <DestinationComparison key={item.id + ':' + item.limitBps + ':' + item.revisions} item={item}/>}
       </li>)}</ul>
     </section>
     {!replay && <form onSubmit={run}>
