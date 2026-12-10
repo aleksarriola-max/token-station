@@ -1,0 +1,59 @@
+import init, { RelateDb } from './review-runtime/relate.js'
+import { loadPyodide } from './review-runtime/pyodide.mjs'
+
+async function resource(path) {
+  const response = await fetch(path)
+  if (!response.ok) throw new Error('Failed to load ' + path)
+  return response
+}
+function execute(db, statement, params) {
+  const result = JSON.parse(db.execute(statement, JSON.stringify(params)))
+  if (result.error) throw new Error(result.error)
+  return result.rows
+}
+function identifier(value) {
+  if (!/^[A-Za-z_][A-Za-z_0-9]*$/.test(value)) throw new Error('Invalid graph identifier')
+  return value
+}
+async function boot() {
+  const [, python] = await Promise.all([init(), loadPyodide({indexURL:'/review-runtime/'})])
+  const db = await RelateDb.open('opfs://token-station-audits-v1')
+  if (!execute(db, 'MATCH (m:BrowserSeed) RETURN m.version AS version', {}).length) {
+    const { nodes, edges } = await (await resource('/review-seed.json')).json()
+    db.begin()
+    try {
+      for (const { k, labels, props } of nodes) {
+        execute(db, 'CREATE (n:' + labels.map(identifier).join(':') + ') SET n = $props, n.browserKey = $k', { k, props })
+      }
+      for (const { a, b, kind, props } of edges) {
+        execute(db, 'MATCH (a {browserKey:$a}), (b {browserKey:$b}) CREATE (a)-[r:' + identifier(kind) + ']->(b) SET r = $props', { a, b, props })
+      }
+      execute(db, 'CREATE (:BrowserSeed {version:1})', {})
+      db.commit()
+    } catch (error) { db.rollback(); throw error }
+  }
+  self.reviewDb = db
+  for (const name of ['queries','review','switch_audit','dependencies','fee_watch','candidates','browser_review']) {
+    python.FS.writeFile('/home/pyodide/' + name + '.py', await (await resource('/review-runtime/' + name + '.py')).text())
+  }
+  python.runPython("import sys, types, json\nsys.modules['relate'] = types.ModuleType('relate')\nfrom browser_review import dispatch")
+  return { db, python }
+}
+const ready = boot()
+let queue = Promise.resolve()
+self.onmessage = ({data}) => {
+  queue = queue.then(async () => {
+    try {
+      const { db, python } = await ready
+      const write = data.method === 'POST'
+      python.globals.set('request_json', JSON.stringify([data.method, data.path, data.args]))
+      if (write) db.begin()
+      let result
+      try {
+        result = JSON.parse(python.runPython('json.dumps(dispatch(*json.loads(request_json)))'))
+        if (write) db.commit()
+      } catch (error) { if (write) db.rollback(); throw error }
+      self.postMessage({id:data.id, result})
+    } catch (error) { self.postMessage({id:data.id, error:String(error.message || error)}) }
+  })
+}

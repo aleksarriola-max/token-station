@@ -295,3 +295,14 @@ subscribing. The local receipt recalculates against the updated tier.
 The evaluation uses synthetic candidate rows in a temporary copy of the graph.
 It checks the exact affected audit IDs, preserved partial coverage, rejected
 conflicts, idempotency, and row-level provenance.
+
+### Browser review workspace
+
+The hosted switch view runs the same Python audit rules through Pyodide and the
+Relate 1.6.0 WebAssembly engine in a dedicated worker. The first visit imports
+the shipped evidence snapshot. Each browser profile keeps its own review
+history and fee subscriptions in OPFS. Clearing site data removes that history.
+Use a current browser with OPFS support over HTTPS. No API key is required.
+For the shared operator queue and new issuer publications use the native
+Python workspace described above. Regenerate the browser seed with
+`python graph/export_browser.py` after updating the native snapshot.

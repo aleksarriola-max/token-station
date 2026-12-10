@@ -1,0 +1,32 @@
+const local = ['localhost', '127.0.0.1'].includes(location.hostname)
+export const browserReviews = !local || new URLSearchParams(location.search).has('browser-reviews')
+let worker: Worker | undefined
+let nextId = 0
+const pending = new Map<number, { resolve: (data: unknown) => void; reject: (error: Error) => void }>()
+
+export async function reviewFetch(path: string, options?: RequestInit): Promise<Response> {
+  if (!browserReviews) return fetch(path, options)
+  if (!worker) {
+    worker = new Worker('/review-worker.js', { type: 'module' })
+    worker.onmessage = ({data}) => {
+      const waiting = pending.get(data.id)
+      pending.delete(data.id)
+      if (data.error) waiting?.reject(new Error(data.error))
+      else waiting?.resolve(data.result)
+    }
+    worker.onerror = () => {
+      for (const request of pending.values()) request.reject(new Error('Browser review engine could not start.'))
+      pending.clear()
+      worker?.terminate()
+      worker = undefined
+    }
+  }
+  const url = new URL(path, location.origin)
+  const args = options?.body ? JSON.parse(String(options.body)) : Object.fromEntries(url.searchParams)
+  const id = nextId++
+  const data = await new Promise((resolve, reject) => {
+    pending.set(id, { resolve, reject })
+    worker!.postMessage({ id, method: options?.method ?? 'GET', path: url.pathname, args })
+  })
+  return Response.json(data)
+}

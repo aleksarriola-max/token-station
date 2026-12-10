@@ -1,3 +1,4 @@
+import { browserReviews, reviewFetch } from './reviewFetch'
 import { CandidateReview } from './CandidateReview'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { PERSONAS, type Persona } from './api'
@@ -149,7 +150,7 @@ type Revision = {
 type SavedReview = { id: string; origin: string; target: string; persona: Persona; revisions: number }
 
 async function reviewRequest<T>(path: string, options?: RequestInit): Promise<T> {
-  const response = await fetch(path, options)
+  const response = await reviewFetch(path, options)
   if (!response.headers.get('content-type')?.includes('application/json')) {
     throw new Error('The Relate review service is unavailable.')
   }
@@ -252,7 +253,8 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
   return <div className="audit">
     <h1>Audit a fund switch</h1>
     <p>Check whether a proposed switch changes your custody exposure, then price the move.</p>
-    <CandidateReview onDecision={() => void refresh()} />
+    {browserReviews && <p>Audits are saved in this browser on this device.</p>}
+      <CandidateReview onDecision={() => void refresh()} />
     <section><h2>Review queue</h2>
       <button type="button" onClick={() => void refresh()}>Refresh queue</button>
       {listError && <p role="alert">{listError}</p>}

@@ -1,3 +1,4 @@
+import { reviewFetch } from './reviewFetch'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 
 interface Publication {
@@ -19,7 +20,7 @@ export function CandidateReview({ onDecision }: { onDecision: () => void }) {
   const [busy, setBusy] = useState(false)
   const refresh = useCallback(async () => {
     try {
-      const response = await fetch('/api/candidates')
+      const response = await reviewFetch('/api/candidates')
       if (!response.ok) throw new Error('Could not load pending publications.')
       const body = await response.json()
       setItems(body.candidates)
@@ -33,7 +34,7 @@ export function CandidateReview({ onDecision }: { onDecision: () => void }) {
     const fields = new FormData(event.currentTarget)
     setBusy(true)
     try {
-      const response = await fetch('/api/candidates/decision', {
+      const response = await reviewFetch('/api/candidates/decision', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: item.id, decision: fields.get('decision'), reviewer: fields.get('reviewer'),
           reason: fields.get('reason'), supersedes: item.prior?.id ?? '' }),
