@@ -49,6 +49,16 @@ evidence cannot resolve the custody task. Both demo commands generate
 Task, Proposal, source, and Run, plus the reviewer’s approval or rejection
 reason. Live runs include the document hash with the promoted evidence.
 
+## Keep and reopen the evidence graph
+
+    python graph/crew/research_demo.py --fund ousg --approve --reports reports/ousg --save-graph reports/ousg/ousg.rl
+    python graph/crew/evidence_view.py reports/ousg/ousg.rl --fund ousg --reports reports/reopened
+
+The saved database contains the decision trail, including the rejected
+wrong-role proposal, the approved proposal, and the open custody task. The
+second command recreates the view directly from a copy of the saved database.
+It works without an API key or a network connection.
+
 ## Two-minute recording
 
 - **0:00–0:20** Ask what a BNY Mellon outage could touch. Show observed and

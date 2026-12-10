@@ -2,7 +2,7 @@
 import argparse
 from datetime import date
 from pathlib import Path
-from shutil import copyfile
+from shutil import copyfile, copyfileobj
 import sys
 from tempfile import TemporaryDirectory
 
@@ -65,6 +65,7 @@ def demo(g, evidence: list[dict], reports: Path, day: date, *, fund: str = "benj
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reports", type=Path, required=True)
+    parser.add_argument("--save-graph", type=Path, help="Save the completed Relate graph to a new file.")
     parser.add_argument("--fund", choices=REPORTS, default="benji")
     parser.add_argument("--model", action="store_true", help="Use Anthropic to propose from the evidence.")
     live = parser.add_mutually_exclusive_group()
@@ -73,6 +74,8 @@ def main() -> None:
     parser.add_argument("--approve", action="store_true", required=True,
                         help="Approve the reviewed demo evidence on the isolated copy.")
     args = parser.parse_args()
+    if args.save_graph and args.save_graph.exists():
+        parser.error("--save-graph must point to a new file")
     evidence = read_evidence(ROOT / "data/research")
     proof = None
     if args.live_source or args.discover:
@@ -96,6 +99,11 @@ def main() -> None:
             print(f"Evidence view {evidence_view(g, args.fund, args.reports)}")
         finally:
             g.close()
+        if args.save_graph:
+            args.save_graph.parent.mkdir(parents=True, exist_ok=True)
+            with path.open("rb") as source, args.save_graph.open("xb") as destination:
+                copyfileobj(source, destination)
+            print(f"Saved Relate graph {args.save_graph}")
 
 
 if __name__ == "__main__":

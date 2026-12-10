@@ -56,3 +56,32 @@ def evidence_view(g, fund: str, directory: Path) -> Path:
         encoding="utf-8",
     )
     return path
+
+
+
+def main() -> None:
+    import argparse
+    from shutil import copyfile
+    from tempfile import TemporaryDirectory
+
+    import relate
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("database", type=Path)
+    parser.add_argument("--fund", required=True)
+    parser.add_argument("--reports", type=Path, required=True)
+    args = parser.parse_args()
+    if not args.database.is_file():
+        parser.error("database file does not exist")
+    with TemporaryDirectory() as temp:
+        path = Path(temp) / "view.rl"
+        copyfile(args.database, path)
+        graph = relate.Database(str(path))
+        try:
+            print(evidence_view(graph, args.fund.lower(), args.reports))
+        finally:
+            graph.close()
+
+
+if __name__ == "__main__":
+    main()
