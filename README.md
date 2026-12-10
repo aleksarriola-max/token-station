@@ -97,6 +97,10 @@ The [Auditor recovery demo](docs/crew-recovery.md) stops a worker after a
 Finding commits and resumes in a fresh process. Relate preserves both attempts,
 one current Finding and one open research follow-up.
 
+The [switch crossover demo](docs/switch-crossover.md) holds the USTB snapshot
+fixed and recomputes two cash-withdrawal legs from dated Switcher inputs.
+It shows an exact modeled crossover and leaves the full fund-switch cost unknown.
+
 ## How Relate is used
 
 - **Mode:** embedded, via the Python API (`relate.Database("data/tokenstation.rl")`), Cypher with parameters. The persistent store is the single file **`data/tokenstation.rl`**, committed to this repo.

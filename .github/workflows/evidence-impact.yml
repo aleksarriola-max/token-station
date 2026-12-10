@@ -65,3 +65,10 @@ jobs:
             reports/crew-recovery/recovery.json
             reports/crew-recovery/recovery.rl
           if-no-files-found: error
+      - name: Reprice two dated withdrawal rails on one fund snapshot
+        run: python graph/crew/route_crossover.py --reports reports/switch-crossover
+      - uses: actions/upload-artifact@v4
+        with:
+          name: token-station-switch-crossover
+          path: reports/switch-crossover/
+          if-no-files-found: error

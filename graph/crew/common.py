@@ -83,7 +83,7 @@ def upsert_finding(
 
 def write_claim(g, run: str, kind: str, subject: str, text: str, payload: dict,
                 sources: list[tuple[str, str]]) -> str:
-    if kind not in {"scenario", "brief"}:
+    if kind not in {"scenario", "brief", "route"}:
         raise ValueError("invalid crew Claim kind")
     claim = f"{kind}:{run}:{digest(subject)[:16]}"
     used = [{"url": url, "asOf": as_of} for url, as_of in sources]

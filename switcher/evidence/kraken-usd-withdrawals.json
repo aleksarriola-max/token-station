@@ -1,0 +1,21 @@
+{
+  "venue": "kraken_pro_tier1",
+  "currency": "USD",
+  "market": "United States",
+  "source_url": "https://support.kraken.com/articles/360000423043",
+  "source_updated": "2026-12-08",
+  "checked_on": "2026-12-10",
+  "location": "USD withdrawal options, ACH and FedWire (Dart Bank) rows",
+  "rails": {
+    "ACH": {
+      "fee_usd": "0",
+      "minimum_usd": "1",
+      "estimated_business_days": [0, 2]
+    },
+    "FedWire": {
+      "fee_usd": "4",
+      "minimum_usd": "20",
+      "estimated_business_days": [0, 1]
+    }
+  }
+}
