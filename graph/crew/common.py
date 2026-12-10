@@ -1,6 +1,7 @@
 """Guarded writes to the crew's shared Relate store."""
 from __future__ import annotations
 
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from hashlib import sha256
 import json
@@ -12,6 +13,22 @@ SUBJECT_KEYS = {
     "Eligibility": "who",
 }
 FINDING_KINDS = {"conflicting", "unconfirmed", "single_source", "stale", "orphan", "systemic"}
+
+
+@contextmanager
+def transaction(g):
+    """Group writes, joining a caller's transaction when one is already active."""
+    if g.transaction_active():
+        yield
+        return
+    g.begin_transaction()
+    try:
+        yield
+        g.commit_transaction()
+    except BaseException:
+        if g.transaction_active():
+            g.rollback_transaction()
+        raise
 
 
 def timestamp() -> str:
@@ -60,24 +77,29 @@ def upsert_finding(
             raise ValueError("Finding sources require a URL and date")
         if not g.execute("MATCH (s:Source {url:$url, date:$date}) RETURN s LIMIT 1", {"url": url, "date": as_of}).data:
             raise ValueError(f"unknown Finding source: {url}")
-    result = g.execute(
-        f"MATCH (n:{label} {{{key}:$subject}}), (r:Run {{id:$run, outcome:'running'}}) "
-        "MERGE (f:Finding {id:$id}) "
-        "ON CREATE SET f.firstSeen=$now, f.status='open' "
-        "SET f.kind=$kind, f.subjectId=$subject, f.subjectLabel=$label, f.field=$field, "
-        "f.text=$text, f.severity=$severity, f.lastSeen=$now, f.payload=$payload, "
-        "f.status=CASE WHEN f.status='resolved' THEN 'open' ELSE f.status END "
-        "MERGE (f)-[:ABOUT]->(n) MERGE (f)-[:PRODUCED_BY]->(r) RETURN f.id AS id",
-        params,
-    ).data
-    if not result:
-        raise ValueError("Finding requires a known subject and an active Run")
-    for url, as_of in set(sources):
+    with transaction(g):
+        result = g.execute(
+            f"MATCH (n:{label} {{{key}:$subject}}), (r:Run {{id:$run, outcome:'running'}}) "
+            "MERGE (f:Finding {id:$id}) "
+            "ON CREATE SET f.firstSeen=$now, f.status='open' "
+            "SET f.kind=$kind, f.subjectId=$subject, f.subjectLabel=$label, f.field=$field, "
+            "f.text=$text, f.severity=$severity, f.lastSeen=$now, f.payload=$payload, "
+            "f.status=CASE WHEN f.status='resolved' THEN 'open' ELSE f.status END "
+            "MERGE (f)-[:ABOUT]->(n) MERGE (f)-[:PRODUCED_BY]->(r) RETURN f.id AS id",
+            params,
+        ).data
+        if not result:
+            raise ValueError("Finding requires a known subject and an active Run")
         g.execute(
-            "MATCH (f:Finding {id:$id}), (s:Source {url:$url, date:$date}) "
-            "MERGE (f)-[:USED {asOf:$date}]->(s)",
-            {"id": finding, "url": url, "date": as_of},
+            "MATCH (:Finding {id:$id})-[u:USED]->(:Source) SET u.current=false",
+            {"id": finding},
         )
+        for url, as_of in set(sources):
+            g.execute(
+                "MATCH (f:Finding {id:$id}), (s:Source {url:$url, date:$date}) "
+                "MERGE (f)-[u:USED {asOf:$date}]->(s) SET u.current=true, u.lastRun=$run",
+                {"id": finding, "url": url, "date": as_of, "run": run},
+            )
     return finding
 
 

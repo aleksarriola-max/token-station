@@ -29,7 +29,9 @@ export function toProductInput(
 ): { input: ProductInput; unconfirmed: string[] } {
   const mine = facts.filter(f => f.product_id === id)
   const of = (field: string) => mine.filter(f => f.field === field)
-  const nums = (field: string) => of(field).map(f => parse(f.value)).filter((x): x is number => typeof x === 'number' && Number.isFinite(x))
+  const nums = (rows: FactRow[]) => rows.map(f => parse(f.value))
+    .filter((x): x is number => typeof x === 'number' && Number.isFinite(x))
+  const confirmed = (field: string) => of(field).filter(f => f.status === 'confirmed')
   const flag = (field: string) => of(field).some(f => parse(f.value) === true && f.status === 'confirmed')
   const maxOf = (a: number[]) => (a.length ? Math.max(...a) : null)
 
@@ -53,9 +55,9 @@ export function toProductInput(
   const input: ProductInput = {
     id,
     eligibility: [...new Set(elig)],
-    minInUsd: maxOf(nums('min_in_usd')),
-    minOutUsd: maxOf(nums('min_out_usd')),
-    feePct: maxOf(nums('fee_pct')), // highest share-class fee: the conservative reading
+    minInUsd: maxOf(nums(confirmed('min_in_usd'))),
+    minOutUsd: maxOf(nums(confirmed('min_out_usd'))),
+    feePct: maxOf(nums(of('fee_pct'))), // highest share-class fee: the conservative reading
     yield: yieldFact,
     twinYield,
     holders: holders ? holders.value : null,

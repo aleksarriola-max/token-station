@@ -17,6 +17,21 @@ describe('toProductInput', () => {
     expect(unconfirmed.sort()).toEqual(['fee_pct', 'min_in_usd'])
     expect(input.sourcesDisagree).toBe(true)
   })
+  it('keeps a reported USTB minimum visible as unconfirmed without issuing a budget denial', () => {
+    const facts = [
+      f('ustb', 'eligibility', ['us_accredited']),
+      f('ustb', 'min_in_usd', 100000, 'unconfirmed'),
+      f('ustb', 'min_out_usd', 0, 'conflicting'),
+    ]
+    const user = { persona: 'us_accredited', budgetUsd: 50000 } as const
+    const { input, unconfirmed } = toProductInput('ustb', facts, [], twin, NOW)
+    expect(input.minInUsd).toBeNull()
+    expect(input.minOutUsd).toBeNull()
+    expect(unconfirmed).toContain('min_in_usd')
+    expect(computeVerdict(input, user).reasons[0].rule).toBe('R6_DEFAULT')
+    const confirmed = toProductInput('ustb', [...facts, f('ustb', 'min_in_usd', 100000)], [], twin, NOW)
+    expect(computeVerdict(confirmed.input, user).reasons[0].rule).toBe('R2_MINIMUM')
+  })
   it('keeps B1/B2 unverified (null) unless a confirmed fact says otherwise', () => {
     expect(toProductInput('buidl', [], [], twin, NOW).input.redeem24x7).toBeNull()
     expect(toProductInput('buidl', [f('buidl', 'collateral_accepted', true)], [], twin, NOW).input.collateralAccepted).toBe(true)

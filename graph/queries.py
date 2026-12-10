@@ -127,3 +127,20 @@ def q_change(g, fund: str) -> dict:
             reason = None
         result[name] = {"unit": unit, "delta": delta, "observations": observations, "unknown": reason}
     return result
+
+
+def q_provider_facts(g, role: str, *, fund: str | None = None, name: str | None = None,
+                     cutoff: str | None = None) -> list[dict]:
+    """Read role assertions by dated source, including historical and tentative rows."""
+    edge = {"auditor": "AUDITED_BY", "custodian": "CUSTODIED_BY"}[role]
+    return g.execute(
+        "MATCH (f:Fund)-[h:HAS_FACT {field:$role}]->(s:Source) "
+        "WHERE h.asOf=s.date AND ($fund IS NULL OR f.id=$fund) AND ($cutoff IS NULL OR s.date <= $cutoff) "
+        f"OPTIONAL MATCH (f)-[r:{edge}]->(p) WHERE r.asOf=s.date AND r.source=s.url "
+        "WITH f,h,s,coalesce(h.provider,p.name) AS provider,coalesce(h.scope,r.scope) AS scope, "
+        "coalesce(h.periodOnly,r.periodOnly,false) AS periodOnly "
+        "WHERE provider IS NOT NULL AND ($name IS NULL OR provider=$name) "
+        "RETURN DISTINCT f.id AS fund, h.field AS role, provider AS name, h.status AS status, "
+        "s.url AS url, s.date AS date, scope, periodOnly ORDER BY date DESC, url",
+        {"role": role, "fund": fund, "name": name, "cutoff": cutoff},
+    ).data

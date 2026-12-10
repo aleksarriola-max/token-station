@@ -41,7 +41,10 @@ def task_for(g, fund: str, role: str) -> dict:
     rows = g.execute(
         "MATCH (t:Task {status:'open'})-[:RESOLVES]->"
         "(f:Finding {status:'open', kind:'orphan', subjectId:$fund, field:$role}) "
-        "RETURN t.id AS id, f.subjectId AS fund, f.field AS role",
+        "OPTIONAL MATCH (p:Proposal {status:'promoted'})-[:FOR_TASK]->(t) "
+        "OPTIONAL MATCH (p)-[:REEXAMINED_BY]->(r:Run {outcome:'success'}) "
+        "WITH t,f,count(DISTINCT r) AS prior "
+        "RETURN t.id AS id, f.subjectId AS fund, f.field AS role, coalesce(t.reviewCycle,prior) AS cycle",
         {"fund": fund, "role": role},
     ).data
     if role not in ROLES or len(rows) != 1:
@@ -52,14 +55,18 @@ def task_for(g, fund: str, role: str) -> dict:
 def record_proposal(g, task: dict, run: str, candidate: dict) -> str:
     if not isinstance(candidate, dict) or set(candidate) != set(FIELDS):
         raise ValueError("proposal schema mismatch")
-    proposal = digest([task["id"], candidate])
+    cycle = task.get("cycle", 0)
+    identity = [task["id"], candidate]
+    if cycle:
+        identity.append(cycle)
+    proposal = digest(identity)
     g.execute(
         "MATCH (t:Task {id:$task}), (r:Run {id:$run}) "
         "MERGE (p:Proposal {id:$id}) "
-        "ON CREATE SET p.status='proposed', p.payload=$payload, p.retrievedAt=$now "
+        "ON CREATE SET p.status='proposed', p.payload=$payload, p.retrievedAt=$now, p.reviewCycle=$cycle "
         "MERGE (p)-[:FOR_TASK]->(t) MERGE (p)-[:PRODUCED_BY]->(r)",
         {"id": proposal, "task": task["id"], "run": run,
-         "payload": json.dumps(candidate, sort_keys=True), "now": timestamp()},
+         "payload": json.dumps(candidate, sort_keys=True), "now": timestamp(), "cycle": cycle},
     )
     return proposal
 
@@ -100,18 +107,30 @@ def promote(g, proposal: str, evidence: list[dict], *, approved: bool) -> bool:
         raise ValueError("a reviewer must approve the promotion")
     rows = g.execute(
         "MATCH (p:Proposal {id:$id})-[:FOR_TASK]->(t:Task)-[:RESOLVES]->(f:Finding) "
-        "RETURN p.status AS status, p.payload AS payload, t.status AS task, "
-        "f.subjectId AS fund, f.field AS role",
+        "RETURN p.status AS status, p.payload AS payload, t.status AS task, f.status AS finding, "
+        "coalesce(p.reviewCycle,0) AS cycle, f.subjectId AS fund, f.field AS role",
         {"id": proposal},
     ).data
     if len(rows) != 1:
         raise ValueError("unknown proposal")
     row = rows[0]
-    if row["status"] == "promoted":
-        return False
-    if row["status"] != "proposed" or row["task"] != "open":
-        raise ValueError("proposal no longer has an open task")
     candidate = json.loads(row["payload"])
+    label, edge = ROLES[row["role"]]
+    params = {**candidate, "id": proposal, "now": timestamp(), "cycle": row["cycle"],
+              "periodOnly": row["role"] == "auditor"}
+    if row["status"] == "promoted":
+        active = g.execute(
+            f"MATCH (:Fund {{id:$fund}})-[r:{edge}]->(:{label} {{name:$value}}) "
+            "WHERE r.source=$url AND r.asOf=$as_of AND r.scope=$scope AND r.status='confirmed' "
+            "RETURN r LIMIT 1", params,
+        ).data
+        if active:
+            return False
+        raise ValueError("the approved binding is absent and requires a new review")
+    if row["status"] != "proposed" or row["task"] != "open" or row["finding"] != "open":
+        raise ValueError("proposal no longer has an open task")
+    if row["cycle"] != task_for(g, row["fund"], row["role"])["cycle"]:
+        raise ValueError("proposal belongs to an earlier review cycle")
     try:
         verify_candidate(candidate, row["fund"], row["role"], evidence)
     except ValueError as error:
@@ -121,22 +140,25 @@ def promote(g, proposal: str, evidence: list[dict], *, approved: bool) -> bool:
             {"id": proposal, "why": str(error), "now": timestamp()},
         )
         raise
-    label, edge = ROLES[row["role"]]
-    params = {**candidate, "id": proposal, "now": timestamp()}
     existing = g.execute(
         f"MATCH (:Fund {{id:$fund}})-[:{edge}]->(n:{label}) RETURN n.name AS name",
         params,
     ).data
     if existing:
         raise ValueError("a provider is already on record; review the relationship separately")
-    g.execute(
-        f"MATCH (f:Fund {{id:$fund}}), (p:Proposal {{id:$id}})-[:FOR_TASK]->(t:Task {{status:'open'}}) "
+    written = g.execute(
+        "MATCH (f:Fund {id:$fund}), (p:Proposal {id:$id,status:'proposed'})-[:FOR_TASK]->"
+        "(t:Task {status:'open'})-[:RESOLVES]->(:Finding {status:'open'}) "
+        "WHERE t.reviewCycle IS NULL OR t.reviewCycle=$cycle "
         "MERGE (s:Source {url:$url, date:$as_of}) SET s.published=$published "
         f"MERGE (n:{label} {{name:$value}}) "
-        f"MERGE (f)-[r:{edge}]->(n) SET r.status='confirmed', r.asOf=$as_of, r.source=$url, r.scope=$scope "
-        "MERGE (f)-[h:HAS_FACT {field:$role}]->(s) SET h.status='confirmed', h.asOf=$as_of "
+        f"MERGE (f)-[r:{edge}]->(n) SET r.status='confirmed', r.asOf=$as_of, r.source=$url, r.scope=$scope, r.periodOnly=$periodOnly "
+        "MERGE (f)-[h:HAS_FACT {field:$role}]->(s) SET h.status='confirmed', h.asOf=$as_of, "
+        "h.provider=$value, h.scope=$scope, h.periodOnly=$periodOnly "
         "MERGE (p)-[:FROM]->(s) MERGE (p)-[:FOR]->(f) "
-        "SET p.status='promoted', p.reviewReason='Exact reviewed fund and role; reviewer approved.', p.promotedAt=$now, t.status='done', t.closedAt=$now",
-        params,
-    )
+        "SET p.status='promoted', p.reviewReason='Exact reviewed fund and role; reviewer approved.', p.promotedAt=$now, t.status='done', t.closedAt=$now, t.reviewCycle=$cycle "
+        "RETURN p.id AS id", params,
+    ).data
+    if len(written) != 1:
+        raise ValueError("review no longer matches an active task")
     return True

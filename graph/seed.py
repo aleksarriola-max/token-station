@@ -7,9 +7,19 @@ Reads only curated, sourced data:
 Nothing is invented. A fact with no source is not loaded. Rebuild: python graph/seed.py
 """
 import glob, json, os, sqlite3, sys
+from contextlib import closing
+from hashlib import sha256
+from pathlib import Path
+from stat import S_IMODE
+from tempfile import TemporaryDirectory
 from urllib.parse import urlparse
 
 import relate
+
+if __package__:
+    from .seed_history import restore_history
+else:
+    from seed_history import restore_history
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "data", "tokenstation.rl")
@@ -38,16 +48,7 @@ def publisher(url: str) -> str:
     return urlparse(url).netloc.replace("www.", "")
 
 
-def main() -> None:
-    saved = []
-    if os.path.exists(OUT):  # keep the ledger of Claims across rebuilds
-        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-        import xray
-        old = relate.Database(OUT)
-        saved = xray.saved_claims(old)
-        old.close()
-        os.remove(OUT)
-    g = relate.Database(OUT)
+def build(g) -> int:
     run = g.execute
     ts = replay_token_station()
     sw = replay_switcher()
@@ -62,12 +63,31 @@ def main() -> None:
         sources.add((url, date))
         run("MERGE (s:Source {url:$u, date:$d}) SET s.publisher=$p", {"u": url, "d": date, "p": publisher(url)})
 
-    def link_fact(label: str, node_id: str, field: str, status: str, url: str, date: str) -> None:
+    def link_fact(label: str, node_id: str, field: str, status: str, url: str, date: str,
+                  **details) -> None:
         source(url, date)
         run(
             f"MATCH (n:{label} {{id:$id}}), (s:Source {{url:$u, date:$d}}) "
-            "MERGE (n)-[h:HAS_FACT {field:$f}]->(s) SET h.status=$st, h.asOf=$d",
-            {"id": node_id, "u": url, "d": date, "f": field, "st": status},
+            "MERGE (n)-[h:HAS_FACT {field:$f}]->(s) SET h.status=$st, h.asOf=$d, "
+            "h.provider=$provider, h.scope=$scope, h.periodOnly=$periodOnly",
+            {"id": node_id, "u": url, "d": date, "f": field, "st": status,
+             "provider": None, "scope": None, "periodOnly": None, **details},
+        )
+
+    roles = {"custodian": ("Custodian", "CUSTODIED_BY"), "auditor": ("Auditor", "AUDITED_BY"),
+             "transfer_agent": ("TransferAgent", "TRANSFER_AGENT_IS"),
+             "administrator": ("Administrator", "ADMINISTERED_BY")}
+
+    def provider(fund, field, name, status, url, day, scope=None, period_only=False):
+        label, edge = roles[field]
+        link_fact("Fund", fund, field, status, url, day, provider=name, scope=scope, periodOnly=period_only)
+        run(f"MERGE (x:{label} {{name:$name}})", {"name": name})
+        run(
+            f"MATCH (f:Fund {{id:$fund}}), (x:{label} {{name:$name}}) MERGE (f)-[r:{edge}]->(x) "
+            "ON CREATE SET r.asOf=$day WITH r WHERE r.asOf <= $day "
+            "SET r.status=$status, r.asOf=$day, r.source=$url, r.scope=$scope, r.periodOnly=$periodOnly",
+            {"fund": fund, "name": name, "status": status, "day": day, "url": url,
+             "scope": scope, "periodOnly": period_only},
         )
 
     # ---- Token Station: twins and products -------------------------------------------------
@@ -91,21 +111,18 @@ def main() -> None:
             run("MATCH (f:Fund {id:$id}), (e:ETF {id:$t}) MERGE (f)-[:TWIN_OF]->(e)", {"id": p["id"], "t": p["twin_id"]})
 
     # ---- Token Station: current facts ------------------------------------------------------
-    ROLE = {"custodian": ("Custodian", "CUSTODIED_BY"), "auditor": ("Auditor", "AUDITED_BY"), "transfer_agent": ("TransferAgent", "TRANSFER_AGENT_IS"), "administrator": ("Administrator", "ADMINISTERED_BY")}
     for f in ts.execute("SELECT * FROM facts WHERE superseded_at IS NULL ORDER BY id"):
         pid, field, status, url, date = f["product_id"], f["field"], f["status"], f["source_url"], f["retrieved_at"]
         try:
             val = json.loads(f["value"])
         except Exception:
             val = f["value"]
-        source(url, date)
+        if field in roles:
+            provider(pid, field, val, status, url, date, f["scope"])
+            continue
         link_fact("Fund", pid, field, status, url, date)
         base = {"id": pid, "st": status, "d": date, "u": url, "scope": f["scope"]}
-        if field in ROLE:
-            label, rel = ROLE[field]
-            run(f"MERGE (x:{label} {{name:$n}})", {"n": val})
-            run(f"MATCH (f:Fund {{id:$id}}), (x:{label} {{name:$n}}) MERGE (f)-[r:{rel}]->(x) SET r.status=$st, r.asOf=$d, r.source=$u, r.scope=$scope", {**base, "n": val})
-        elif field == "chains":
+        if field == "chains":
             for c in val:
                 run("MERGE (c:Chain {name:$n})", {"n": c})
                 run("MATCH (f:Fund {id:$id}), (c:Chain {name:$n}) MERGE (f)-[r:ON_CHAIN]->(c) SET r.status=$st, r.asOf=$d, r.source=$u", {**base, "n": c})
@@ -128,7 +145,7 @@ def main() -> None:
             run("MATCH (f:Fund {id:$id}) SET f.legal_structure=$v", {**base, "v": val})
         else:
             # Other curated facts stay on the fund as dated, sourced properties.
-            key = f"fact_{field}" + (f"_{abs(hash(f['scope'])) % 10000}" if f["scope"] else "")
+            key = f"fact_{field}" + (f"_{sha256(f['scope'].encode()).hexdigest()[:12]}" if f["scope"] else "")
             run(f"MATCH (f:Fund {{id:$id}}) SET f.{key}=$v, f.{key}_status=$st, f.{key}_asOf=$d, f.{key}_source=$u", {**base, "v": val if isinstance(val, (str, bool, int, float)) else json.dumps(val)})
 
     # ---- Token Station: metrics snapshot ---------------------------------------------------
@@ -170,13 +187,9 @@ def main() -> None:
     run("MERGE (t:TaxRule {id:$id}) SET t.data=$data, t.asOf=$d, t.source=$u", {"id": tax["key"], "data": tax["data"], "d": tax["last_reviewed"], "u": tax["source_url"]})
 
     # ---- Extra sourced service providers ---------------------------------------------------
-    ROLE2 = {"custodian": ("Custodian", "CUSTODIED_BY"), "administrator": ("Administrator", "ADMINISTERED_BY"), "auditor": ("Auditor", "AUDITED_BY")}
     for r in json.load(open(os.path.join(ROOT, "data", "curated", "service-providers.json")))["rows"]:
-        label, rel = ROLE2[r["role"]]
-        source(r["source_url"], r["as_of"])
-        run(f"MERGE (x:{label} {{name:$n}})", {"n": r["name"]})
-        run(f"MATCH (f:Fund {{id:$id}}), (x:{label} {{name:$n}}) MERGE (f)-[e:{rel}]->(x) SET e.status=$st, e.asOf=$d, e.source=$u", {"id": r["fund"], "n": r["name"], "st": r["status"], "d": r["as_of"], "u": r["source_url"]})
-        link_fact("Fund", r["fund"], r["role"], r["status"], r["source_url"], r["as_of"])
+        provider(r["fund"], r["role"], r["name"], r["status"], r["source_url"],
+                 r["as_of"], r.get("scope"), r.get("period_only", False))
 
     # ---- Portfolio holdings (only funds that publish them) ---------------------------------
     CLASS = {"RA": "Agency repo", "TR": "Treasury repo", "AC": "Agency coupon note", "AD": "Agency discount note", "TB": "Treasury bill", "TN": "Treasury note"}
@@ -197,13 +210,34 @@ def main() -> None:
         run("MATCH (f:Fund {id:$f}) SET f.holdings_asOf=$d, f.holdings_wam_days=$w, f.holdings_total_usd=$t", {"f": h["fund"], "d": h["as_of"], "w": h["wam_days"], "t": sum(r["market_value"] for r in h["rows"])})
         link_fact("Fund", h["fund"], "holdings", "confirmed", h["source_url"], h["as_of"])
 
-    if saved:
-        import xray
-        xray.restore(g, saved)
+    ts.close()
+    sw.close()
+    return len(sources)
 
-    n, r = g.node_count(), g.relationship_count()
-    g.close()
-    print(f"wrote {os.path.relpath(OUT, ROOT)}: {n} nodes, {r} relationships, {len(sources)} sources")
+
+def main() -> None:
+    output = Path(OUT)
+    before = sha256(output.read_bytes()).digest() if output.exists() else None
+    mode = S_IMODE(output.stat().st_mode) if before is not None else None
+    with TemporaryDirectory(dir=output.parent) as scratch:
+        staged = Path(scratch) / output.name
+        with closing(relate.Database(str(staged))) as graph:
+            sources = build(graph)
+            if before is not None:
+                with closing(relate.Database(str(output), read_only=True)) as old:
+                    restore_history(old, graph)
+            nodes, edges = graph.node_count(), graph.relationship_count()
+        # The staged store is closed and durable before it replaces the source.
+        with closing(relate.Database(str(staged), read_only=True)) as verified:
+            if verified.node_count() != nodes or verified.relationship_count() != edges:
+                raise RuntimeError("staged graph did not reopen with its verified counts")
+        current = sha256(output.read_bytes()).digest() if output.exists() else None
+        if current != before:
+            raise RuntimeError("graph changed during reseeding; retry after other writers finish")
+        if mode is not None:
+            staged.chmod(mode)
+        os.replace(staged, output)
+    print(f"wrote {os.path.relpath(output, ROOT)}: {nodes} nodes, {edges} relationships, {sources} seeded sources")
 
 
 if __name__ == "__main__":

@@ -34,3 +34,21 @@ def custody_concentration(rows, all_aum):
 def net_apy(apy, fees):
     """Displayed APY is already net of fund-level fees on DefiLlama; we report fees next to it and do NOT subtract again."""
     return {"displayed_apy_pct": apy, "fees": fees, "note": "APY from DefiLlama is a displayed rate; the graph does not decompose it further because gross yield is not sourced."}
+
+
+def current_provider(rows: list[dict]) -> tuple[str | None, str | None]:
+    """Resolve the latest non-period-limited provider evidence conservatively."""
+    if not rows:
+        return None, "missing_role"
+    current = [row for row in rows if not row.get("periodOnly")]
+    if not current:
+        return None, "historical_role"
+    newest = max(row["date"] for row in current)
+    latest = [row for row in current if row["date"] == newest]
+    status = {row["status"] for row in latest}
+    names = {row["name"] for row in latest}
+    if "conflicting" in status or len(names) != 1:
+        return None, "conflicting_role"
+    if status != {"confirmed"}:
+        return None, "unconfirmed_role"
+    return next(iter(names)), None

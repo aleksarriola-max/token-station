@@ -51,7 +51,8 @@ after reports under `reports/evidence-demo/`. No API key is needed. See the
 For the full crew, run `python graph/crew/run.py all --offline`. That command
 writes Run, Finding and Claim records to `data/tokenstation.rl` and a dated brief
 to `reports/`. The checked-in store is ready to load. Run `python graph/seed.py`
-if you need to rebuild the input graph from source files.
+to rebuild the input graph from source files. Stop other writers first. The
+rebuild checks the staged store before replacing it and preserves review and run history.
 
 Educational tool. The underlying [Token Station app](https://token-station.aleksarriola.workers.dev)
 and [True-Cost Switcher](https://true-cost-switcher.aleksarriola.workers.dev)
@@ -124,7 +125,9 @@ It shows an exact modeled crossover and leaves the full fund-switch cost unknown
 
 The guard and the `--cypher` path are tested here; the model-written path needs a judge's key and was not run in my build environment. Relate's own CLI/MCP server was not used (its install script was blocked where I built this).
 
-Queries built: trace and two-hop exposure (BENJI only, the only fund with sourced positions), custody concentration, concentration index, yield/fees, pairwise comparison, eligibility traversal, freshness and gaps. **Not built, on purpose:** temporal change (the live API holds a single dated snapshot, so there is nothing real to compare) and holdings for the other five funds (no sourced positions found).
+Queries cover BENJI’s two-hop exposure, fund-specific provider evidence, custody concentration,
+yield and fees, pairwise comparison, eligibility, freshness and gaps. AUM or APY change needs
+two dated observations. The checked-in snapshot supports an explicit unknown for those comparisons.
 
 ## Architecture
 

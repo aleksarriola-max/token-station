@@ -3,6 +3,6 @@
   "rows": [
     {"fund":"buidl","role":"custodian","name":"The Bank of New York Mellon","status":"confirmed","as_of":"2024-03-20","source_url":"https://www.businesswire.com/news/home/20240320771318/en/BlackRock-Launches-Its-First-Tokenized-Fund-BUIDL-on-the-Ethereum-Network"},
     {"fund":"buidl","role":"administrator","name":"The Bank of New York Mellon","status":"confirmed","as_of":"2024-03-20","source_url":"https://www.businesswire.com/news/home/20240320771318/en/BlackRock-Launches-Its-First-Tokenized-Fund-BUIDL-on-the-Ethereum-Network"},
-    {"fund":"buidl","role":"auditor","name":"PricewaterhouseCoopers LLP","status":"confirmed","as_of":"2024-03-20","source_url":"https://www.businesswire.com/news/home/20240320771318/en/BlackRock-Launches-Its-First-Tokenized-Fund-BUIDL-on-the-Ethereum-Network","note":"Appointed for the period ending 2024-12-31 per the launch release; later years not checked."}
+    {"fund":"buidl","role":"auditor","name":"PricewaterhouseCoopers LLP","status":"confirmed","as_of":"2024-03-20","source_url":"https://www.businesswire.com/news/home/20240320771318/en/BlackRock-Launches-Its-First-Tokenized-Fund-BUIDL-on-the-Ethereum-Network","scope":"Appointed for the period ending 2024-12-31 per the launch release; later years not checked.","period_only":true}
   ]
 }

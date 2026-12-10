@@ -13,6 +13,7 @@ sys.path.insert(0, str(ROOT))
 
 import relate
 
+from graph import queries, verify
 from graph.crew.benchmark_cases import BNY, CUTOFF, QUESTIONS, answer_key, raw_inputs
 from graph.crew.briefer import brief
 from graph.crew.common import digest
@@ -33,16 +34,8 @@ def role_evidence(rows):
 
 
 def provider(rows, **audit):
-    states = {r["status"] for r in rows}
-    names = {r["name"] for r in rows}
-    evidence = role_evidence(rows)
-    if not rows:
-        return response(None, evidence, "missing_role", **audit)
-    if "conflicting" in states or len(names) > 1:
-        return response(None, evidence, "conflicting_role", **audit)
-    if states != {"confirmed"}:
-        return response(None, evidence, "unconfirmed_role", **audit)
-    return response(next(iter(names)), evidence, **audit)
+    value, reason = verify.current_provider(rows)
+    return response(value, role_evidence(rows), reason, **audit)
 
 
 def exposure(q, rows, coverage, **audit):
@@ -100,16 +93,7 @@ def flat(q, raw):
 
 
 def graph_roles(g, role, **params):
-    rel, label = ROLES[role]
-    return g.execute(
-        f"MATCH (f:Fund)-[r:{rel}]->(p:{label}) "
-        "MATCH (f)-[h:HAS_FACT {field:$role}]->(s:Source) "
-        "WHERE r.source=s.url AND r.asOf=s.date AND h.asOf=s.date AND s.date <= $cutoff "
-        "AND ($fund IS NULL OR f.id=$fund) AND ($name IS NULL OR p.name=$name) "
-        "RETURN DISTINCT f.id AS fund, h.field AS role, p.name AS name, "
-        "r.status AS status, s.url AS url, s.date AS date",
-        {"role": role, "fund": None, "name": None, **params, "cutoff": CUTOFF.isoformat()},
-    ).data
+    return queries.q_provider_facts(g, role, cutoff=CUTOFF.isoformat(), **params)
 
 
 def graph_exposure(g, q):

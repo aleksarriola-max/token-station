@@ -22,22 +22,29 @@ def approval_relationships(g, fund: str, role: str, proposal: str) -> str:
         f"MATCH (fund)-[bound:{role_type} {{status:'confirmed'}}]->(provider) "
         "WHERE bound.source=s.url AND bound.asOf=s.date AND fact.asOf=s.date "
         "RETURN DISTINCT t.id AS task, f.id AS finding, run.id AS run, run.agent AS agent, "
-        "provider.name AS provider, s.url AS url, s.date AS effective, s.published AS published",
+        "provider.name AS provider, s.url AS url, s.date AS effective, s.published AS published, "
+        "bound.scope AS scope, p.payload AS payload ORDER BY run",
         {"fund": fund, "role": role, "proposal": proposal},
     ).data
-    if len(rows) != 1:
-        return '<p class="approval-unresolved">Exact approval path unavailable.</p>'
-
-    [row] = rows
+    binding = {tuple(r[key] for key in ("task", "finding", "provider", "url", "effective", "scope"))
+               for r in rows}
+    unavailable = '<p class="approval-unresolved">Exact approval path unavailable.</p>'
+    if len(binding) != 1:
+        return unavailable
+    row = rows[0]
+    expected = json.loads(row["payload"])
+    if (row["provider"], row["url"], row["effective"], row["scope"]) != (
+        expected["value"], expected["url"], expected["as_of"], expected["scope"]
+    ):
+        return unavailable
     fund_node = (fund, fund.upper())
     proposal_node = (proposal, "Proposal")
     task_node = (row["task"], "Research task")
     finding_node = (row["finding"], "Finding")
-    run_node = (row["run"], f'{row["agent"]} run')
     source_node = (f'{row["effective"]}::{row["url"]}', f'Source dated {row["effective"]}')
     provider_node = (row["provider"], row["provider"])
     edges = (
-        (proposal_node, "PRODUCED_BY", run_node),
+        *((proposal_node, "PRODUCED_BY", (r["run"], f'{r["agent"]} run')) for r in rows),
         (proposal_node, "FOR_TASK", task_node),
         (task_node, "RESOLVES", finding_node),
         (finding_node, "ABOUT", fund_node),
@@ -67,7 +74,7 @@ def evidence_view(g, fund: str, directory: Path) -> Path:
         "RETURN f.id AS finding, f.field AS role, f.status AS finding_status, t.id AS task, "
         "t.status AS task_status, p.id AS proposal, p.status AS decision, p.payload AS payload, "
         "p.reviewReason AS reason, p.impact AS impact, r.id AS run, r.agent AS agent, s.url AS source, s.sha256 AS hash "
-        "ORDER BY f.field, p.status, p.id",
+        "ORDER BY f.field, p.status, p.id, r.id",
         {"fund": fund},
     ).data
     if not rows:
@@ -106,7 +113,12 @@ def evidence_view(g, fund: str, directory: Path) -> Path:
             f'<tbody>{"".join(table_rows)}</tbody></table></div></section>'
         )
     cards = []
+    seen = set()
     for row in rows:
+        key = (row["task"], row["proposal"])
+        if key in seen:
+            continue
+        seen.add(key)
         candidate = json.loads(row["payload"]) if row["payload"] else {}
         url = row["source"] or candidate.get("url", "")
         source_link = ""
@@ -125,7 +137,11 @@ def evidence_view(g, fund: str, directory: Path) -> Path:
         title = escape(f"{row['role'].title()} · {(row['decision'] or 'unknown').title()}")
         reason = escape(row["reason"] or "No verified resolution is recorded.")
         candidate_line = escape(f"{candidate['value']} · proposed as {candidate['role']}") if candidate else ""
-        path_details = approval_relationships(g, fund, row["role"], row["proposal"]) if row["decision"] == "promoted" else ""
+        path_details = ""
+        if row["decision"] == "promoted":
+            path_details = approval_relationships(g, fund, row["role"], row["proposal"])
+        elif row["decision"] == "withdrawn":
+            path_details = '<p class="approval-unresolved">Exact approval path unavailable.</p>'
         cards.append(f"<section><h2>{title}</h2><p>{reason}</p><p>{candidate_line}</p>"
                      f"<dl>{trail}</dl>{source_link}{path_details}</section>")
     path.write_text(

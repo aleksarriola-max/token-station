@@ -12,7 +12,9 @@ under `data/snapshots/`. A repeated observation day is skipped. A mixed-date
 response is rejected so a partial refresh cannot stand in for a full day.
 
 After capture, on an isolated checkout, record the BNY Mellon blast claim against
-the old store, rebuild with `python graph/seed.py`, then run
+the old store and stop other writers before reseeding. `python graph/seed.py`
+reopens and checks the staged graph before replacing the active store. It carries
+forward the crew history and active reviewed bindings. Then run
 `python graph/xray.py recheck`. The claim becomes stale only if its verified
 payload changes. An unchanged result remains fresh. For new blast claims, the CLI lists previous and current input values whenever the fingerprint changes. Check AUM
 and APY separately with `queries.q_change(g, "buidl")`, which returns both

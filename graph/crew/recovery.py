@@ -1,6 +1,6 @@
 """Run or resume a queued provider audit. The demo stops a worker after its finding commits."""
 import argparse
-from contextlib import closing, contextmanager
+from contextlib import closing
 import fcntl
 from hashlib import sha256
 import json
@@ -16,22 +16,10 @@ sys.path.insert(0, str(ROOT))
 import relate
 
 from graph.crew.auditor import provider_gaps, write_provider_gap
-from graph.crew.common import digest, finish_run, start_run, timestamp
+from graph.crew.common import digest, finish_run, start_run, timestamp, transaction
 from graph.crew.researcher import ROLES, enqueue
 
 STOPPED_AT_CHECKPOINT = 75
-
-
-@contextmanager
-def transaction(g):
-    g.begin_transaction()
-    try:
-        yield
-        g.commit_transaction()
-    except BaseException:
-        if g.transaction_active():
-            g.rollback_transaction()
-        raise
 
 
 def enqueue_audit(g, fund: str, role: str) -> str:

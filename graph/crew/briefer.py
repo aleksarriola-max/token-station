@@ -75,9 +75,10 @@ def brief(g, directory: Path, day: date, *, offline: bool = True) -> Path:
         current_entries = sorted(set(entries) - {row["id"] for row in stale})
         sources = set()
         for label in ("Finding", "Claim"):
+            current_evidence = "AND u.current=true " if label == "Finding" else ""
             sources.update((r["url"], r["date"]) for r in g.execute(
                 f"MATCH (n:{label})-[u:USED]->(s:Source) WHERE n.id IN $ids AND s.date=u.asOf "
-                "RETURN DISTINCT s.url AS url, u.asOf AS date", {"ids": current_entries},
+                + current_evidence + "RETURN DISTINCT s.url AS url, u.asOf AS date", {"ids": current_entries},
             ).data if r["url"] and r["date"])
         claim = write_claim(g, run, "brief", day.isoformat(), report, {"records": entries}, sorted(sources))
         for label in ("Finding", "Claim"):

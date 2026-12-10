@@ -19,7 +19,7 @@ import relate
 
 from graph.crew.auditor import audit
 from graph.crew.briefer import brief
-from graph.crew.common import finish_run, start_run
+from graph.crew.common import finish_run, start_run, timestamp
 from graph.crew.evidence_view import evidence_view
 from graph.crew.impact import state
 from graph.crew.research_demo import demo
@@ -37,12 +37,15 @@ def withdraw_for_demo(g, candidate: dict, impact: dict, day: date) -> None:
     removed = g.execute(
         "MATCH (p:Proposal {status:'promoted'})-[:FROM]->(s:Source {url:$url, date:$as_of}) "
         "MATCH (p)-[:FOR]->(f:Fund {id:$fund}) "
+        "MATCH (p)-[:FOR_TASK]->(t:Task) "
         "MATCH (f)-[fact:HAS_FACT {field:'auditor', asOf:$as_of, status:'confirmed'}]->(s) "
         "MATCH (f)-[edge:AUDITED_BY {source:$url, asOf:$as_of, scope:$scope, status:'confirmed'}]"
         "->(:Auditor {name:$value}) "
         "MATCH (r:Run {id:$run}) "
-        "DELETE edge, fact MERGE (p)-[:REEXAMINED_BY]->(r) RETURN p.id AS id",
-        {**candidate, "run": run},
+        "DELETE edge, fact MERGE (p)-[:REEXAMINED_BY]->(r) "
+        "SET p.status='withdrawn', p.withdrawnAt=$now, t.reviewCycle=coalesce(t.reviewCycle,0)+1 "
+        "RETURN p.id AS id",
+        {**candidate, "run": run, "now": timestamp()},
     ).data
     if len(removed) != 1:
         raise RuntimeError("withdrawal must remove exactly the approved dated binding")

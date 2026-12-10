@@ -10,6 +10,7 @@ Usage:  python graph/agent.py "How concentrated is custody?"      (add --offline
 """
 from __future__ import annotations
 import json, os, re, sys
+from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import queries as Q
@@ -42,12 +43,29 @@ def route(question: str, use_llm: bool):
     if plan is None:
         if any(w in qlow for w in OUT_OF_SCOPE):
             plan = {"tool": "out_of_scope"}
-        elif any(w in qlow for w in ["custod", "concentrat", "single point", "bny", "bank of new york"]):
+        elif len(funds) >= 2 and any(w in qlow for w in ["compare", " vs", "versus", "differ", "share", "common", "overlap"]):
+            plan = {"tool": "pair", "a": funds[0], "b": funds[1]}
+        elif len(funds) == 1 and any(w in qlow for w in ("change", "delta", "since", "yesterday")) and any(
+            w in qlow for w in ("aum", "assets under management", "apy", "yield")
+        ):
+            plan = {"tool": "change", "fund": funds[0]}
+            if "yesterday" in qlow:
+                plan["comparison"] = "yesterday"
+            if any(w in qlow for w in ("aum", "assets under management")):
+                plan["metric"] = "aum_usd"
+            elif any(w in qlow for w in ("apy", "yield")):
+                plan["metric"] = "apy_defillama"
+        elif any(w in qlow for w in ("concentrat", "single point", "across", "share of")) and any(
+            w in qlow for w in ("custod", "concentrat", "single point", "bny", "bank of new york")
+        ):
+            plan = {"tool": "custody_concentration"}
+        elif len(funds) == 1 and any(w in qlow for w in ("custodian", "custody", "auditor", "audit")):
+            plan = {"tool": "provider", "fund": funds[0],
+                    "role": "auditor" if "audit" in qlow else "custodian"}
+        elif any(w in qlow for w in ("custod", "bny", "bank of new york")):
             plan = {"tool": "custody_concentration"}
         elif any(w in qlow for w in ["fresh", "stale", "how old", "up to date", "as of", "when was"]):
             plan = {"tool": "freshness"}
-        elif len(funds) >= 2 and any(w in qlow for w in ["compare", " vs", "versus", "differ", "share", "common", "overlap"]):
-            plan = {"tool": "pair", "a": funds[0], "b": funds[1]}
         elif any(k in qlow for k in ELIG) and any(w in qlow for w in ["can ", "which", "eligible", "who"]):
             plan = {"tool": "eligibility", "who": next(v for k, v in ELIG.items() if k in qlow)}
         elif funds and any(w in qlow for w in ["hold", "exposure", "underlying", "backed", "depend", "counterpart", "repo", "ultimately"]):
@@ -72,7 +90,7 @@ def _llm_route(question: str):
         c = anthropic.Anthropic(api_key=key)
         msg = c.messages.create(
             model=MODEL, max_tokens=200,
-            system="Pick one tool for a question about six tokenized Treasury funds (buidl, benji, ousg, usdy, usyc, ustb). Reply with JSON only. Tools: exposure{fund}, custody_concentration{}, yield{fund}, pair{a,b}, eligibility{who: us_retail|us_accredited|us_qualified_purchaser|non_us_individual|non_us_institution}, freshness{}, gaps{fund}, cypher{} (a question about the graph's facts that none of the other tools covers), out_of_scope{} (price predictions, buy/sell advice, tax advice, anything the graph cannot hold).",
+            system="Pick one tool for a question about six tokenized Treasury funds (buidl, benji, ousg, usdy, usyc, ustb). Reply with JSON only. Tools: exposure{fund}, provider{fund,role:auditor|custodian}, change{fund}, custody_concentration{}, yield{fund}, pair{a,b}, eligibility{who: us_retail|us_accredited|us_qualified_purchaser|non_us_individual|non_us_institution}, freshness{}, gaps{fund}, cypher{} (a question about the graph's facts that none of the other tools covers), out_of_scope{} (price predictions, buy/sell advice, tax advice, anything the graph cannot hold).",
             messages=[{"role": "user", "content": question}],
         )
         return json.loads(re.search(r"\{.*\}", msg.content[0].text, re.S).group(0))
@@ -87,6 +105,20 @@ def retrieve(g, plan):
         return {"rows": Q.q_exposure(g, plan["fund"]), "gaps": Q.q_gaps(g, plan["fund"])}
     if t == "custody_concentration":
         return {"rows": Q.q_custody_concentration(g), "all_aum": Q.q_all_aum(g)}
+    if t == "provider":
+        rows = Q.q_provider_facts(g, plan["role"], fund=plan["fund"])
+        name, reason = V.current_provider(rows)
+        return {"rows": rows, "name": name, "unknown": reason}
+    if t == "change":
+        result = Q.q_change(g, plan["fund"])
+        metrics = {plan["metric"]: result[plan["metric"]]} if "metric" in plan else result
+        if plan.get("comparison") == "yesterday":
+            today = datetime.now(timezone.utc).date()
+            expected = {today.isoformat(), (today - timedelta(days=1)).isoformat()}
+            for row in metrics.values():
+                if {r["asOf"] for r in row["observations"]} != expected:
+                    row.update(delta=None, unknown="The graph lacks sourced observations for today and yesterday (UTC).")
+        return metrics
     if t == "yield":
         return Q.q_yield(g, plan["fund"]) | {"gaps": Q.q_gaps(g, plan["fund"])}
     if t == "pair":
@@ -146,6 +178,17 @@ def critic(plan, v):
         notes.append("Displayed APY comes from DefiLlama; gross yield is not sourced, so I do not split it into fees and net.")
         if any(f["status"] != "confirmed" for f in v.get("fees", [])):
             notes.append("At least one fee for this fund is conflicting or unconfirmed.")
+    if t == "provider" and v["unknown"]:
+        detail = {"missing_role": "No dated relationship is on record.",
+                  "historical_role": "The recorded evidence applies to a past period.",
+                  "unconfirmed_role": "The latest evidence is unconfirmed.",
+                  "conflicting_role": "The latest evidence is conflicting."}
+        notes.append(f"{plan['fund'].upper()} current {plan['role']}: unknown. {detail[v['unknown']]}")
+    if t == "change" and all(row["delta"] is None for row in v.values()):
+        abstain = True
+        notes.extend(f"{name}: unknown. {row['unknown']}" for name, row in v.items())
+        for row in v.values():
+            notes.extend(f"Available source: {r['asOf']} · {r['source']}." for r in row["observations"])
     if t == "pair":
         if not any(v["shared"].values()):
             notes.append("No shared custodian, chain, obligor or auditor was found in the graph. That means none is on record, not that none exists.")
@@ -175,6 +218,21 @@ def write_offline(plan, v, notes):
         L.append(f"Displayed APY: {a[0]['apy']}% as of {a[0]['asOf']} (DefiLlama)." if a else "The graph has no APY for this fund.")
         for f in v["fees"]:
             L.append(f"- {f['kind']}: {f['ratePct']}% ({f['scope'] or 'all'}; {f['status']})")
+    elif t == "provider":
+        if v["name"]:
+            L.append(f"{plan['fund'].upper()} confirmed {plan['role']}: {v['name']}.")
+        for row in v["rows"]:
+            scope = f" · {row['scope']}" if row["scope"] else ""
+            status = "confirmed for the stated period" if row["periodOnly"] and row["status"] == "confirmed" else row["status"]
+            L.append(f"- {row['name']} · {status} · {row['date']}{scope} · {row['url']}")
+    elif t == "change":
+        for name, row in v.items():
+            if row["delta"] is None:
+                L.append(f"- {name}: unknown. {row['unknown']}")
+            else:
+                L.append(f"- {name} change between the two sourced dates: {row['delta']} {row['unit']}.")
+            for item in row["observations"]:
+                L.append(f"  {item['asOf']} · {item['value']} · {item['source']}")
     elif t == "pair":
         s = v["shared"]
         L.append("Shared nodes between the two funds: " + "; ".join(f"{k}: {', '.join(x['name'] for x in vals) or 'none on record'}" for k, vals in s.items()))
@@ -240,6 +298,8 @@ def answer(question: str, offline: bool = False, cypher: str | None = None):
     abstain, notes = critic(plan, v)
     if abstain:
         return {"plan": plan, "answer": "I can't answer that from the graph. " + " ".join(notes), "abstained": True, "llm": False}
+    if plan["tool"] == "provider" and v["unknown"]:
+        return {"plan": plan, "answer": write_offline(plan, v, notes), "abstained": True, "llm": False}
     text = None
     if use_llm:
         try:
