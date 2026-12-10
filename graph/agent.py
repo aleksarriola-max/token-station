@@ -14,6 +14,7 @@ import json, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import queries as Q
 import verify as V
+import cypher_tool as C
 
 MODEL = "claude-sonnet-5-5"
 FUNDS = ["buidl", "benji", "ousg", "usdy", "usyc", "ustb"]
@@ -71,7 +72,7 @@ def _llm_route(question: str):
         c = anthropic.Anthropic(api_key=key)
         msg = c.messages.create(
             model=MODEL, max_tokens=200,
-            system="Pick one tool for a question about six tokenized Treasury funds (buidl, benji, ousg, usdy, usyc, ustb). Reply with JSON only. Tools: exposure{fund}, custody_concentration{}, yield{fund}, pair{a,b}, eligibility{who: us_retail|us_accredited|us_qualified_purchaser|non_us_individual|non_us_institution}, freshness{}, gaps{fund}, out_of_scope{} (price predictions, buy/sell advice, tax advice, anything the graph cannot hold).",
+            system="Pick one tool for a question about six tokenized Treasury funds (buidl, benji, ousg, usdy, usyc, ustb). Reply with JSON only. Tools: exposure{fund}, custody_concentration{}, yield{fund}, pair{a,b}, eligibility{who: us_retail|us_accredited|us_qualified_purchaser|non_us_individual|non_us_institution}, freshness{}, gaps{fund}, cypher{} (a question about the graph's facts that none of the other tools covers), out_of_scope{} (price predictions, buy/sell advice, tax advice, anything the graph cannot hold).",
             messages=[{"role": "user", "content": question}],
         )
         return json.loads(re.search(r"\{.*\}", msg.content[0].text, re.S).group(0))
@@ -96,6 +97,9 @@ def retrieve(g, plan):
         return {"rows": Q.q_freshness(g)}
     if t == "gaps":
         return {"rows": Q.q_gaps(g, plan["fund"])}
+    if t == "cypher":
+        q, rows = plan["_run"]
+        return {"cypher": q, "rows": rows}
     return {}
 
 
@@ -118,6 +122,12 @@ def critic(plan, v):
     t = plan["tool"]
     if t == "out_of_scope":
         return True, ["This is outside what a sourced graph of facts can answer (forecasts, advice, or data the graph does not hold)."]
+    if t == "cypher":
+        if not v["rows"]:
+            return True, ["The query returned no rows, so the graph holds nothing on this."]
+        notes.append("This answer comes from a model-written read-only Cypher query; the query is shown so you can check it.")
+        if not any(k in v["rows"][0] for k in ("source", "asOf")):
+            notes.append("The rows carry no source or date columns, so I cannot cite a source for them.")
     if t == "exposure":
         if not v["rows"]:
             notes.append(f"The graph holds no portfolio holdings for {plan['fund']}; only BENJI publishes a holdings file I could source (OUSG's underlying is described in prose, not as positions). I will not guess.")
@@ -175,6 +185,10 @@ def write_offline(plan, v, notes):
     elif t == "freshness":
         for r in v["rows"]:
             L.append(f"- {r['fund']}: facts dated {r['oldest']} to {r['newest']} ({r['facts']} sourced facts)")
+    elif t == "cypher":
+        L.append("Cypher run on Relate: " + v["cypher"])
+        for r in v["rows"]:
+            L.append("- " + ", ".join(f"{k}: {val}" for k, val in r.items()))
     elif t == "gaps":
         for r in v["rows"]:
             L.append(f"- {r['field']}: {r['status']} ({r['source']})")
@@ -212,10 +226,15 @@ def numbers_ok(answer: str, v) -> list[str]:
     return bad
 
 
-def answer(question: str, offline: bool = False):
+def answer(question: str, offline: bool = False, cypher: str | None = None):
     use_llm = bool(os.environ.get("ANTHROPIC_API_KEY")) and not offline
     g = Q.open_db()
-    plan = route(question, use_llm)
+    plan = {"tool": "cypher"} if cypher else route(question, use_llm)
+    if plan["tool"] == "cypher":
+        try:
+            plan["_run"] = C.run(g, cypher) if cypher else C.llm_cypher(g, question, MODEL)
+        except Exception as e:
+            return {"plan": {"tool": "cypher"}, "answer": f"I can't answer that from the graph: the query was rejected or failed ({e}).", "abstained": True, "llm": False}
     data = retrieve(g, plan)
     v = verify(plan, data)
     abstain, notes = critic(plan, v)
@@ -239,6 +258,9 @@ def answer(question: str, offline: bool = False):
 
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    r = answer(" ".join(args), offline="--offline" in sys.argv)
-    print(json.dumps(r["plan"]))
+    cy = sys.argv[sys.argv.index("--cypher") + 1] if "--cypher" in sys.argv else None
+    if cy:
+        args = [a for a in args if a != cy]
+    r = answer(" ".join(args), offline="--offline" in sys.argv, cypher=cy)
+    print(json.dumps({k: v for k, v in r["plan"].items() if not k.startswith("_")}))
     print(r["answer"])

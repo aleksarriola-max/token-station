@@ -1,12 +1,59 @@
 # Token Station × Relate: context, connected
 
-**Token Station** shows what is inside six tokenized Treasury funds (BUIDL, BENJI, OUSG, USDY, USYC, USTB), what they cost, and whether you can get your money out. The **True-Cost Switcher** prices what it costs to move between two instruments. This repo unites both into one graph in **Relate ([relate-db 1.6.0 on PyPI](https://pypi.org/project/relate-db/))**, so questions about exposure, concentration and eligibility are answered by walking edges, each carrying a date and a source.
+**Token Station audits the dependencies behind six tokenized Treasury products.**
+It traces who holds or services the assets, what a provider disruption could
+touch, and where the evidence runs out. The crew records findings, investigation
+tasks and reviewed proposals in one Relate graph alongside market data from
+Token Station and fee and tax data from True-Cost Switcher.
 
-Educational tool. Not investment advice. Rule: no number without a source and a date; where the graph has no data, the agent says so.
+## See what the evidence changes
 
-- Live app (Token Station): https://token-station.aleksarriola.workers.dev
-- Standalone Switcher app: https://true-cost-switcher.aleksarriola.workers.dev ([repo](https://github.com/aleksarriola-max/true-cost-switcher))
-- Submission for the Relate by Neo4j Hackathon. License: MIT.
+[Open the two-case judge walkthrough](JUDGE.md) to inspect the results in your browser.
+The [BENJI release guide](docs/evidence-demo.md#build-the-benji-release) builds
+one offline ZIP covering the rejected custody proposal, dated auditor approval,
+approval retry, and a simulated withdrawal with the reopened research task.
+
+Token Station shows the same Relate questions **before review, after rejection,
+and after approval**. The OUSG example starts with an auditor gap. A real filing
+names an auditor, so it cannot resolve the custody gap. Approving the auditor
+evidence changes the auditor's dependency path and closes that finding. The
+custody finding stays open and the saved BNY Mellon custody claim stays fresh.
+
+Run the replay below with `--fund ousg` for Ondo's regulatory filing or omit it
+for BENJI's issuer report. Add `--save-graph reports/audit.rl` to keep a standalone
+Relate database. The demo emits an HTML decision view and machine-readable
+`impact.json`. The [CI workflow](.github/workflows/evidence-impact.yml) runs the
+replay for both funds, reopens both graphs and checks that they regenerate the
+same views.
+
+## Try the offline demo
+
+Use Python 3.11 or later on a platform supported by `relate-db`.
+
+```sh
+git clone --branch relate-cypher --single-branch https://github.com/aleksarriola-max/token-station.git
+cd token-station
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r graph/requirements.txt
+python graph/crew/research_demo.py --reports reports/evidence-demo --approve
+python graph/eval.py
+```
+
+The demo prints the original BENJI investigation task, a wrong-role evidence
+rejection, and the supported auditor relationship with its SEC source. It
+resolves the original finding on a temporary graph copy and writes before and
+after reports under `reports/evidence-demo/`. No API key is needed. See the
+[evidence and recording guide](docs/evidence-demo.md).
+
+For the full crew, run `python graph/crew/run.py all --offline`. That command
+writes Run, Finding and Claim records to `data/tokenstation.rl` and a dated brief
+to `reports/`. The checked-in store is ready to load. Run `python graph/seed.py`
+if you need to rebuild the input graph from source files.
+
+Educational tool. The underlying [Token Station app](https://token-station.aleksarriola.workers.dev)
+and [True-Cost Switcher](https://true-cost-switcher.aleksarriola.workers.dev)
+are separate from the graph demo.
 
 ## Why a graph
 
@@ -24,6 +71,28 @@ Relationships in `data/tokenstation.rl` (160 nodes, 200+ edges, 55 Source nodes)
 
 Every amount carries `asOf`. Every curated fact points to a Source node. Status is `confirmed`, `unconfirmed` or `conflicting`, and the agent repeats that status instead of hiding it.
 
+## Dependency analysis and claim history
+
+**Blast radius** (`python graph/xray.py blast "The Bank of New York Mellon"`): pick any node and the graph walks its dependents: which funds, how much AUM, how much of that rests on an *unconfirmed* edge, and which funds the graph cannot see (no edge on record is reported as "unknown", never as "not affected"). Works for custodians, auditors, administrators, chains, issuers, eligibility classes and, through holdings, obligors (`"Credit Agricole CIB SA"` gives BENJI's $150M repo exposure).
+
+**Living ledger** (`record`, `claims`, `recheck`): a blast-radius analysis can be stored back in the same Relate store as a `Claim` node with `ABOUT` edges to what it concerns and `USED` edges to the sources behind it, plus a fingerprint of its verified numbers. When the data changes (a new daily snapshot, a superseded fact), `recheck` recomputes the recorded blast claims from the current graph and marks the ones that no longer hold STALE. Recorded blast claims survive `seed.py` rebuilds, so the store accumulates what the system has asserted and can tell you which assertions to retire. `graph/test_xray.py` proves it on a temp copy: change one fund's AUM and only the claims that depend on it go stale.
+
+    python graph/xray.py blast "The Bank of New York Mellon"
+    python graph/xray.py record "The Bank of New York Mellon"
+    python graph/xray.py recheck
+
+## Analyst crew and evidence handoff
+
+Run `python graph/crew/run.py all --offline` to validate source snapshots, audit
+the graph, sweep dependencies, run three scenarios and write a dated brief. Every
+stage records a Run in the same Relate store.
+
+The [evidence demo](docs/evidence-demo.md) shows the Auditor finding a missing
+BENJI auditor relationship, the Researcher proposing evidence from a reviewed
+SEC filing, and the verifier rejecting that evidence for a different role.
+Explicit approval records the fiscal-period relationship on an isolated demo
+copy. The next audit resolves the original missing-edge Finding.
+
 ## How Relate is used
 
 - **Mode:** embedded, via the Python API (`relate.Database("data/tokenstation.rl")`), Cypher with parameters. The persistent store is the single file **`data/tokenstation.rl`**, committed to this repo.
@@ -38,6 +107,12 @@ Every amount carries `asOf`. Every curated fact points to a Source node. Status 
 2. **Verifier** recomputes shares, totals, Herfindahl index and custody concentration in plain Python (`graph/verify.py`). The LLM never does arithmetic.
 3. **Critic** is a rule-based gate: abstains on forecasts, advice and data the graph lacks; forces gaps (unconfirmed, conflicting, missing coverage) into the answer.
 4. **Writer** writes in first person from verified facts only. With an LLM key it is checked afterwards: any number not in the verified payload makes the system fall back to the deterministic writer.
+
+**Free-form Cypher.** When the fixed queries don't cover a question, the Retriever can have the model write Cypher from the graph's live schema (`graph/cypher_tool.py`). A code guard, not a prompt, enforces one statement, read clauses only (no CREATE/MERGE/SET/DELETE/CALL) and a 50-row cap, with one repair retry. You can also run your own query through the same guard and the Verifier/Critic/Writer path:
+
+    python graph/agent.py --cypher "MATCH (f:Fund)-[c:CUSTODIED_BY]->(x:Custodian) RETURN f.id AS fund, x.name AS custodian, c.status AS status, c.source AS source, c.asOf AS asOf" --offline
+
+The guard and the `--cypher` path are tested here; the model-written path needs a judge's key and was not run in my build environment. Relate's own CLI/MCP server was not used (its install script was blocked where I built this).
 
 Queries built: trace and two-hop exposure (BENJI only, the only fund with sourced positions), custody concentration, concentration index, yield/fees, pairwise comparison, eligibility traversal, freshness and gaps. **Not built, on purpose:** temporal change (the live API holds a single dated snapshot, so there is nothing real to compare) and holdings for the other five funds (no sourced positions found).
 
@@ -58,13 +133,7 @@ flowchart LR
   W --> ANS[Answer with path and sources]
 ```
 
-## Setup and run
-
-    git clone https://github.com/aleksarriola-max/token-station && cd token-station
-    pip install -r graph/requirements.txt          # relate-db >= 1.6.0
-    python graph/agent.py "What is BENJI ultimately exposed to?" --offline
-    python graph/eval.py                           # 10 golden questions, writes eval/golden-questions.md
-    python graph/seed.py                           # optional: rebuild data/tokenstation.rl from the repo's own data
+## Optional Anthropic integration
 
 **LLM key (optional, for routing and prose):** the agent uses the Anthropic API, model `claude-sonnet-5-5`. Judges enter their own key with `export ANTHROPIC_API_KEY=...` (also `pip install anthropic`) before running `python graph/agent.py "<question>"`. Keys are never committed (`.env*` is git-ignored). Without a key everything runs offline with the deterministic router and writer, and the recorded answers in `eval/golden-questions.md` show the output.
 
@@ -72,19 +141,23 @@ Where persistent data lives: `data/tokenstation.rl` (graph), `data/snapshots/` (
 
 ## Evaluation
 
-`eval/golden-questions.md`: 10 questions, expected values computed independently from the raw JSON, answers recorded. 10/10 pass. Failures found and fixed while building: a forecast question ("will the yield go up next month?") was routed to the yield tool until forecast triggers were added; a dollar amount printed unformatted in the custody caveat.
+The [recorded evaluation](eval/golden-questions.md) covers 25 offline cases across
+Q&A and the crew. Expected financial values come from the raw source snapshots.
+The separate Researcher test covers reviewer approval, role mismatch, changed
+evidence and abstention. The demo uses reviewed evidence from `data/research/`.
+The BENJI demo also supports a tested no-key fetch and verification of the issuer's annual report. The optional Anthropic web discovery and evidence-selection paths have not been verified. See the [live verification commands](docs/evidence-demo.md#live-issuer-verification).
 
 ## Data honesty
 
 - BENJI holdings are the **whole fund** as of 2026-11-30 (about $1.38B), not only the tokenized share class, and were extracted from the issuer's published file with an LLM-assisted fetch; they are unaudited. 113 rows, matched to the document's row count.
-- Custody concentration (BNY Mellon about 66.6% of $7.17B across five funds) is a **lower bound**: no custodian is on record for OUSG and USDY, and USYC's custody is unconfirmed. BENJI has no AUM in the DefiLlama snapshot.
+- BNY Mellon's **observed custody share is about 66.6%** of the $7.17B in dated AUM across five funds, including tentative USYC custody. The Sweeper reports the confirmed-only lower bound separately. Custody remains unknown for OUSG and USDY. BENJI has no AUM in the DefiLlama snapshot.
 - AUM and APY: DefiLlama, fetched 2026-12-09. RWA.xyz data is not redisplayed.
 
 ## Reused code and AI disclosure
 
 Both projects were started 2026-12-08 and 2026-12-09, inside the contest window, by the same author. `switcher/` vendors curated data from [true-cost-switcher](https://github.com/aleksarriola-max/true-cost-switcher), which stays a standalone app. Token Station's engine, Worker and UI predate the graph work and are not the contest entry; the graph (`graph/`, `data/tokenstation.rl`, `eval/`) is.
 
-Significant AI use: the code in this repository was written with Claude (Anthropic) in Claude Code, directed and reviewed by the author. Third-party tools: relate-db, Cloudflare Workers and D1, DefiLlama API, Blockscout, vitest, React/Vite, decimal.js; optional runtime LLM: Anthropic API.
+Significant AI use: development used Anthropic Claude Code and OpenAI Codex under the author's direction. Codex helped implement and test the crew, the evidence replay, and the submission documentation. Third-party tools: relate-db, Cloudflare Workers and D1, DefiLlama API, Blockscout, vitest, React/Vite, decimal.js; optional runtime LLM: Anthropic API.
 
 ## Token Station (original project)
 
