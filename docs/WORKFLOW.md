@@ -62,7 +62,7 @@ Findings are idempotent: re-running the Auditor updates `lastSeen` and never dup
 Time budget: ~42 hours to deadline. Reserve Fri 3pm to 9pm ET for submission, video and buffer. **Tier 1 must ship.**
 
 ### Tier 1: the crew core (Wed night → Thu midday)
-- [ ] **T1.1 Run + Finding model.** `graph/crew/common.py`: `start_run(agent)`, `finish_run`, `upsert_finding(kind, subject, text, severity, sources)`. Test: running twice creates one Finding with updated `lastSeen`.
+- [x] **T1.1 Run + Finding model.** `graph/crew/common.py`: `start_run(agent)`, `finish_run`, `upsert_finding(kind, subject, text, severity, sources)`. Test: running twice creates one Finding with updated `lastSeen`.
 - [ ] **T1.2 Auditor.** `graph/crew/auditor.py`. Detectors in Cypher: conflicting (`HAS_FACT.status='conflicting'`), unconfirmed, single-source (a fact with only one Source), stale (asOf older than N days), orphan (Fund with no custodian/auditor edge). Output: ranked list. Test with a fixture graph.
 - [ ] **T1.3 Sweeper.** `graph/crew/sweeper.py`: run `xray.blast` for every provider, chain, obligor, eligibility node; rank by AUM at stake and by share unconfirmed; compute HHI per dimension; write `systemic` Findings. Golden check: BNY Mellon = 66.6% (lower bound), values computed from raw files.
 - [ ] **T1.4 Scenario.** `graph/crew/scenario.py`: shock spec JSON `{node, kind, severity}`; code computes impact via blast + liquidity facts (redemption windows, WAM for BENJI). LLM only turns free text into the spec; spec validated against node list. Test: unknown node is rejected, not guessed.

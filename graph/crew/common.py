@@ -1,0 +1,81 @@
+"""Guarded writes to the crew's shared Relate store."""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from hashlib import sha256
+import json
+from uuid import uuid4
+
+SUBJECT_KEYS = {
+    "Fund": "id", "Custodian": "name", "Auditor": "name", "Administrator": "name",
+    "TransferAgent": "name", "Chain": "name", "Issuer": "name", "Obligor": "name",
+    "Eligibility": "who",
+}
+FINDING_KINDS = {"conflicting", "unconfirmed", "single_source", "stale", "orphan", "systemic"}
+
+
+def timestamp() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def digest(value: object) -> str:
+    return sha256(json.dumps(value, sort_keys=True, allow_nan=False).encode()).hexdigest()
+
+
+def start_run(g, agent: str, inputs: object = None, model: str = "offline") -> str:
+    run = str(uuid4())
+    g.execute(
+        "CREATE (:Run {id:$id, agent:$agent, startedAt:$started, inputHash:$hash, "
+        "model:$model, outcome:'running'})",
+        {"id": run, "agent": agent, "started": timestamp(), "hash": digest(inputs), "model": model},
+    )
+    return run
+
+
+def finish_run(g, run: str, outcome: str = "success") -> None:
+    if outcome not in {"success", "failed"}:
+        raise ValueError("invalid Run outcome")
+    g.execute(
+        "MATCH (r:Run {id:$id}) SET r.outcome=$outcome, r.finishedAt=$finished",
+        {"id": run, "outcome": outcome, "finished": timestamp()},
+    )
+
+
+def upsert_finding(
+    g, run: str, kind: str, subject: tuple[str, str], text: str, severity: str,
+    sources: list[tuple[str, str]], *, field: str = "", payload: object = None,
+) -> str:
+    label, subject_id = subject
+    if kind not in FINDING_KINDS or label not in SUBJECT_KEYS:
+        raise ValueError("invalid Finding kind or subject label")
+    if severity not in {"high", "medium", "low"} or not text.strip():
+        raise ValueError("invalid Finding severity or text")
+    key = SUBJECT_KEYS[label]
+    finding = digest([kind, label, subject_id, field])
+    params = {"id": finding, "run": run, "kind": kind, "subject": subject_id,
+              "label": label, "field": field, "text": text, "severity": severity,
+              "now": timestamp(), "payload": json.dumps(payload, sort_keys=True, allow_nan=False)}
+    for url, as_of in sources:
+        if not url.startswith(("https://", "http://")) or not as_of:
+            raise ValueError("Finding sources require a URL and date")
+        if not g.execute("MATCH (s:Source {url:$url}) RETURN s LIMIT 1", {"url": url}).data:
+            raise ValueError(f"unknown Finding source: {url}")
+    result = g.execute(
+        f"MATCH (n:{label} {{{key}:$subject}}), (r:Run {{id:$run, outcome:'running'}}) "
+        "MERGE (f:Finding {id:$id}) "
+        "ON CREATE SET f.firstSeen=$now, f.status='open' "
+        "SET f.kind=$kind, f.subjectId=$subject, f.subjectLabel=$label, f.field=$field, "
+        "f.text=$text, f.severity=$severity, f.lastSeen=$now, f.payload=$payload, "
+        "f.status=CASE WHEN f.status='resolved' THEN 'open' ELSE f.status END "
+        "MERGE (f)-[:ABOUT]->(n) MERGE (f)-[:PRODUCED_BY]->(r) RETURN f.id AS id",
+        params,
+    ).data
+    if not result:
+        raise ValueError("Finding requires a known subject and an active Run")
+    for url, as_of in set(sources):
+        g.execute(
+            "MATCH (f:Finding {id:$id}), (s:Source {url:$url}) "
+            "MERGE (f)-[:USED {asOf:$date}]->(s)",
+            {"id": finding, "url": url, "date": as_of},
+        )
+    return finding
