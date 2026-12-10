@@ -1,0 +1,36 @@
+name: Relate evidence impact
+
+on:
+  push:
+    branches: [main, relate-cypher]
+  pull_request:
+
+jobs:
+  offline-evidence:
+    runs-on: ubuntu-latest
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r graph/requirements.txt
+      - run: python graph/eval.py
+      - run: python -m unittest discover -s graph/crew
+      - run: python graph/test_xray.py
+      - run: python graph/test_capture_metrics.py
+      - run: python graph/test_change.py
+      - name: Build an inspectable audit graph for each fund
+        run: |
+          for fund in benji ousg; do
+            python graph/crew/research_demo.py --fund "$fund" --approve \
+              --reports "reports/$fund" --save-graph "reports/$fund/audit.rl"
+            python graph/crew/evidence_view.py "reports/$fund/audit.rl" \
+              --fund "$fund" --reports "reports/$fund/reopened"
+            cmp "reports/$fund/evidence.html" "reports/$fund/reopened/evidence.html"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: token-station-evidence-audits
+          path: reports/

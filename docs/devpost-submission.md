@@ -14,8 +14,12 @@ The Analyst Crew uses Relate to pass work between runs. In the evidence demo,
 the Auditor opens a task for BENJI's missing auditor relationship. A Researcher
 proposes a reviewed SEC filing for a specific fiscal period. The verifier
 rejects a wrong-role proposal and a reviewer approves the supported relationship.
-A second audit closes the original finding. The demo traces the proposal to the
-source and shows before and after briefs.
+A second audit closes the original finding. The demo compares the same graph
+results before review, after rejection, and after approval for BENJI and OUSG.
+The rejected proposal changes none of the watched results. Approved evidence
+adds the auditor dependency while custody remains unknown and the saved BNY
+Mellon custody claim stays fresh. Each replay can save a Relate database and
+export a browser-readable decision view.
 
 ## How we built it
 Python with relate-db 1.6.0 (embedded, Cypher with parameters, single `.rl` file). `graph/seed.py` rebuilds the graph from the repo's own data: D1 migrations replayed in SQLite, a dated DefiLlama snapshot, BlackRock's BUIDL launch release for custodian, administrator and auditor, Franklin Templeton's published BENJI holdings (2026-11-30), and the Switcher's curated migrations. Optional LLM (Anthropic, claude-sonnet-5-5) only routes and phrases; a post-check rejects any number not in the verified payload.

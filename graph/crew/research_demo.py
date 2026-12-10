@@ -2,6 +2,7 @@
 import argparse
 from datetime import date
 from pathlib import Path
+import json
 from shutil import copyfile, copyfileobj
 import sys
 from tempfile import TemporaryDirectory
@@ -11,10 +12,13 @@ sys.path.insert(0, str(ROOT))
 
 import relate
 
+from graph import xray
+
 from graph.crew.auditor import audit
 from graph.crew.briefer import brief
 from graph.crew.common import finish_run, start_run, timestamp
 from graph.crew.evidence_view import evidence_view
+from graph.crew.impact import BASELINE, state
 from graph.crew.live_evidence import REPORTS, discover_report, verify_live_report
 from graph.crew.researcher import promote, read_evidence, record_proposal, research, task_for
 
@@ -25,6 +29,8 @@ def demo(g, evidence: list[dict], reports: Path, day: date, *, fund: str = "benj
     task = task_for(g, fund, "auditor")
     candidate = next(row for row in evidence if row["fund"] == fund and row["role"] == "auditor")
     print(f"Auditor → Finding → Task {task['id']}")
+    xray.record(g, BASELINE)
+    baseline = state(g, fund, candidate["value"])
     before = brief(g, reports / "before", day)
     custody = task_for(g, fund, "custodian")
     wrong_role_run = start_run(g, "Reviewer", {"task": custody["id"], "fixture": "wrong role"})
@@ -39,6 +45,9 @@ def demo(g, evidence: list[dict], reports: Path, day: date, *, fund: str = "benj
         raise RuntimeError("wrong role passed verification")
     if research(g, fund, "custodian", evidence) is not None:
         raise RuntimeError("expected insufficient evidence for custody")
+    after_rejection = state(g, fund, candidate["value"])
+    if after_rejection != baseline:
+        raise RuntimeError("a rejected proposal changed the verified risk results")
     print("Custodian remains unknown after research.")
     proposal = research(g, fund, "auditor", evidence, model=model)
     if proposal is None:
@@ -56,6 +65,22 @@ def demo(g, evidence: list[dict], reports: Path, day: date, *, fund: str = "benj
         {"id": proposal},
     ).data
     row = rows[0]
+    after_approval = state(g, fund, candidate["value"])
+    if (after_approval["auditor_finding"] != "resolved"
+            or fund.upper() not in after_approval["auditor_funds"]
+            or after_approval["custodian"] != baseline["custodian"]
+            or after_approval["custody_finding"] != baseline["custody_finding"]
+            or after_approval["bny_custody_claim"] != "FRESH"):
+        raise RuntimeError("the verified impact exceeded or missed the proposed relationship")
+    comparison = {
+        "fund": fund, "provider": candidate["value"], "before": baseline,
+        "after_rejection": after_rejection, "after_approval": after_approval,
+    }
+    g.execute("MATCH (p:Proposal {id:$id}) SET p.impact=$impact",
+              {"id": proposal, "impact": json.dumps(comparison, sort_keys=True)})
+    (reports / "impact.json").write_text(json.dumps(comparison, indent=2) + "\n", encoding="utf-8")
+    print("Impact: rejected evidence changed no watched results; approval added the auditor dependency.")
+    print("Custody still unknown. Saved BNY Mellon custody claim remains FRESH.")
     print(f"{row['fund'].upper()} → AUDITED_BY → {row['provider']} ({row['asOf']})")
     print(f"Finding {row['finding']} · Task {row['task']} · Proposal {row['proposal']}")
     print(f"Source {row['source']}\nBefore {before}\nAfter  {after}")

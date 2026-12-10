@@ -6,6 +6,21 @@ touch, and where the evidence runs out. The crew records findings, investigation
 tasks and reviewed proposals in one Relate graph alongside market data from
 Token Station and fee and tax data from True-Cost Switcher.
 
+## See what the evidence changes
+
+Token Station shows the same Relate questions **before review, after rejection,
+and after approval**. The OUSG example starts with an auditor gap. A real filing
+names an auditor, so it cannot resolve the custody gap. Approving the auditor
+evidence changes the auditor's dependency path and closes that finding. The
+custody finding stays open and the saved BNY Mellon custody claim stays fresh.
+
+Run the replay below with `--fund ousg` for Ondo's regulatory filing or omit it
+for BENJI's issuer report. Add `--save-graph reports/audit.rl` to keep a standalone
+Relate database. The demo emits an HTML decision view and machine-readable
+`impact.json`. The [CI workflow](.github/workflows/evidence-impact.yml) runs the
+replay for both funds, reopens both graphs and checks that they regenerate the
+same views.
+
 ## Try the offline demo
 
 Use Python 3.11 or later on a platform supported by `relate-db`.

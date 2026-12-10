@@ -13,7 +13,7 @@ def evidence_view(g, fund: str, directory: Path) -> Path:
         "OPTIONAL MATCH (p)-[:FROM]->(s:Source) "
         "RETURN f.id AS finding, f.field AS role, f.status AS finding_status, t.id AS task, "
         "t.status AS task_status, p.id AS proposal, p.status AS decision, p.payload AS payload, "
-        "p.reviewReason AS reason, r.id AS run, r.agent AS agent, s.url AS source, s.sha256 AS hash "
+        "p.reviewReason AS reason, p.impact AS impact, r.id AS run, r.agent AS agent, s.url AS source, s.sha256 AS hash "
         "ORDER BY f.field, p.status, p.id",
         {"fund": fund},
     ).data
@@ -21,6 +21,27 @@ def evidence_view(g, fund: str, directory: Path) -> Path:
         raise ValueError(f"no evidence tasks on record for {fund}")
     path = directory / "evidence.html"
     directory.mkdir(parents=True, exist_ok=True)
+    impacts = {r["impact"] for r in rows if r["impact"]}
+    overview = []
+    labels = {"auditor": "Auditor on record", "auditor_funds": "Funds linked to this auditor",
+              "auditor_finding": "Missing-auditor finding", "custodian": "Custodian on record",
+              "custody_finding": "Missing-custodian finding", "bny_custody_claim": "Saved BNY Mellon custody claim"}
+    for payload in sorted(impacts):
+        impact = json.loads(payload)
+        columns = [impact[key] for key in ("before", "after_rejection", "after_approval")]
+        table_rows = []
+        for key, label in labels.items():
+            values = [", ".join(col[key]) or "None on record" if isinstance(col[key], list)
+                      else col[key] for col in columns]
+            table_rows.append(f'<tr><th scope="row">{escape(label)}</th>'
+                              + "".join(f"<td>{escape(value)}</td>" for value in values) + "</tr>")
+        overview.append(
+            '<section><h2>What changed after review?</h2>'
+            '<div class="scroll"><table><thead><tr><th scope="col">Graph result</th>'
+            '<th scope="col">Before</th><th scope="col">After rejection</th>'
+            '<th scope="col">After approval</th></tr></thead>'
+            f'<tbody>{"".join(table_rows)}</tbody></table></div></section>'
+        )
     cards = []
     for row in rows:
         candidate = json.loads(row["payload"]) if row["payload"] else {}
@@ -51,8 +72,10 @@ def evidence_view(g, fund: str, directory: Path) -> Path:
         'main{max-width:850px;margin:auto;padding:40px 20px}section{background:white;border:1px solid #c9d7d2;'
         'border-radius:12px;padding:20px;margin:16px 0}h2{margin:0;font-size:1.2rem}'
         'dl{display:grid;grid-template-columns:minmax(100px,155px) minmax(0,1fr);gap:8px}'
-        'dt{font-weight:650}dd{margin:0;overflow-wrap:anywhere}a{color:#09614b}</style>'
-        f'<main><h1>{escape(fund.upper())} evidence audit</h1>{"".join(cards)}</main></html>',
+        'dt{font-weight:650}dd{margin:0;overflow-wrap:anywhere}a{color:#09614b}'
+        '.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;margin-top:1em}'
+        'th,td{text-align:left;vertical-align:top;padding:.55rem;border-bottom:1px solid #c9d7d2}</style>'
+        f'<main><h1>{escape(fund.upper())} evidence audit</h1>{"".join(overview)}{"".join(cards)}</main></html>',
         encoding="utf-8",
     )
     return path
