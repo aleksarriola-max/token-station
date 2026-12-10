@@ -56,6 +56,8 @@ def dispatch(method, path, args):
     if path == "/api/reviews" and method == "POST":
         key, _ = record(conn, args["origin"], args["target"], args["persona"])
         return {"id": key, "revisions": history(conn, key)}
+    if path == "/api/exposure-limit" and method == "POST":
+        return review.set_limit(conn, args["audit"], args["bps"])
     if path == "/api/fees" and method == "GET":
         return {"fees": current_fees(conn, args["audit"])}
     if path == "/api/fees/watch" and method == "POST":

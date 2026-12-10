@@ -148,7 +148,7 @@ type Revision = {
   id: string; sequence: number; publication: string | null; recorded_at?: string | null; result: Audit
   trigger?: { fund: string; as_of: string; source: string; coverage: string } | null
 }
-type SavedReview = { id: string; origin: string; target: string; persona: Persona; revisions: number }
+type SavedReview = { id: string; origin: string; target: string; persona: Persona; revisions: number; limitBps?: number | null; weight?: number | null; alerts?: {publication:string; date:string; source:string; prior:number; weight:number; maximum:number}[] }
 
 async function reviewRequest<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await reviewFetch(path, options)
@@ -305,6 +305,7 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
   }
   const revision = revisions[selectedRevision]
   const activeId = revision?.id.split(':')[0]
+  const active = saved.find(item => item.id === activeId)
   const newest = saved.find(item => item.id === activeId)?.revisions ?? revisions[0]?.sequence
   const previous = revisions[selectedRevision + 1]
   const audit = revision?.result
@@ -348,6 +349,7 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
         <button type="button" onClick={() => void openReview(item.id)}>
           {item.origin.toUpperCase()} → {item.target.toUpperCase()} · {PERSONAS.find(p => p.id === item.persona)?.label} · {item.revisions} {item.revisions === 1 ? 'revision' : 'revisions'}{pending(item) ? ' · Review update' : ''}
         </button>
+        {item.alerts?.map(alert => <p key={alert.publication}>Exposure limit crossed · {item.origin.toUpperCase()} in OUSG went from {(alert.prior/100).toFixed(2)}% to {(alert.weight/100).toFixed(2)}%, above your {alert.maximum/100}% limit. <a href={alert.source}>Issuer evidence · {alert.date}</a></p>)}
       </li>)}</ul>
     </section>
     {!replay && <form onSubmit={run}>
@@ -361,6 +363,21 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
     <p role="status">{state}</p>
     {audit && revision && <>
       <Exposure audit={audit} />
+      {active && revision.sequence === newest && active.target === 'ousg' && ['buidl','benji'].includes(active.origin) &&
+        <form key={active.id} onSubmit={async event => {
+          event.preventDefault()
+          const bps = Math.round(Number(new FormData(event.currentTarget).get('limit')) * 100)
+          try {
+            const result = await reviewRequest<{audits: SavedReview[]}>('/api/exposure-limit', {
+              method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({audit:active.id,bps})})
+            setSaved(result.audits)
+            setState('Exposure limit saved.')
+          } catch (error) { setState(String(error)) }
+        }}>
+          <label>Maximum {active.origin.toUpperCase()} exposure in OUSG (%)<input name="limit" type="number" min="0" max="100" step="0.01" required defaultValue={active.limitBps == null ? '' : active.limitBps/100}/></label>
+          <button>Save exposure limit</button>
+          {active.limitBps != null && <p>Watching {active.limitBps/100}% · {active.weight == null ? 'Insufficient evidence' : 'Latest weight: '+(active.weight/100).toFixed(2)+'%'}</p>}
+        </form>}
       <section><h2>Audit history</h2>
         {activeId && newest > revisions[0].sequence && <button onClick={() => void openReview(activeId)}>Open updated audit</button>}
         <label>Revision<select value={selectedRevision} onChange={event => setSelectedRevision(Number(event.target.value))}>

@@ -6,6 +6,14 @@ touch, and where the evidence runs out. The crew records findings, investigation
 tasks and reviewed proposals in one Relate graph alongside market data from
 Token Station and fee and tax data from True-Cost Switcher.
 
+## Audit an OUSG switch in the browser
+
+[Open the integrated app](https://token-station.aleksarriola.workers.dev/#/switch) or [try issuer approval in a private example](https://token-station.aleksarriola.workers.dev/?example=issuer#/switch). Relate saves audits on this device. No account or API key is required.
+
+1. Open the example audits. For BUIDL → OUSG, enter **32** for maximum exposure and save.
+2. Select **Detect issuer publication**. Enter a reviewer and rationale, accept the publication and record the decision.
+3. Inspect the review queue. The October baseline of 31.70% crossed the limit at 33.41% in the December 9 observation. BENJI → USTB keeps its original revision. The example reads the latest issuer observation, so later weights may differ.
+
 ## See what the evidence changes
 
 [Open the two-case judge walkthrough](JUDGE.md) to inspect the results in your browser.
@@ -31,7 +39,7 @@ same views.
 Use Python 3.11 or later on a platform supported by `relate-db`.
 
 ```sh
-git clone --branch relate-cypher --single-branch https://github.com/aleksarriola-max/token-station.git
+git clone --branch main --single-branch https://github.com/aleksarriola-max/token-station.git
 cd token-station
 python3 -m venv .venv
 . .venv/bin/activate
@@ -53,7 +61,7 @@ if you need to rebuild the input graph from source files.
 
 Educational tool. The underlying [Token Station app](https://token-station.aleksarriola.workers.dev)
 and [True-Cost Switcher](https://true-cost-switcher.aleksarriola.workers.dev)
-are separate from the graph demo.
+are also available online. The integrated audit above includes the cost receipt.
 
 ## Why a graph
 

@@ -74,7 +74,7 @@ class Handler(SimpleHTTPRequestHandler):
         return super().do_GET()
 
     def do_POST(self):
-        if self.path not in ("/api/publications/check", "/api/reviews", "/api/candidates/decision", "/api/fees/watch"):
+        if self.path not in ("/api/publications/check", "/api/reviews", "/api/candidates/decision", "/api/fees/watch", "/api/exposure-limit"):
             self.send_json({"error": "Unknown route."}, 404)
             return
         if self.workspace is None:
@@ -96,6 +96,12 @@ class Handler(SimpleHTTPRequestHandler):
             if self.path == "/api/publications/check":
                 with WORKSPACE_LOCK, relate.connect(str(self.workspace)) as conn, transaction(conn):
                     result = sync_publications(conn, curated_publications())
+                self.send_json(result)
+                return
+            if self.path == "/api/exposure-limit":
+                from review import set_limit
+                with WORKSPACE_LOCK, relate.connect(str(self.workspace)) as conn, transaction(conn):
+                    result = set_limit(conn, payload.get("audit"), payload.get("bps"))
                 self.send_json(result)
                 return
             if self.path == "/api/fees/watch":

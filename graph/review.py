@@ -215,6 +215,7 @@ def apply_on(conn, publication):
                 weightBps:$weight, publication:$publication}]->(u)
             """, fund=fund, underlying=underlying, publication=identifier,
             date=as_of, source=pub["source"], weight=weight)
+    evaluate_limits(conn, pub, identifier)
     revised = []
     for audit in impacted:
         key, changed = record(conn, audit["origin"], audit["target"], audit["persona"], identifier)
@@ -286,8 +287,50 @@ def history(conn, key):
              "trigger": json.loads(row["trigger"]) if row["trigger"] else None} for row in rows]
 
 
+def set_limit(conn, audit, bps):
+    revisions = history(conn, audit)
+    if not revisions or type(bps) is not int or not 0 <= bps <= 10000:
+        raise ValueError("Choose an audit and a limit from 0 to 100 percent.")
+    result = revisions[0]["result"]
+    if result["target"] != "ousg" or result["origin"] not in ("buidl", "benji"):
+        raise ValueError("Choose a tracked OUSG holding.")
+    weight = next((p["weight_bps"] for p in result["portfolio_positions"]
+                   if p["fund"] == "ousg" and p["underlying"] == result["origin"]), None)
+    pubs = read(conn, "MATCH (p:PortfolioPublication {fund:'ousg'}) WHERE p.replacedBy IS NULL RETURN p.payload AS payload ORDER BY p.asOf DESC LIMIT 1")
+    if pubs:
+        weight = json.loads(pubs[0]["payload"])["positions"].get(result["origin"])
+    read(conn, "MATCH (a:SwitchAudit {id:$id}) SET a.limitBps=$bps, a.lastWeight=$weight",
+         id=audit, bps=bps, weight=weight)
+    return {"audits": list_audits(conn)}
+
+
+def evaluate_limits(conn, pub, identifier):
+    rules = read(conn, "MATCH (a:SwitchAudit {target:$fund}) WHERE a.limitBps IS NOT NULL RETURN a.id AS id, a.origin AS underlying, a.limitBps AS maximum, a.lastWeight AS prior", fund=pub["fund"])
+    for rule in rules:
+        weight = pub["positions"].get(rule["underlying"])
+        prior, maximum = rule["prior"], rule["maximum"]
+        if prior is not None and weight is not None and prior <= maximum < weight:
+            read(conn, """
+                MATCH (a:SwitchAudit {id:$audit}), (p:PortfolioPublication {id:$pub})
+                CREATE (a)-[:HAS_ALERT]->(e:ExposureAlert {prior:$prior, weight:$weight, maximum:$maximum})
+                CREATE (e)-[:TRIGGERED_BY]->(p)
+                """, audit=rule["id"], pub=identifier, prior=prior, weight=weight, maximum=maximum)
+        read(conn, "MATCH (a:SwitchAudit {id:$id}) SET a.lastWeight=$weight", id=rule["id"], weight=weight)
+
+
 def list_audits(conn):
-    return read(conn, """
+    audits = read(conn, """
         MATCH (a:SwitchAudit) RETURN a.id AS id, a.origin AS origin, a.target AS target,
-            a.persona AS persona, a.sequence AS revisions ORDER BY revisions DESC, origin, target
+            a.persona AS persona, a.limitBps AS limitBps, a.lastWeight AS weight, a.sequence AS revisions ORDER BY revisions DESC, origin, target
         """)
+
+    alerts = read(conn, """
+        MATCH (a:SwitchAudit)-[:HAS_ALERT]->(e:ExposureAlert)-[:TRIGGERED_BY]->(p:PortfolioPublication)
+        RETURN a.id AS audit, e.prior AS prior, e.weight AS weight, e.maximum AS maximum,
+               p.id AS publication, p.payload AS payload ORDER BY p.asOf DESC
+        """)
+    by_id = {a["id"]: a for a in audits}
+    for alert in alerts:
+        pub = json.loads(alert.pop("payload"))
+        by_id[alert.pop("audit")].setdefault("alerts", []).append(dict(alert, date=pub["as_of"], source=pub["source"]))
+    return audits
