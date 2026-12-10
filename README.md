@@ -39,6 +39,12 @@ Every amount carries `asOf`. Every curated fact points to a Source node. Status 
 3. **Critic** is a rule-based gate: abstains on forecasts, advice and data the graph lacks; forces gaps (unconfirmed, conflicting, missing coverage) into the answer.
 4. **Writer** writes in first person from verified facts only. With an LLM key it is checked afterwards: any number not in the verified payload makes the system fall back to the deterministic writer.
 
+**Free-form Cypher.** When the fixed queries don't cover a question, the Retriever can have the model write Cypher from the graph's live schema (`graph/cypher_tool.py`). A code guard, not a prompt, enforces one statement, read clauses only (no CREATE/MERGE/SET/DELETE/CALL) and a 50-row cap, with one repair retry. You can also run your own query through the same guard and the Verifier/Critic/Writer path:
+
+    python graph/agent.py --cypher "MATCH (f:Fund)-[c:CUSTODIED_BY]->(x:Custodian) RETURN f.id AS fund, x.name AS custodian, c.status AS status, c.source AS source, c.asOf AS asOf" --offline
+
+The guard and the `--cypher` path are tested here; the model-written path needs a judge's key and was not run in my build environment. Relate's own CLI/MCP server was not used (its install script was blocked where I built this).
+
 Queries built: trace and two-hop exposure (BENJI only, the only fund with sourced positions), custody concentration, concentration index, yield/fees, pairwise comparison, eligibility traversal, freshness and gaps. **Not built, on purpose:** temporal change (the live API holds a single dated snapshot, so there is nothing real to compare) and holdings for the other five funds (no sourced positions found).
 
 ## Architecture
