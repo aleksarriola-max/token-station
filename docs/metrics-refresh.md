@@ -14,7 +14,7 @@ response is rejected so a partial refresh cannot stand in for a full day.
 After capture, on an isolated checkout, record the BNY Mellon blast claim against
 the old store, rebuild with `python graph/seed.py`, then run
 `python graph/xray.py recheck`. The claim becomes stale only if its verified
-payload changes. An unchanged result can legitimately remain fresh. Check AUM
+payload changes. An unchanged result remains fresh. For new blast claims, the CLI lists previous and current input values whenever the fingerprint changes. Check AUM
 and APY separately with `queries.q_change(g, "buidl")`, which returns both
 source observations and the delta, or an explanation when evidence is missing
 or conflicting.

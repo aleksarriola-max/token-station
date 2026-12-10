@@ -59,9 +59,35 @@ def blast(g, name, *, label=None):
     return out
 
 
-def fingerprint(b):
-    core = {k: v for k, v in b.items() if k in ("dependents", "aum_at_stake_usd", "total_exposure_usd", "unknown_funds", "total_aum_usd")}
-    return hashlib.sha256(json.dumps(core, sort_keys=True, default=str).encode()).hexdigest()[:16]
+CLAIM_INPUT_KEYS = {"dependents", "aum_at_stake_usd", "total_exposure_usd", "unknown_funds", "total_aum_usd"}
+
+
+def claim_inputs(b):
+    inputs = {key: b[key] for key in CLAIM_INPUT_KEYS if key in b}
+    if "dependents" in inputs:
+        inputs["dependents"] = sorted(inputs["dependents"], key=lambda row: (row["fund"], json.dumps(row, sort_keys=True)))
+    if "unknown_funds" in inputs:
+        inputs["unknown_funds"] = sorted(inputs["unknown_funds"])
+    return inputs
+
+
+def fingerprint(b, *, legacy=False):
+    inputs = {key: value for key, value in b.items() if key in CLAIM_INPUT_KEYS} if legacy else claim_inputs(b)
+    return hashlib.sha256(json.dumps(inputs, sort_keys=True, default=str).encode()).hexdigest()[:16]
+
+
+def changed_inputs(previous, current):
+    changes = []
+    for key in sorted(previous.keys() | current.keys()):
+        if key == "dependents":
+            old = {row["fund"]: row for row in previous.get(key, [])}
+            new = {row["fund"]: row for row in current.get(key, [])}
+            for fund in sorted(old.keys() | new.keys()):
+                if old.get(fund) != new.get(fund):
+                    changes.append({"input": f"dependent:{fund}", "before": old.get(fund), "after": new.get(fund)})
+        elif previous.get(key) != current.get(key):
+            changes.append({"input": key, "before": previous.get(key), "after": current.get(key)})
+    return changes
 
 
 def render(b):
@@ -88,8 +114,8 @@ def record(g, name):
     now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
     g.execute("MATCH (c:Claim {id:$id}) DETACH DELETE c", {"id": cid})
     used = [{"url": d["source"], "asOf": d["asOf"]} for d in b["dependents"] if d.get("source")]
-    g.execute("CREATE (c:Claim {id:$id, kind:'blast', subject:$n, computedAt:$t, fingerprint:$fp, text:$txt, funds:$funds, used:$used})",
-              {"id": cid, "n": name, "t": now, "fp": fingerprint(b), "txt": render(b), "funds": json.dumps([d["fund"] for d in b["dependents"]]), "used": json.dumps(used)})
+    g.execute("CREATE (c:Claim {id:$id, kind:'blast', subject:$n, computedAt:$t, fingerprint:$fp, text:$txt, funds:$funds, used:$used, payload:$payload})",
+              {"id": cid, "n": name, "t": now, "fp": fingerprint(b), "txt": render(b), "funds": json.dumps([d["fund"] for d in b["dependents"]]), "used": json.dumps(used), "payload": json.dumps(claim_inputs(b), sort_keys=True)})
     label, key = find_node(g, name)
     g.execute(f"MATCH (c:Claim {{id:$id}}), (n:{label} {{{key}:$n}}) MERGE (c)-[:ABOUT]->(n)", {"id": cid, "n": name})
     for d in b["dependents"]:
@@ -102,8 +128,8 @@ def record(g, name):
 def restore(g, saved):
     """Re-create Claim nodes after a graph rebuild with their OLD fingerprints, so recheck can see what changed."""
     for c in saved:
-        g.execute("CREATE (c:Claim {id:$id, kind:$k, subject:$s, computedAt:$t, fingerprint:$fp, text:$txt, funds:$funds, used:$used})",
-                  {"id": c["id"], "k": c["kind"], "s": c["subject"], "t": c["at"], "fp": c["fp"], "txt": c["text"], "funds": c["funds"], "used": c["used"]})
+        g.execute("CREATE (c:Claim {id:$id, kind:$k, subject:$s, computedAt:$t, fingerprint:$fp, text:$txt, funds:$funds, used:$used, payload:$payload})",
+                  {"id": c["id"], "k": c["kind"], "s": c["subject"], "t": c["at"], "fp": c["fp"], "txt": c["text"], "funds": c["funds"], "used": c["used"], "payload": c["payload"]})
         label, key = find_node(g, c["subject"])
         if label:
             g.execute(f"MATCH (c:Claim {{id:$id}}), (n:{label} {{{key}:$n}}) MERGE (c)-[:ABOUT]->(n)", {"id": c["id"], "n": c["subject"]})
@@ -114,15 +140,17 @@ def restore(g, saved):
 
 
 def saved_claims(g):
-    return g.execute("MATCH (c:Claim) RETURN c.id AS id, c.kind AS kind, c.subject AS subject, c.computedAt AS at, c.fingerprint AS fp, c.text AS text, c.funds AS funds, c.used AS used").data
+    return g.execute("MATCH (c:Claim) RETURN c.id AS id, c.kind AS kind, c.subject AS subject, c.computedAt AS at, c.fingerprint AS fp, c.text AS text, c.funds AS funds, c.used AS used, c.payload AS payload").data
 
 
 def recheck(g):
     out = []
-    for c in g.execute("MATCH (c:Claim {kind:'blast'}) RETURN c.id AS id, c.kind AS kind, c.subject AS subject, c.fingerprint AS fp, c.computedAt AS at").data:
+    for c in g.execute("MATCH (c:Claim {kind:'blast'}) RETURN c.id AS id, c.kind AS kind, c.subject AS subject, c.fingerprint AS fp, c.computedAt AS at, c.payload AS payload").data:
         b = blast(g, c["subject"])
-        now_fp = fingerprint(b) if "error" not in b else None
-        out.append({**c, "status": "FRESH" if now_fp == c["fp"] else "STALE", "now": now_fp})
+        now_fp = fingerprint(b, legacy=not c["payload"]) if "error" not in b else None
+        status = "FRESH" if now_fp == c["fp"] else "STALE"
+        changes = changed_inputs(json.loads(c["payload"]), claim_inputs(b)) if c["payload"] else []
+        out.append({**c, "status": status, "now": now_fp, "changes": changes})
     return out
 
 
@@ -140,5 +168,7 @@ if __name__ == "__main__":
     elif cmd == "recheck":
         for r in recheck(g):
             print(f"{r['status']:5} {r['id']} (computed {r['at']})")
+            for change in r["changes"]:
+                print(f"  {change['input']}: {json.dumps(change['before'])} → {json.dumps(change['after'])}")
     else:
         print(__doc__)
