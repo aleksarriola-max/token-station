@@ -36,6 +36,18 @@ This is not a chatbot over a database. Two analyses only make sense on a graph, 
     python graph/xray.py record "The Bank of New York Mellon"
     python graph/xray.py recheck
 
+## Analyst crew and evidence handoff
+
+Run `python graph/crew/run.py all --offline` to validate source snapshots, audit
+the graph, sweep dependencies, run three scenarios and write a dated brief. Every
+stage records a Run in the same Relate store.
+
+The [evidence demo](docs/evidence-demo.md) shows the Auditor finding a missing
+BENJI auditor relationship, the Researcher proposing evidence from a reviewed
+SEC filing, and the verifier rejecting that evidence for a different role.
+Explicit approval records the fiscal-period relationship on an isolated demo
+copy. The next audit resolves the original missing-edge Finding.
+
 ## How Relate is used
 
 - **Mode:** embedded, via the Python API (`relate.Database("data/tokenstation.rl")`), Cypher with parameters. The persistent store is the single file **`data/tokenstation.rl`**, committed to this repo.

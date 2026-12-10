@@ -10,6 +10,13 @@ On-chain data shows balances, not dependencies. Before moving money into a token
 ## What it does
 One Relate store (`data/tokenstation.rl`) holds funds, assets, obligors, custodians, auditors, chains, eligibility, fee tiers, redemption windows, ETF twins and the Switcher's venue and tax data. Every amount has an `asOf` date and every curated fact points to a Source node. A four-stage agent (Retriever, Verifier, Critic, Writer) answers questions from the graph: BENJI's exposure by obligor with a concentration index, custody concentration across funds, pairwise comparison, eligibility traversal, yield and fees, data freshness. Numbers are recomputed in code, not by the model, and the Critic abstains on forecasts, advice and anything the graph does not hold.
 
+The Analyst Crew uses Relate to pass work between runs. In the evidence demo,
+the Auditor opens a task for BENJI's missing auditor relationship. A Researcher
+proposes a reviewed SEC filing for a specific fiscal period. The verifier
+rejects a wrong-role proposal and a reviewer approves the supported relationship.
+A second audit closes the original finding. The demo traces the proposal to the
+source and shows before and after briefs.
+
 ## How we built it
 Python with relate-db 1.6.0 (embedded, Cypher with parameters, single `.rl` file). `graph/seed.py` rebuilds the graph from the repo's own data: D1 migrations replayed in SQLite, a dated DefiLlama snapshot, BlackRock's BUIDL launch release for custodian, administrator and auditor, Franklin Templeton's published BENJI holdings (2026-11-30), and the Switcher's curated migrations. Optional LLM (Anthropic, claude-sonnet-5-5) only routes and phrases; a post-check rejects any number not in the verified payload.
 
@@ -20,7 +27,7 @@ Embedded Python API; MERGE/CREATE with parameters; multi-hop MATCH; OPTIONAL MAT
 Honest gaps: only BENJI publishes positions I could source; custodians are known for four of six funds; the live API holds a single dated snapshot, so I did not build a temporal query. The graph and agent report these gaps instead of filling them. BENJI holdings were extracted with an LLM-assisted fetch and are unaudited, and cover the whole fund, not just the tokenized class.
 
 ## Accomplishments
-10/10 golden questions, with expected values computed independently from the raw files, and failures found and fixed along the way.
+25/25 offline golden questions, with expected values computed independently from the raw files, and failures found and fixed along the way.
 
 ## What's next
 Source positions for the other five funds, a temporal query once there are two real snapshots, and a read-only MCP server so any agent can query the graph.

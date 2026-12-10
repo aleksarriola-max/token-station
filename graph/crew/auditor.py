@@ -2,6 +2,7 @@
 from collections import defaultdict
 from datetime import date, timedelta
 
+from .researcher import enqueue
 from .common import finish_run, start_run, timestamp, upsert_finding
 
 SEVERITY = {"conflicting": "high", "unconfirmed": "medium", "orphan": "medium",
@@ -44,6 +45,8 @@ def audit(g, as_of: date, stale_days: int = 90) -> list[dict]:
                 text = f"{fund.upper()} / {field}: unknown. No relationship is on record."
             finding = upsert_finding(g, run, kind, ("Fund", fund), text, SEVERITY[kind],
                                      sorted(sources), field=field)
+            if kind == "orphan":
+                enqueue(g, run, finding)
             findings.append({"id": finding, "kind": kind, "fund": fund, "field": field,
                              "severity": SEVERITY[kind]})
         active = {f["id"] for f in findings}
