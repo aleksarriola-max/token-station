@@ -24,6 +24,18 @@ Relationships in `data/tokenstation.rl` (160 nodes, 200+ edges, 55 Source nodes)
 
 Every amount carries `asOf`. Every curated fact points to a Source node. Status is `confirmed`, `unconfirmed` or `conflicting`, and the agent repeats that status instead of hiding it.
 
+## What is different here: the graph audits itself
+
+This is not a chatbot over a database. Two analyses only make sense on a graph, and they run without any model:
+
+**Blast radius** (`python graph/xray.py blast "The Bank of New York Mellon"`): pick any node and the graph walks its dependents: which funds, how much AUM, how much of that rests on an *unconfirmed* edge, and which funds the graph cannot see (no edge on record is reported as "unknown", never as "not affected"). Works for custodians, auditors, administrators, chains, issuers, eligibility classes and, through holdings, obligors (`"Credit Agricole CIB SA"` gives BENJI's $150M repo exposure).
+
+**Living ledger** (`record`, `claims`, `recheck`): every analysis can be stored back in the same Relate store as a `Claim` node with `ABOUT` edges to what it concerns and `USED` edges to the sources behind it, plus a fingerprint of its verified numbers. When the data changes (a new daily snapshot, a superseded fact), `recheck` recomputes every claim from the current graph and marks the ones that no longer hold STALE. Claims survive `seed.py` rebuilds, so the store accumulates what the system has asserted and can tell you which assertions to retire. `graph/test_xray.py` proves it on a temp copy: change one fund's AUM and only the claims that depend on it go stale.
+
+    python graph/xray.py blast "The Bank of New York Mellon"
+    python graph/xray.py record "The Bank of New York Mellon"
+    python graph/xray.py recheck
+
 ## How Relate is used
 
 - **Mode:** embedded, via the Python API (`relate.Database("data/tokenstation.rl")`), Cypher with parameters. The persistent store is the single file **`data/tokenstation.rl`**, committed to this repo.
