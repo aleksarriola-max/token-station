@@ -25,8 +25,9 @@ def find_node(g, name):
     return None, None
 
 
-def blast(g, name, *, label=None):
-    """What depends on this node? Everything is recomputed here in code from raw rows."""
+def blast(g, name, role=None, *, label=None):
+    """What depends on this node? Everything is recomputed here in code from raw rows. `role` (or `label`) picks one node label when a name has several."""
+    label = label or role
     if label is None:
         label, _ = find_node(g, name)
     if not label:

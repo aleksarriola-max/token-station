@@ -81,6 +81,8 @@ Every amount carries `asOf`. Every curated fact points to a Source node. Status 
     python graph/xray.py record "The Bank of New York Mellon"
     python graph/xray.py recheck
 
+**In the web app:** `#/network` renders the same graph as an interactive page (click a node for its blast radius), and a slow-drifting copy of it sits behind the hero. Both read `public/graph.json`, exported from Relate by `python graph/export.py`; the numbers come from `graph/xray.py`, not from the browser. `#/anatomy?fund=benji` is a scroll-driven case study per fund (wallet, gate, fund, vault, what is inside, exit) that follows one dollar and draws every stage from that fund's recorded data; gaps render as fog, never as a guess. Motion stops under `prefers-reduced-motion`.
+
 ## Analyst crew and evidence handoff
 
 Run `python graph/crew/run.py all --offline` to validate source snapshots, audit
