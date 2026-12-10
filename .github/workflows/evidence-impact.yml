@@ -72,3 +72,10 @@ jobs:
           name: token-station-switch-crossover
           path: reports/switch-crossover/
           if-no-files-found: error
+      - name: Build the timed offline judge demo
+        run: python graph/crew/judge_demo.py reports/token-station-judge-demo.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: token-station-judge-demo
+          path: reports/token-station-judge-demo.zip
+          if-no-files-found: error

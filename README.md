@@ -8,8 +8,10 @@ Token Station and fee and tax data from True-Cost Switcher.
 
 ## See what the evidence changes
 
-[Open the two-case judge walkthrough](JUDGE.md) to inspect the results in your browser.
-The [BENJI release guide](docs/evidence-demo.md#build-the-benji-release) builds
+[Build the two-minute offline judge demo](docs/judge-demo.md) to present the BENJI
+audit, Relate benchmark, Auditor recovery and switch crossover in one browser
+window. The [two-case evidence walkthrough](JUDGE.md) covers BENJI and OUSG in more
+detail. The [BENJI release guide](docs/evidence-demo.md#build-the-benji-release) builds
 one offline ZIP covering the rejected custody proposal, dated auditor approval,
 approval retry, and a simulated withdrawal with the reopened research task.
 

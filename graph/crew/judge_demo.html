@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Token Station · Offline judge demo</title>
+<style>
+:root{color-scheme:dark;--page:#101918;--panel:#172422;--line:#344642;--ink:#f4f8f4;--muted:#b4c7c1;--mint:#a5efc8;--amber:#ffcf91}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:1rem/1.48 system-ui,sans-serif}
+.shell{width:min(100% - 3rem,71rem);margin:0 auto}
+header{border-bottom:1px solid var(--line);padding:1rem 0}
+header .shell,.controls{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap}
+.brand{font-size:1.08rem;font-weight:760}
+.brand span{font-weight:450;color:var(--muted);margin-left:.5rem}
+a{color:var(--mint);text-underline-offset:.18em}
+button{font:inherit;font-weight:650;color:var(--ink);background:var(--panel);border:1px solid var(--line);padding:.52rem .8rem;border-radius:.45rem;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--mint)}
+button:disabled{opacity:.45;cursor:default}
+button.primary{background:var(--mint);color:#0f231b;border-color:transparent}
+:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
+nav{display:flex;gap:.3rem;flex-wrap:wrap;margin:1rem 0}
+nav a{color:var(--muted);text-decoration:none;padding:.5rem .65rem;border-radius:.4rem;font-weight:650}
+nav a[aria-current="step"]{color:var(--mint);background:var(--panel)}
+h1,h2,p{margin:0}
+h1{font-size:clamp(2rem,5vw,3.75rem);letter-spacing:-.045em;line-height:1.04;max-width:17ch}
+h2{font-size:1rem;line-height:1.3}
+.scene{min-height:27rem;padding:1.1rem 0 1.2rem}
+.scene h1:focus{outline:none}
+.lead{font-size:clamp(1rem,1.9vw,1.25rem);color:var(--muted);margin-top:.8rem;max-width:57ch}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.55rem;margin:1.15rem 0}
+.card{padding:.85rem;background:var(--panel);border:1px solid var(--line);border-radius:.5rem;min-width:0}
+.card strong{display:block;font-size:1.12rem;color:var(--mint);margin-top:.3rem}
+.card p{color:var(--muted);font-size:.92rem;margin-top:.25rem}
+.note{padding:.65rem .8rem;border-left:3px solid var(--amber);color:var(--muted);background:var(--panel);margin:1rem 0;max-width:72ch}
+.note strong{color:var(--ink)}
+.table{overflow:auto;margin:1.05rem 0;border:1px solid var(--line);border-radius:.5rem}
+table{border-collapse:collapse;width:100%;background:var(--panel);font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:.55rem .7rem;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+thead th{color:var(--mint);font-size:.89rem}
+tbody th{font-weight:620}
+tr:last-child :is(th,td){border-bottom:0}
+.proof{display:flex;gap:.55rem 1.15rem;flex-wrap:wrap;font-size:.94rem;margin-top:.8rem}
+.proof a{padding:.24rem 0}
+details{margin:.75rem 0}
+summary{cursor:pointer;color:var(--mint)}
+code{overflow-wrap:anywhere}
+.controls{border-top:1px solid var(--line);padding:1rem 0;color:var(--muted)}
+.controls div{display:flex;gap:.5rem}
+progress{height:.35rem;width:100%;vertical-align:top;accent-color:var(--mint);display:block}
+.clock{min-width:5ch;font-variant-numeric:tabular-nums;text-align:right;color:var(--muted)}
+footer{font-size:.87rem;color:var(--muted);padding:0 0 1rem}
+[hidden]{display:none!important}
+@media(max-width:35rem){.shell{width:calc(100% - 1.5rem)}.scene{min-height:0}th,td{padding:.4rem;font-size:.83rem}.brand span{display:block;margin-left:0}}
+</style>
+</head>
+<body>
+<header><div class="shell">
+  <div class="brand">Token Station <span>× Relate</span></div>
+  <div class="controls-inline" hidden><button class="primary" type="button" id="play">Start timed demo</button> <span class="clock" id="clock"></span></div>
+</div></header>
+<progress id="progress" aria-label="Walkthrough elapsed time" value="0" hidden></progress>
+<main class="shell">
+<nav aria-label="Demo scenes">
+  <a href="#evidence">BENJI evidence</a>
+  <a href="#benchmark">Benchmark</a>
+  <a href="#recovery">Agent recovery</a>
+  <a href="#switch">Switch cost</a>
+</nav>
+$scenes
+<div class="controls" hidden>
+  <span id="status" aria-live="polite"></span>
+  <div><button type="button" id="back">Back</button><button type="button" id="next">Next</button></div>
+</div>
+<footer><a href="walkthrough.md">Recording script</a> · <a href="manifest.json">Release manifest</a> · Revision <code>$revision</code></footer>
+</main>
+<script>
+const scenes = Array.from(document.querySelectorAll(".scene"));
+const links = Array.from(document.querySelectorAll("nav a"));
+const play = document.querySelector("#play");
+const back = document.querySelector("#back");
+const next = document.querySelector("#next");
+const status = document.querySelector("#status");
+const progress = document.querySelector("#progress");
+const clock = document.querySelector("#clock");
+const ends = scenes.reduce((total, scene) => {
+  total.push((total.at(-1) || 0) + Number(scene.dataset.seconds) * 1000);
+  return total;
+}, []);
+const duration = ends.at(-1);
+let active = 0;
+let started = null;
+let elapsed = 0;
+let frame = 0;
+
+function show(index, focus = false) {
+  active = index;
+  scenes.forEach((scene, i) => {
+    scene.hidden = i !== active;
+    if (i === active) links[i].setAttribute("aria-current", "step");
+    else links[i].removeAttribute("aria-current");
+  });
+  back.disabled = active === 0;
+  next.disabled = active === scenes.length - 1;
+  status.textContent = "Scene " + (active + 1) + " of " + scenes.length;
+  if (focus) scenes[active].querySelector("h1").focus();
+}
+
+function displayTime() {
+  progress.value = elapsed;
+  const seconds = Math.ceil((duration - elapsed) / 1000);
+  clock.textContent = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+}
+
+function tick(now) {
+  if (started === null) return;
+  elapsed = Math.min(duration, now - started);
+  const index = elapsed === duration ? scenes.length - 1 : ends.findIndex(end => elapsed < end);
+  if (index !== active) show(index);
+  displayTime();
+  if (elapsed === duration) {
+    started = null;
+    play.textContent = "Replay timed demo";
+    status.textContent = "Walkthrough complete";
+  } else {
+    frame = requestAnimationFrame(tick);
+  }
+}
+
+function pause() {
+  started = null;
+  cancelAnimationFrame(frame);
+}
+
+function jump(index) {
+  pause();
+  elapsed = index === 0 ? 0 : ends[index - 1];
+  show(index, true);
+  displayTime();
+  play.textContent = index === 0 ? "Start timed demo" : "Play from this scene";
+}
+
+play.addEventListener("click", () => {
+  if (started !== null) {
+    pause();
+    play.textContent = "Resume timed demo";
+    return;
+  }
+  if (elapsed === duration) {
+    elapsed = 0;
+    show(0);
+    displayTime();
+  }
+  started = performance.now() - elapsed;
+  play.textContent = "Pause timed demo";
+  frame = requestAnimationFrame(tick);
+});
+
+links.forEach((link, i) => link.addEventListener("click", event => {
+  event.preventDefault();
+  jump(i);
+}));
+back.addEventListener("click", () => jump(active - 1));
+next.addEventListener("click", () => jump(active + 1));
+document.addEventListener("keydown", event => {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented ||
+      event.target.closest("a, button, summary, input, textarea, select, .table")) return;
+  if (event.key === "ArrowLeft" && active > 0) jump(active - 1);
+  if (event.key === "ArrowRight" && active + 1 < scenes.length) jump(active + 1);
+});
+
+document.querySelector(".controls").hidden = false;
+document.querySelector(".controls-inline").hidden = false;
+progress.hidden = false;
+progress.max = duration;
+show(Math.max(0, scenes.findIndex(scene => "#" + scene.id === location.hash)));
+elapsed = active === 0 ? 0 : ends[active - 1];
+if (active > 0) play.textContent = "Play from this scene";
+displayTime();
+</script>
+</body>
+</html>
