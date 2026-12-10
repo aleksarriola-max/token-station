@@ -10,7 +10,15 @@ xray.record(g, "The Bank of New York Mellon")
 xray.record(g, "Credit Agricole CIB SA")
 assert all(r["status"] == "FRESH" for r in xray.recheck(g)), "fresh right after recording"
 g.execute("MATCH (f:Fund {id:'usyc'}) SET f.aum_usd = 2500000000")  # simulate a newer AUM snapshot
-res = {r["id"]: r["status"] for r in xray.recheck(g)}
+rows = {r["id"]: r for r in xray.recheck(g)}
+res = {cid: row["status"] for cid, row in rows.items()}
+bny = rows["blast:The Bank of New York Mellon"]
+changes = {c["input"]: c for c in bny["changes"]}
+assert changes["dependent:usyc"]["after"]["aum_usd"] == 2500000000, changes
+assert changes["dependent:usyc"]["before"]["aum_usd"] != 2500000000, changes
+assert changes["total_aum_usd"]["after"] - changes["total_aum_usd"]["before"] == (
+    changes["dependent:usyc"]["after"]["aum_usd"] - changes["dependent:usyc"]["before"]["aum_usd"]
+), changes
 assert res["blast:The Bank of New York Mellon"] == "STALE", res
 assert res["blast:Credit Agricole CIB SA"] == "FRESH", res
 about = g.execute("MATCH (c:Claim)-[:ABOUT]->(f:Fund {id:'usyc'}) RETURN c.id AS id").data

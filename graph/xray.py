@@ -25,11 +25,11 @@ def find_node(g, name):
     return None, None
 
 
-def blast(g, name, role=None):
-    """What depends on this node? Everything is recomputed here in code from raw rows. `role` picks one label when a name has several."""
-    label, key = find_node(g, name)
-    if role:
-        label, key = role, ("who" if role == "Eligibility" else "name")
+def blast(g, name, role=None, *, label=None):
+    """What depends on this node? Everything is recomputed here in code from raw rows. `role` (or `label`) picks one node label when a name has several."""
+    label = label or role
+    if label is None:
+        label, _ = find_node(g, name)
     if not label:
         return {"error": f"no node named '{name}'"}
     allf = g.execute("MATCH (f:Fund) RETURN f.id AS id, f.aum_usd AS aum, f.aum_asOf AS asOf").data
@@ -44,7 +44,7 @@ def blast(g, name, role=None):
         return {"node": name, "kind": label, "dependents": deps, "unknown_funds": unknown, "unknown_reason": "no sourced positions for these funds", "total_exposure_usd": sum(d["exposure_usd"] for d in deps)}
     if label == "Eligibility":
         rows = g.execute("MATCH (f:Fund)-[r:REQUIRES]->(e:Eligibility {who:$n}) RETURN f.id AS fund, r.status AS status, r.asOf AS asOf, r.source AS source", {"n": name}).data
-        return {"node": name, "kind": label, "dependents": rows, "unknown_funds": [], "unknown_reason": ""}
+        return {"node": name, "kind": label, "dependents": rows, "unknown_funds": [f["id"] for f in allf if f["id"] not in {r["fund"] for r in rows}], "unknown_reason": "eligibility relationship is missing"}
     rel = PROVIDER[label]
     rows = g.execute(
         f"MATCH (f:Fund)-[r:{rel}]->(n:{label} {{name:$n}}) RETURN f.id AS fund, f.aum_usd AS aum, f.aum_asOf AS aumAsOf, r.status AS status, r.asOf AS asOf, r.source AS source", {"n": name}).data
@@ -60,9 +60,35 @@ def blast(g, name, role=None):
     return out
 
 
-def fingerprint(b):
-    core = {k: v for k, v in b.items() if k in ("dependents", "aum_at_stake_usd", "total_exposure_usd", "unknown_funds", "total_aum_usd")}
-    return hashlib.sha256(json.dumps(core, sort_keys=True, default=str).encode()).hexdigest()[:16]
+CLAIM_INPUT_KEYS = {"dependents", "aum_at_stake_usd", "total_exposure_usd", "unknown_funds", "total_aum_usd"}
+
+
+def claim_inputs(b):
+    inputs = {key: b[key] for key in CLAIM_INPUT_KEYS if key in b}
+    if "dependents" in inputs:
+        inputs["dependents"] = sorted(inputs["dependents"], key=lambda row: (row["fund"], json.dumps(row, sort_keys=True)))
+    if "unknown_funds" in inputs:
+        inputs["unknown_funds"] = sorted(inputs["unknown_funds"])
+    return inputs
+
+
+def fingerprint(b, *, legacy=False):
+    inputs = {key: value for key, value in b.items() if key in CLAIM_INPUT_KEYS} if legacy else claim_inputs(b)
+    return hashlib.sha256(json.dumps(inputs, sort_keys=True, default=str).encode()).hexdigest()[:16]
+
+
+def changed_inputs(previous, current):
+    changes = []
+    for key in sorted(previous.keys() | current.keys()):
+        if key == "dependents":
+            old = {row["fund"]: row for row in previous.get(key, [])}
+            new = {row["fund"]: row for row in current.get(key, [])}
+            for fund in sorted(old.keys() | new.keys()):
+                if old.get(fund) != new.get(fund):
+                    changes.append({"input": f"dependent:{fund}", "before": old.get(fund), "after": new.get(fund)})
+        elif previous.get(key) != current.get(key):
+            changes.append({"input": key, "before": previous.get(key), "after": current.get(key)})
+    return changes
 
 
 def render(b):
@@ -71,7 +97,7 @@ def render(b):
     L = [f"Blast radius of {b['node']} ({b['kind']})"]
     for d in b["dependents"]:
         v = d.get("aum_usd") or d.get("exposure_usd")
-        L.append(f"  {d['fund']:6} {('$%.2fB' % (v/1e9) if v and v >= 1e9 else '$%.0fM' % (v/1e6)) if v else 'n/a':>9}  {d.get('status',''):12} as of {d['asOf']}")
+        L.append(f"  {d['fund']:6} {('$%.2fB' % (v/1e9) if v and v >= 1e9 else '$%.0fM' % (v/1e6)) if v else 'n/a':>9}  {(d.get('status') or 'unknown'):12} as of {d['asOf']}")
     if "aum_at_stake_usd" in b:
         L.append(f"  at stake: ${b['aum_at_stake_usd']/1e9:.2f}B = {b['share_of_total_aum_pct']}% of ${b['total_aum_usd']/1e9:.2f}B (of which unconfirmed: ${b['of_which_unconfirmed_usd']/1e9:.2f}B)")
     if "total_exposure_usd" in b:
@@ -89,41 +115,43 @@ def record(g, name):
     now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
     g.execute("MATCH (c:Claim {id:$id}) DETACH DELETE c", {"id": cid})
     used = [{"url": d["source"], "asOf": d["asOf"]} for d in b["dependents"] if d.get("source")]
-    g.execute("CREATE (c:Claim {id:$id, kind:'blast', subject:$n, computedAt:$t, fingerprint:$fp, text:$txt, funds:$funds, used:$used})",
-              {"id": cid, "n": name, "t": now, "fp": fingerprint(b), "txt": render(b), "funds": json.dumps([d["fund"] for d in b["dependents"]]), "used": json.dumps(used)})
+    g.execute("CREATE (c:Claim {id:$id, kind:'blast', subject:$n, computedAt:$t, fingerprint:$fp, text:$txt, funds:$funds, used:$used, payload:$payload})",
+              {"id": cid, "n": name, "t": now, "fp": fingerprint(b), "txt": render(b), "funds": json.dumps([d["fund"] for d in b["dependents"]]), "used": json.dumps(used), "payload": json.dumps(claim_inputs(b), sort_keys=True)})
     label, key = find_node(g, name)
     g.execute(f"MATCH (c:Claim {{id:$id}}), (n:{label} {{{key}:$n}}) MERGE (c)-[:ABOUT]->(n)", {"id": cid, "n": name})
     for d in b["dependents"]:
         g.execute("MATCH (c:Claim {id:$id}), (f:Fund {id:$f}) MERGE (c)-[:ABOUT]->(f)", {"id": cid, "f": d["fund"]})
         if d.get("source"):
-            g.execute("MATCH (c:Claim {id:$id}), (s:Source {url:$u}) MERGE (c)-[:USED {asOf:$d}]->(s)", {"id": cid, "u": d["source"], "d": d["asOf"]})
+            g.execute("MATCH (c:Claim {id:$id}), (s:Source {url:$u, date:$d}) MERGE (c)-[:USED {asOf:$d}]->(s)", {"id": cid, "u": d["source"], "d": d["asOf"]})
     return b
 
 
 def restore(g, saved):
     """Re-create Claim nodes after a graph rebuild with their OLD fingerprints, so recheck can see what changed."""
     for c in saved:
-        g.execute("CREATE (c:Claim {id:$id, kind:$k, subject:$s, computedAt:$t, fingerprint:$fp, text:$txt, funds:$funds, used:$used})",
-                  {"id": c["id"], "k": c["kind"], "s": c["subject"], "t": c["at"], "fp": c["fp"], "txt": c["text"], "funds": c["funds"], "used": c["used"]})
+        g.execute("CREATE (c:Claim {id:$id, kind:$k, subject:$s, computedAt:$t, fingerprint:$fp, text:$txt, funds:$funds, used:$used, payload:$payload})",
+                  {"id": c["id"], "k": c["kind"], "s": c["subject"], "t": c["at"], "fp": c["fp"], "txt": c["text"], "funds": c["funds"], "used": c["used"], "payload": c["payload"]})
         label, key = find_node(g, c["subject"])
         if label:
             g.execute(f"MATCH (c:Claim {{id:$id}}), (n:{label} {{{key}:$n}}) MERGE (c)-[:ABOUT]->(n)", {"id": c["id"], "n": c["subject"]})
         for f in json.loads(c["funds"] or "[]"):
             g.execute("MATCH (c:Claim {id:$id}), (f:Fund {id:$f}) MERGE (c)-[:ABOUT]->(f)", {"id": c["id"], "f": f})
         for u in json.loads(c["used"] or "[]"):
-            g.execute("MATCH (c:Claim {id:$id}), (s:Source {url:$u}) MERGE (c)-[:USED {asOf:$d}]->(s)", {"id": c["id"], "u": u["url"], "d": u["asOf"]})
+            g.execute("MATCH (c:Claim {id:$id}), (s:Source {url:$u, date:$d}) MERGE (c)-[:USED {asOf:$d}]->(s)", {"id": c["id"], "u": u["url"], "d": u["asOf"]})
 
 
 def saved_claims(g):
-    return g.execute("MATCH (c:Claim) RETURN c.id AS id, c.kind AS kind, c.subject AS subject, c.computedAt AS at, c.fingerprint AS fp, c.text AS text, c.funds AS funds, c.used AS used").data
+    return g.execute("MATCH (c:Claim) RETURN c.id AS id, c.kind AS kind, c.subject AS subject, c.computedAt AS at, c.fingerprint AS fp, c.text AS text, c.funds AS funds, c.used AS used, c.payload AS payload").data
 
 
 def recheck(g):
     out = []
-    for c in g.execute("MATCH (c:Claim) RETURN c.id AS id, c.kind AS kind, c.subject AS subject, c.fingerprint AS fp, c.computedAt AS at").data:
+    for c in g.execute("MATCH (c:Claim {kind:'blast'}) RETURN c.id AS id, c.kind AS kind, c.subject AS subject, c.fingerprint AS fp, c.computedAt AS at, c.payload AS payload").data:
         b = blast(g, c["subject"])
-        now_fp = fingerprint(b) if "error" not in b else None
-        out.append({**c, "status": "FRESH" if now_fp == c["fp"] else "STALE", "now": now_fp})
+        now_fp = fingerprint(b, legacy=not c["payload"]) if "error" not in b else None
+        status = "FRESH" if now_fp == c["fp"] else "STALE"
+        changes = changed_inputs(json.loads(c["payload"]), claim_inputs(b)) if c["payload"] else []
+        out.append({**c, "status": status, "now": now_fp, "changes": changes})
     return out
 
 
@@ -141,5 +169,7 @@ if __name__ == "__main__":
     elif cmd == "recheck":
         for r in recheck(g):
             print(f"{r['status']:5} {r['id']} (computed {r['at']})")
+            for change in r["changes"]:
+                print(f"  {change['input']}: {json.dumps(change['before'])} → {json.dumps(change['after'])}")
     else:
         print(__doc__)
