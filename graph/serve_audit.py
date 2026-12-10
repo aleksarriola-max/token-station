@@ -11,7 +11,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import relate
 
-from review import WORKSPACE, history, initialize, list_audits, record, transaction
+from review import sync_publications, curated_publications, WORKSPACE, history, initialize, list_audits, record, transaction
 from switch_audit import audit
 from fee_watch import current_fees, watch_fee
 from candidates import decide, pending
@@ -74,7 +74,7 @@ class Handler(SimpleHTTPRequestHandler):
         return super().do_GET()
 
     def do_POST(self):
-        if self.path not in ("/api/reviews", "/api/candidates/decision", "/api/fees/watch"):
+        if self.path not in ("/api/publications/check", "/api/reviews", "/api/candidates/decision", "/api/fees/watch"):
             self.send_json({"error": "Unknown route."}, 404)
             return
         if self.workspace is None:
@@ -93,6 +93,11 @@ class Handler(SimpleHTTPRequestHandler):
             if not 0 < length <= 4096:
                 raise ValueError("Invalid review request size.")
             payload = json.loads(self.rfile.read(length))
+            if self.path == "/api/publications/check":
+                with WORKSPACE_LOCK, relate.connect(str(self.workspace)) as conn, transaction(conn):
+                    result = sync_publications(conn, curated_publications())
+                self.send_json(result)
+                return
             if self.path == "/api/fees/watch":
                 if not isinstance(payload, dict) or set(payload) != {"audit", "fund", "scope"} or not all(isinstance(v, str) for v in payload.values()):
                     raise ValueError("Invalid fee subscription.")

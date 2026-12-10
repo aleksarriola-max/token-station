@@ -205,6 +205,30 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
   const [listError, setListError] = useState('')
   const [state, setState] = useState('')
 
+  const [checking, setChecking] = useState(false)
+  const [coverage, setCoverage] = useState<{ fund: string; date: string }[]>([])
+  const [notice, setNotice] = useState('')
+  const checkPublications = useCallback(async () => {
+    setChecking(true)
+    try {
+      type Change = { fund: string; date: string; source: string; revised: string[] }
+      const result = await reviewRequest<{ changes: Change[]; audits: SavedReview[]; coverage: typeof coverage }>(
+        '/api/publications/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+      setSaved(result.audits)
+      setCoverage(result.coverage)
+      setListError('')
+      const affected = new Set(result.changes.flatMap(change => change.revised))
+      const names = result.audits.filter(item => affected.has(item.id)).map(item =>
+        `${item.origin.toUpperCase()} → ${item.target.toUpperCase()} (${PERSONAS.find(p => p.id === item.persona)?.label})`)
+      setNotice(result.changes.length
+        ? `${result.changes.length} new publication(s) incorporated. ${names.length ? 'Review: ' + names.join(', ') : 'No saved audits affected.'}`
+        : 'Up to date with the reviewed feed. No new publications.')
+    } catch (error) {
+      setNotice('')
+      setListError('Could not check reviewed publications. Try again. ' + String(error))
+    } finally { setChecking(false) }
+  }, [])
+
   const refresh = useCallback(async () => {
     try {
       const response = await reviewRequest<{ audits: SavedReview[] }>('/api/reviews')
@@ -217,7 +241,10 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
 
   // Refresh updates state after the network request settles.
   // oxlint-disable-next-line react/set-state-in-effect
-  useEffect(() => { void refresh() }, [refresh])
+  useEffect(() => {
+    void refresh()
+    if (!replay) void checkPublications()
+  }, [refresh, checkPublications])
 
   const [busy, setBusy] = useState(false)
   async function historical(apply: boolean) {
@@ -266,6 +293,8 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
     }
   }
   const revision = revisions[selectedRevision]
+  const activeId = revision?.id.split(':')[0]
+  const newest = saved.find(item => item.id === activeId)?.revisions ?? revisions[0]?.sequence
   const previous = revisions[selectedRevision + 1]
   const audit = revision?.result
   const pending = (item: SavedReview) => item.revisions > Math.max(1, reviewed[item.id] ?? 1)
@@ -291,6 +320,12 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
     </section> : <><a href="?example=ousg#/switch">Try the historical OUSG change</a>
       <CandidateReview onDecision={() => void refresh()} /></>}
     <section><h2>Review queue</h2>
+      <p>Checks Token Station’s reviewed portfolio publications when you open your personal audits.</p>
+      <button type="button" onClick={() => void checkPublications()} disabled={checking || busy || (replay && !saved.length)}>
+        {checking ? 'Checking publications…' : 'Check for new publications'}
+      </button>
+      {coverage.map(item => <p key={item.fund}>{item.fund.toUpperCase()} · Evidence incorporated through {item.date}</p>)}
+      <p role="status">{notice}</p>
       <button type="button" onClick={() => void refresh()}>Refresh queue</button>
       {listError && <p role="alert">{listError}</p>}
       {!saved.length && !listError && <p>Run an audit to save its first revision.</p>}
@@ -313,15 +348,16 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
     {audit && revision && <>
       <Exposure audit={audit} />
       <section><h2>Audit history</h2>
+        {activeId && newest > revisions[0].sequence && <button onClick={() => void openReview(activeId)}>Open updated audit</button>}
         <label>Revision<select value={selectedRevision} onChange={event => setSelectedRevision(Number(event.target.value))}>
           {revisions.map((item, index) => <option key={item.id} value={index}>
-            Revision {item.sequence}{index === 0 ? ' · Latest' : ''}
+            Revision {item.sequence}{item.sequence === newest ? ' · Latest' : ''}
           </option>)}
         </select></label>
         <p>{audit.origin.toUpperCase()} → {audit.target.toUpperCase()}</p>
         {revision.trigger && <p>Triggered by {revision.trigger.fund.toUpperCase()} publication · <a href={revision.trigger.source}>{revision.trigger.as_of}</a>
           {revision.trigger.coverage === 'partial' && ' · Partial coverage'}</p>}
-        {selectedRevision === 0 && revision.sequence > 1 && (reviewed[revision.id.split(':')[0]] ?? 1) < revision.sequence &&
+        {revision.sequence === newest && revision.sequence > 1 && (reviewed[revision.id.split(':')[0]] ?? 1) < revision.sequence &&
           <button type="button" onClick={markReviewed}>Mark update reviewed</button>}
         {previous && <><h3>Portfolio evidence changes</h3><PortfolioChanges before={previous.result} after={audit} /></>}
       </section>
@@ -356,7 +392,7 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
         </div>)}
         {audit.redemption.length === 0 && <p>Redemption route unresolved.</p>}
       </section>
-      <Receipt key={revision.id.split(':')[0]} audit={audit} recordedAt={revision.recorded_at} auditId={revision.id.split(':')[0]} latest={selectedRevision === 0} />
+      <Receipt key={revision.id.split(':')[0]} audit={audit} recordedAt={revision.recorded_at} auditId={revision.id.split(':')[0]} latest={revision.sequence === newest} />
     </>}
   </div>
 }

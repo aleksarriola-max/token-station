@@ -29,6 +29,8 @@ class Connection:
 
 def dispatch(method, path, args):
     conn = Connection()
+    if path == "/api/publications/check" and method == "POST":
+        return review.sync_publications(conn, review.curated_publications(args["positions"]))
     if ousgReplay and method == "POST" and path in ("/example/open", "/example/apply"):
         key, _ = record(conn, "buidl", "ousg", "us_qualified_purchaser")
         record(conn, "benji", "ustb", "us_qualified_purchaser")

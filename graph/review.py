@@ -224,8 +224,20 @@ def apply_on(conn, publication):
             "evaluated": [audit["id"] for audit in impacted], "revised": revised}
 
 
-def curated_publications():
-    positions = json.loads(LINKS.read_text(encoding="utf-8"))["positions"]
+def sync_publications(conn, publications):
+    changes = []
+    for publication in publications:
+        outcome = apply_on(conn, publication)
+        if not outcome["replayed"]:
+            changes.append({"fund": publication["fund"], "date": publication["as_of"],
+                            "source": publication["source"], "revised": outcome["revised"]})
+    coverage = read(conn, "MATCH (p:PortfolioPublication) RETURN p.fund AS fund, max(p.asOf) AS date ORDER BY fund")
+    return {"changes": changes, "coverage": coverage, "audits": list_audits(conn)}
+
+
+def curated_publications(positions=None):
+    if positions is None:
+        positions = json.loads(LINKS.read_text(encoding="utf-8"))["positions"]
     groups = {}
     for item in positions:
         key = (item["origin"], item["as_of"], item["source"])

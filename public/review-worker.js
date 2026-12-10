@@ -49,7 +49,14 @@ self.onmessage = ({data}) => {
     try {
       const { db, python } = await ready
       const write = data.method === 'POST'
-      python.globals.set('request_json', JSON.stringify([data.method, data.path, data.args]))
+      let args = data.args
+      if (data.path === '/api/publications/check') {
+        const response = await fetch('/review-runtime/positions.json', { cache: 'no-store' })
+        if (!response.ok) throw new Error('Reviewed publications could not be downloaded.')
+        args = await response.json()
+        if (!Array.isArray(args.positions)) throw new Error('Invalid reviewed publication feed.')
+      }
+      python.globals.set('request_json', JSON.stringify([data.method, data.path, args]))
       if (write) db.begin()
       let result
       try {

@@ -306,3 +306,10 @@ Use a current browser with OPFS support over HTTPS. No API key is required.
 For the shared operator queue and new issuer publications use the native
 Python workspace described above. Regenerate the browser seed with
 `python graph/export_browser.py` after updating the native snapshot.
+
+Opening personal switch audits checks the published, reviewed portfolio feed.
+“Check for new publications” fetches it again. Each accepted batch is applied
+transactionally; only dependent audits with changed evidence receive revisions.
+Updates awaiting review stay in the device’s queue until acknowledged. The
+historical example uses manual checks so its October baseline stays inspectable.
+The feed comes from the curated fund-links file bundled at deployment.
