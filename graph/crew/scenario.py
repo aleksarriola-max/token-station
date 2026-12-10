@@ -37,14 +37,19 @@ def scenario(g, spec: dict, *, model: str = "offline") -> dict:
     run = start_run(g, "Scenario", spec, model=model)
     try:
         matches = []
+        prefix, separator, name = spec["node"].partition(":")
+        if not separator:
+            name = spec["node"]
         for label in (*xray.PROVIDER, "Obligor", "Eligibility"):
+            if separator and label != prefix:
+                continue
             key = SUBJECT_KEYS[label]
-            if g.execute(f"MATCH (n:{label} {{{key}:$node}}) RETURN n LIMIT 1", spec).data:
+            if g.execute(f"MATCH (n:{label} {{{key}:$node}}) RETURN n LIMIT 1", {"node": name}).data:
                 matches.append(label)
         if len(matches) != 1:
             raise ValueError(f"unknown or ambiguous graph node: {spec['node']}")
         label = matches[0]
-        result = xray.blast(g, spec["node"], label=label)
+        result = xray.blast(g, name, label=label)
         sources = set(evidence(g, result))
         for dependent in result["dependents"]:
             params = {"id": dependent["fund"]}
@@ -85,7 +90,7 @@ def scenario(g, spec: dict, *, model: str = "offline") -> dict:
         key = SUBJECT_KEYS[label]
         g.execute(
             f"MATCH (c:Claim {{id:$id}}), (n:{label} {{{key}:$node}}) MERGE (c)-[:ABOUT]->(n)",
-            {"id": claim, "node": spec["node"]},
+            {"id": claim, "node": name},
         )
         finish_run(g, run)
         return {"id": claim, **result}

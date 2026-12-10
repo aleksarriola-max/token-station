@@ -67,7 +67,7 @@ Time budget: ~42 hours to deadline. Reserve Fri 3pm to 9pm ET for submission, vi
 - [x] **T1.3 Sweeper.** `graph/crew/sweeper.py`: run `xray.blast` for every provider, chain, obligor, eligibility node; rank by AUM at stake and by share unconfirmed; compute HHI per dimension; write `systemic` Findings. Golden check: BNY Mellon = 66.6% (lower bound), values computed from raw files.
 - [x] **T1.4 Scenario.** `graph/crew/scenario.py`: shock spec JSON `{node, kind, severity}`; code computes impact via blast + liquidity facts (redemption windows, WAM for BENJI). LLM only turns free text into the spec; spec validated against node list. Test: unknown node is rejected, not guessed.
 - [x] **T1.5 Briefer.** `graph/crew/briefer.py`: assemble open Findings + stale Claims + scenario results → markdown `reports/state-of-the-graph-YYYY-MM-DD.md`; offline mode is a deterministic template; LLM mode rewrites prose and the number-diff guard rejects any figure not in the payload.
-- [ ] **T1.6 Orchestrator CLI.** `python graph/crew/run.py all` runs Ingestor → Auditor → Sweeper → Scenario(default shocks) → Briefer, prints a table of Runs. This is the demo's centerpiece.
+- [x] **T1.6 Orchestrator CLI.** `python graph/crew/run.py all` runs Ingestor → Auditor → Sweeper → Scenario(default shocks) → Briefer, prints a table of Runs. This is the demo's centerpiece.
 - [ ] **T1.7 Eval v2.** Extend `graph/eval.py` to 20+ cases covering the crew (expected values from raw files). Keep all-pass.
 
 ### Tier 2: the parts that make it special (Thu afternoon → Thu night)
