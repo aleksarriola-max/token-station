@@ -1,0 +1,575 @@
+{
+ "_note": "Franklin OnChain U.S. Government Money Fund portfolio holdings as of 2026-11-30, from the issuer's published holdings file. Rows were extracted with an LLM-assisted fetch (WebFetch) and are unaudited; row count 113 matched the document. Categories: RA agency repo, TR treasury repo, AC agency coupon note, AD agency discount note, TB treasury bill, TN treasury note.",
+ "fund": "benji",
+ "as_of": "2026-11-30",
+ "wam_days": 25,
+ "wal_days": 87,
+ "source_url": "https://www.franklintempleton.com/forms-literature/download/Portfolio-Holdings-FranklinOnChainUSGovernmentMoneyFund113026-29386",
+ "rows": [
+  {
+   "issuer": "Bank of America Corp.",
+   "category": "RA",
+   "market_value": 50000000
+  },
+  {
+   "issuer": "Bank of America Corp.",
+   "category": "TR",
+   "market_value": 100000000
+  },
+  {
+   "issuer": "Bank of Montreal",
+   "category": "TR",
+   "market_value": 80000000
+  },
+  {
+   "issuer": "Bank of Montreal",
+   "category": "TR",
+   "market_value": 70000000
+  },
+  {
+   "issuer": "Credit Agricole CIB SA",
+   "category": "RA",
+   "market_value": 150000000
+  },
+  {
+   "issuer": "Federal Farm Credit Banks",
+   "category": "AC",
+   "market_value": 6250291
+  },
+  {
+   "issuer": "Federal Farm Credit Banks",
+   "category": "AC",
+   "market_value": 6003952
+  },
+  {
+   "issuer": "Federal Farm Credit Banks",
+   "category": "AC",
+   "market_value": 5000001
+  },
+  {
+   "issuer": "Federal Farm Credit Banks",
+   "category": "AC",
+   "market_value": 2501771
+  },
+  {
+   "issuer": "Federal Farm Credit Banks",
+   "category": "AC",
+   "market_value": 5008093
+  },
+  {
+   "issuer": "Federal Farm Credit Banks",
+   "category": "AC",
+   "market_value": 4498682
+  },
+  {
+   "issuer": "Federal Farm Credit Banks",
+   "category": "AC",
+   "market_value": 3900478
+  },
+  {
+   "issuer": "Federal Farm Credit Banks",
+   "category": "AC",
+   "market_value": 2199968
+  },
+  {
+   "issuer": "Federal Farm Credit Banks",
+   "category": "AC",
+   "market_value": 5001654
+  },
+  {
+   "issuer": "Federal Farm Credit Banks",
+   "category": "AC",
+   "market_value": 6000022
+  },
+  {
+   "issuer": "Federal Farm Credit Banks",
+   "category": "AC",
+   "market_value": 1855917
+  },
+  {
+   "issuer": "Federal Farm Credit Banks",
+   "category": "AC",
+   "market_value": 1300442
+  },
+  {
+   "issuer": "Federal Farm Credit Banks",
+   "category": "AC",
+   "market_value": 2299985
+  },
+  {
+   "issuer": "Federal Farm Credit Banks",
+   "category": "AC",
+   "market_value": 5100721
+  },
+  {
+   "issuer": "Federal Farm Credit Banks",
+   "category": "AC",
+   "market_value": 4728125
+  },
+  {
+   "issuer": "Federal Farm Credit Banks",
+   "category": "AC",
+   "market_value": 2300020
+  },
+  {
+   "issuer": "Federal Farm Credit Banks",
+   "category": "AC",
+   "market_value": 1000090
+  },
+  {
+   "issuer": "Federal Farm Credit Banks",
+   "category": "AC",
+   "market_value": 2501335
+  },
+  {
+   "issuer": "Federal Farm Credit Banks",
+   "category": "AC",
+   "market_value": 5899973
+  },
+  {
+   "issuer": "Federal Farm Credit Banks",
+   "category": "AC",
+   "market_value": 4274983
+  },
+  {
+   "issuer": "Federal Farm Credit Banks",
+   "category": "AC",
+   "market_value": 4810284
+  },
+  {
+   "issuer": "Federal Farm Credit Banks",
+   "category": "AC",
+   "market_value": 4500040
+  },
+  {
+   "issuer": "Federal Farm Credit Banks",
+   "category": "AC",
+   "market_value": 950890
+  },
+  {
+   "issuer": "Federal Farm Credit Banks",
+   "category": "AC",
+   "market_value": 5000430
+  },
+  {
+   "issuer": "Federal Farm Credit Banks",
+   "category": "AC",
+   "market_value": 1499673
+  },
+  {
+   "issuer": "Federal Farm Credit Banks",
+   "category": "AC",
+   "market_value": 2004502
+  },
+  {
+   "issuer": "Federal Home Loan Banks",
+   "category": "AC",
+   "market_value": 5500004
+  },
+  {
+   "issuer": "Federal Home Loan Banks",
+   "category": "AC",
+   "market_value": 8006059
+  },
+  {
+   "issuer": "Federal Home Loan Banks",
+   "category": "AC",
+   "market_value": 6570713
+  },
+  {
+   "issuer": "Federal Home Loan Banks",
+   "category": "AC",
+   "market_value": 7749921
+  },
+  {
+   "issuer": "Federal Home Loan Banks",
+   "category": "AC",
+   "market_value": 3004247
+  },
+  {
+   "issuer": "Federal Home Loan Banks",
+   "category": "AC",
+   "market_value": 49999624
+  },
+  {
+   "issuer": "Federal Home Loan Banks",
+   "category": "AC",
+   "market_value": 4000093
+  },
+  {
+   "issuer": "Federal Home Loan Banks",
+   "category": "AC",
+   "market_value": 7501298
+  },
+  {
+   "issuer": "Federal Home Loan Banks",
+   "category": "AC",
+   "market_value": 4999962
+  },
+  {
+   "issuer": "Federal Home Loan Banks",
+   "category": "AC",
+   "market_value": 9995853
+  },
+  {
+   "issuer": "Federal Home Loan Banks",
+   "category": "AC",
+   "market_value": 6999924
+  },
+  {
+   "issuer": "Federal Home Loan Banks",
+   "category": "AC",
+   "market_value": 49999515
+  },
+  {
+   "issuer": "Federal Home Loan Banks",
+   "category": "AC",
+   "market_value": 8599994
+  },
+  {
+   "issuer": "Federal Home Loan Banks",
+   "category": "AC",
+   "market_value": 7304331
+  },
+  {
+   "issuer": "Federal Home Loan Banks",
+   "category": "AC",
+   "market_value": 3000021
+  },
+  {
+   "issuer": "Federal Home Loan Banks",
+   "category": "AC",
+   "market_value": 6999935
+  },
+  {
+   "issuer": "Federal Home Loan Banks",
+   "category": "AC",
+   "market_value": 7499921
+  },
+  {
+   "issuer": "Federal Home Loan Banks",
+   "category": "AC",
+   "market_value": 9500037
+  },
+  {
+   "issuer": "Federal Home Loan Banks",
+   "category": "AC",
+   "market_value": 5000063
+  },
+  {
+   "issuer": "Federal Home Loan Banks",
+   "category": "AC",
+   "market_value": 5000323
+  },
+  {
+   "issuer": "Federal Home Loan Banks",
+   "category": "AC",
+   "market_value": 4999942
+  },
+  {
+   "issuer": "Federal Home Loan Banks",
+   "category": "AC",
+   "market_value": 5000077
+  },
+  {
+   "issuer": "Federal Home Loan Banks",
+   "category": "AC",
+   "market_value": 6599874
+  },
+  {
+   "issuer": "Federal Home Loan Banks",
+   "category": "AC",
+   "market_value": 8001438
+  },
+  {
+   "issuer": "Federal Home Loan Banks",
+   "category": "AC",
+   "market_value": 6999262
+  },
+  {
+   "issuer": "Federal Home Loan Banks",
+   "category": "AC",
+   "market_value": 10000174
+  },
+  {
+   "issuer": "Federal Home Loan Banks",
+   "category": "AC",
+   "market_value": 5250431
+  },
+  {
+   "issuer": "Federal Home Loan Banks",
+   "category": "AD",
+   "market_value": 7987291
+  },
+  {
+   "issuer": "Federal Home Loan Banks",
+   "category": "AD",
+   "market_value": 3979019
+  },
+  {
+   "issuer": "Federal Home Loan Banks",
+   "category": "AD",
+   "market_value": 8201082
+  },
+  {
+   "issuer": "Federal Home Loan Mortgage Corp.",
+   "category": "AC",
+   "market_value": 8300424
+  },
+  {
+   "issuer": "Federal Home Loan Mortgage Corp.",
+   "category": "AC",
+   "market_value": 4909403
+  },
+  {
+   "issuer": "Federal National Mortgage Assn.",
+   "category": "AC",
+   "market_value": 2103665
+  },
+  {
+   "issuer": "Federal National Mortgage Assn.",
+   "category": "AC",
+   "market_value": 4999580
+  },
+  {
+   "issuer": "Federal National Mortgage Assn.",
+   "category": "AC",
+   "market_value": 1599600
+  },
+  {
+   "issuer": "Federal National Mortgage Assn.",
+   "category": "AC",
+   "market_value": 1799854
+  },
+  {
+   "issuer": "Federal National Mortgage Assn.",
+   "category": "AC",
+   "market_value": 4998128
+  },
+  {
+   "issuer": "Federal National Mortgage Assn.",
+   "category": "AC",
+   "market_value": 7000311
+  },
+  {
+   "issuer": "Federal National Mortgage Assn.",
+   "category": "AC",
+   "market_value": 9499911
+  },
+  {
+   "issuer": "Federal National Mortgage Assn.",
+   "category": "AC",
+   "market_value": 7498862
+  },
+  {
+   "issuer": "U.S. Treasury",
+   "category": "TB",
+   "market_value": 10000000
+  },
+  {
+   "issuer": "U.S. Treasury",
+   "category": "TB",
+   "market_value": 29993414
+  },
+  {
+   "issuer": "U.S. Treasury",
+   "category": "TB",
+   "market_value": 8413539
+  },
+  {
+   "issuer": "U.S. Treasury",
+   "category": "TB",
+   "market_value": 10559585
+  },
+  {
+   "issuer": "U.S. Treasury",
+   "category": "TB",
+   "market_value": 11981291
+  },
+  {
+   "issuer": "U.S. Treasury",
+   "category": "TB",
+   "market_value": 24455797
+  },
+  {
+   "issuer": "U.S. Treasury",
+   "category": "TB",
+   "market_value": 12669589
+  },
+  {
+   "issuer": "U.S. Treasury",
+   "category": "TB",
+   "market_value": 30918255
+  },
+  {
+   "issuer": "U.S. Treasury",
+   "category": "TB",
+   "market_value": 22078944
+  },
+  {
+   "issuer": "U.S. Treasury",
+   "category": "TB",
+   "market_value": 7972487
+  },
+  {
+   "issuer": "U.S. Treasury",
+   "category": "TB",
+   "market_value": 18426428
+  },
+  {
+   "issuer": "U.S. Treasury",
+   "category": "TB",
+   "market_value": 18919912
+  },
+  {
+   "issuer": "U.S. Treasury",
+   "category": "TB",
+   "market_value": 34842876
+  },
+  {
+   "issuer": "U.S. Treasury",
+   "category": "TB",
+   "market_value": 4974975
+  },
+  {
+   "issuer": "U.S. Treasury",
+   "category": "TB",
+   "market_value": 9944228
+  },
+  {
+   "issuer": "U.S. Treasury",
+   "category": "TB",
+   "market_value": 4722418
+  },
+  {
+   "issuer": "U.S. Treasury",
+   "category": "TB",
+   "market_value": 12419704
+  },
+  {
+   "issuer": "U.S. Treasury",
+   "category": "TB",
+   "market_value": 4618976
+  },
+  {
+   "issuer": "U.S. Treasury",
+   "category": "TB",
+   "market_value": 9927830
+  },
+  {
+   "issuer": "U.S. Treasury",
+   "category": "TB",
+   "market_value": 6451530
+  },
+  {
+   "issuer": "U.S. Treasury",
+   "category": "TB",
+   "market_value": 9421245
+  },
+  {
+   "issuer": "U.S. Treasury",
+   "category": "TB",
+   "market_value": 25268472
+  },
+  {
+   "issuer": "U.S. Treasury",
+   "category": "TB",
+   "market_value": 4704051
+  },
+  {
+   "issuer": "U.S. Treasury",
+   "category": "TB",
+   "market_value": 13365921
+  },
+  {
+   "issuer": "U.S. Treasury",
+   "category": "TB",
+   "market_value": 4600858
+  },
+  {
+   "issuer": "U.S. Treasury",
+   "category": "TB",
+   "market_value": 10484750
+  },
+  {
+   "issuer": "U.S. Treasury",
+   "category": "TB",
+   "market_value": 11466821
+  },
+  {
+   "issuer": "U.S. Treasury",
+   "category": "TB",
+   "market_value": 21333079
+  },
+  {
+   "issuer": "U.S. Treasury",
+   "category": "TB",
+   "market_value": 8393639
+  },
+  {
+   "issuer": "U.S. Treasury",
+   "category": "TB",
+   "market_value": 11841007
+  },
+  {
+   "issuer": "U.S. Treasury",
+   "category": "TB",
+   "market_value": 9858580
+  },
+  {
+   "issuer": "U.S. Treasury",
+   "category": "TB",
+   "market_value": 4566633
+  },
+  {
+   "issuer": "U.S. Treasury",
+   "category": "TB",
+   "market_value": 3924836
+  },
+  {
+   "issuer": "U.S. Treasury",
+   "category": "TB",
+   "market_value": 9823495
+  },
+  {
+   "issuer": "U.S. Treasury",
+   "category": "TB",
+   "market_value": 9402700
+  },
+  {
+   "issuer": "U.S. Treasury",
+   "category": "TB",
+   "market_value": 10373338
+  },
+  {
+   "issuer": "U.S. Treasury",
+   "category": "TB",
+   "market_value": 10366285
+  },
+  {
+   "issuer": "U.S. Treasury",
+   "category": "TB",
+   "market_value": 6791928
+  },
+  {
+   "issuer": "U.S. Treasury",
+   "category": "TN",
+   "market_value": 8008981
+  },
+  {
+   "issuer": "U.S. Treasury",
+   "category": "TN",
+   "market_value": 4986068
+  },
+  {
+   "issuer": "U.S. Treasury",
+   "category": "TN",
+   "market_value": 3187903
+  },
+  {
+   "issuer": "U.S. Treasury",
+   "category": "TN",
+   "market_value": 3455457
+  }
+ ]
+}

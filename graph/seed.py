@@ -161,6 +161,34 @@ def main() -> None:
     source(tax["source_url"], tax["last_reviewed"])
     run("MERGE (t:TaxRule {id:$id}) SET t.data=$data, t.asOf=$d, t.source=$u", {"id": tax["key"], "data": tax["data"], "d": tax["last_reviewed"], "u": tax["source_url"]})
 
+    # ---- Extra sourced service providers ---------------------------------------------------
+    ROLE2 = {"custodian": ("Custodian", "CUSTODIED_BY"), "administrator": ("Administrator", "ADMINISTERED_BY"), "auditor": ("Auditor", "AUDITED_BY")}
+    for r in json.load(open(os.path.join(ROOT, "data", "curated", "service-providers.json")))["rows"]:
+        label, rel = ROLE2[r["role"]]
+        source(r["source_url"], r["as_of"])
+        run(f"MERGE (x:{label} {{name:$n}})", {"n": r["name"]})
+        run(f"MATCH (f:Fund {{id:$id}}), (x:{label} {{name:$n}}) MERGE (f)-[e:{rel}]->(x) SET e.status=$st, e.asOf=$d, e.source=$u", {"id": r["fund"], "n": r["name"], "st": r["status"], "d": r["as_of"], "u": r["source_url"]})
+        link_fact("Fund", r["fund"], r["role"], r["status"], r["source_url"], r["as_of"])
+
+    # ---- Portfolio holdings (only funds that publish them) ---------------------------------
+    CLASS = {"RA": "Agency repo", "TR": "Treasury repo", "AC": "Agency coupon note", "AD": "Agency discount note", "TB": "Treasury bill", "TN": "Treasury note"}
+    for hp in glob.glob(os.path.join(ROOT, "data", "snapshots", "*-holdings-*.json")):
+        h = json.load(open(hp))
+        source(h["source_url"], h["as_of"])
+        agg: dict[tuple[str, str], list[int]] = {}
+        for row in h["rows"]:
+            agg.setdefault((row["issuer"], row["category"]), []).append(row["market_value"])
+        for (obl, cat), vals in agg.items():
+            aid = f"{h['fund']}:{obl}:{cat}"
+            run("MERGE (o:Obligor {name:$o})", {"o": obl})
+            run("MERGE (c:AssetClass {name:$c})", {"c": CLASS[cat]})
+            run("MERGE (a:Asset {id:$id}) SET a.obligor=$o, a.category=$c, a.positions=$n", {"id": aid, "o": obl, "c": CLASS[cat], "n": len(vals)})
+            run("MATCH (a:Asset {id:$id}), (o:Obligor {name:$o}) MERGE (a)-[:ISSUED_BY]->(o)", {"id": aid, "o": obl})
+            run("MATCH (a:Asset {id:$id}), (c:AssetClass {name:$c}) MERGE (a)-[:OF_CLASS]->(c)", {"id": aid, "c": CLASS[cat]})
+            run("MATCH (f:Fund {id:$f}), (a:Asset {id:$id}) MERGE (f)-[r:HOLDS]->(a) SET r.marketValueUsd=$v, r.asOf=$d, r.source=$u, r.status='confirmed'", {"f": h["fund"], "id": aid, "v": sum(vals), "d": h["as_of"], "u": h["source_url"]})
+        run("MATCH (f:Fund {id:$f}) SET f.holdings_asOf=$d, f.holdings_wam_days=$w, f.holdings_total_usd=$t", {"f": h["fund"], "d": h["as_of"], "w": h["wam_days"], "t": sum(r["market_value"] for r in h["rows"])})
+        link_fact("Fund", h["fund"], "holdings", "confirmed", h["source_url"], h["as_of"])
+
     n, r = g.node_count(), g.relationship_count()
     g.close()
     print(f"wrote {os.path.relpath(OUT, ROOT)}: {n} nodes, {r} relationships, {len(sources)} sources")
