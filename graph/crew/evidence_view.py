@@ -5,6 +5,58 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 
+
+def approval_relationships(g, fund: str, role: str, proposal: str) -> str:
+    """Display only graph relationships that verify the reviewed role."""
+    role_types = {"auditor": "AUDITED_BY", "custodian": "CUSTODIED_BY"}
+    role_type = role_types.get(role)
+    if role_type is None:
+        return ""
+    rows = g.execute(
+        "MATCH (p:Proposal {id:$proposal, status:'promoted'})-[:FOR_TASK]->(t:Task {status:'done'}) "
+        "MATCH (t)-[:RESOLVES]->(f:Finding {kind:'orphan', field:$role, status:'resolved'}) "
+        "MATCH (f)-[:ABOUT]->(fund:Fund {id:$fund}) "
+        "MATCH (p)-[:PRODUCED_BY]->(run:Run {outcome:'success'}) "
+        "MATCH (p)-[:FROM]->(s:Source) "
+        "MATCH (fund)-[fact:HAS_FACT {field:$role, status:'confirmed'}]->(s) "
+        f"MATCH (fund)-[bound:{role_type} {{status:'confirmed'}}]->(provider) "
+        "WHERE bound.source=s.url AND bound.asOf=s.date AND fact.asOf=s.date "
+        "RETURN DISTINCT t.id AS task, f.id AS finding, run.id AS run, run.agent AS agent, "
+        "provider.name AS provider, s.url AS url, s.date AS effective, s.published AS published",
+        {"fund": fund, "role": role, "proposal": proposal},
+    ).data
+    if len(rows) != 1:
+        return '<p class="approval-unresolved">Exact approval path unavailable.</p>'
+
+    [row] = rows
+    fund_node = (fund, fund.upper())
+    proposal_node = (proposal, "Proposal")
+    task_node = (row["task"], "Research task")
+    finding_node = (row["finding"], "Finding")
+    run_node = (row["run"], f'{row["agent"]} run')
+    source_node = (f'{row["effective"]}::{row["url"]}', f'Source dated {row["effective"]}')
+    provider_node = (row["provider"], row["provider"])
+    edges = (
+        (proposal_node, "PRODUCED_BY", run_node),
+        (proposal_node, "FOR_TASK", task_node),
+        (task_node, "RESOLVES", finding_node),
+        (finding_node, "ABOUT", fund_node),
+        (proposal_node, "FROM", source_node),
+        (fund_node, "HAS_FACT", source_node),
+        (fund_node, role_type, provider_node),
+    )
+    items = "".join(
+        f'<li data-from="{escape(start[0], quote=True)}" data-edge="{edge}" '
+        f'data-to="{escape(end[0], quote=True)}">'
+        f'{escape(start[1])} <code>{edge}</code> {escape(end[1])}</li>'
+        for start, edge, end in edges
+    )
+    published = f'<p>Published {escape(row["published"])}</p>' if row["published"] else ""
+    return (
+        f'<details class="approval-path"><summary>Graph relationships behind approval</summary>'
+        f'<ol>{items}</ol>{published}</details>'
+    )
+
 def evidence_view(g, fund: str, directory: Path) -> Path:
     rows = g.execute(
         "MATCH (t:Task)-[:RESOLVES]->(f:Finding {subjectId:$fund}) "
@@ -68,8 +120,9 @@ def evidence_view(g, fund: str, directory: Path) -> Path:
         title = escape(f"{row['role'].title()} · {(row['decision'] or 'unknown').title()}")
         reason = escape(row["reason"] or "No verified resolution is recorded.")
         candidate_line = escape(f"{candidate['value']} · proposed as {candidate['role']}") if candidate else ""
+        path_details = approval_relationships(g, fund, row["role"], row["proposal"]) if row["decision"] == "promoted" else ""
         cards.append(f"<section><h2>{title}</h2><p>{reason}</p><p>{candidate_line}</p>"
-                     f"<dl>{trail}</dl>{source_link}</section>")
+                     f"<dl>{trail}</dl>{source_link}{path_details}</section>")
     path.write_text(
         '<!doctype html><html lang="en"><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
@@ -80,7 +133,9 @@ def evidence_view(g, fund: str, directory: Path) -> Path:
         'dl{display:grid;grid-template-columns:minmax(100px,155px) minmax(0,1fr);gap:8px}'
         'dt{font-weight:650}dd{margin:0;overflow-wrap:anywhere}a{color:#09614b}'
         '.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;margin-top:1em}'
-        'th,td{text-align:left;vertical-align:top;padding:.55rem;border-bottom:1px solid #c9d7d2}</style>'
+        'th,td{text-align:left;vertical-align:top;padding:.55rem;border-bottom:1px solid #c9d7d2}'
+        '.approval-path{margin-top:1em;border-top:1px solid #c9d7d2;padding-top:.85em}'
+        '.approval-path summary{cursor:pointer;font-weight:650}.approval-path li{margin:.25em 0}</style>'
         f'<main><h1>{escape(fund.upper())} evidence audit</h1>{"".join(overview)}{"".join(cards)}</main></html>',
         encoding="utf-8",
     )

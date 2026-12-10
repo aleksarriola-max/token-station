@@ -3,6 +3,7 @@ from contextlib import redirect_stdout
 from datetime import date
 from io import StringIO
 import json
+import re
 from pathlib import Path
 from shutil import copyfile
 from tempfile import TemporaryDirectory
@@ -36,6 +37,21 @@ class ImpactTest(unittest.TestCase):
                 reopened = relate.Database(str(path))
                 try:
                     self.assertEqual(evidence_view(reopened, fund, root / "reopened").read_bytes(), original)
+                    html = original.decode()
+                    self.assertEqual(re.findall(r'data-edge="([A-Z_]+)"', html),
+                                     ["PRODUCED_BY", "FOR_TASK", "RESOLVES", "ABOUT",
+                                      "FROM", "HAS_FACT", "AUDITED_BY"])
+                    self.assertEqual(html.count("Graph relationships behind approval"), 1)
+                    self.assertIn(f'Published {candidate["published"]}', html)
+                    reopened.execute(
+                        "MATCH (:Fund {id:$fund})-[fact:HAS_FACT]->"
+                        "(:Source {url:$url,date:$as_of}) "
+                        "WHERE fact.field=$role AND fact.asOf=$as_of DELETE fact",
+                        candidate,
+                    )
+                    fallback = evidence_view(reopened, fund, root / "missing-fact").read_text()
+                    self.assertNotIn('data-edge=', fallback)
+                    self.assertIn("Exact approval path unavailable.", fallback)
                 finally:
                     reopened.close()
                 comparison = json.loads((root / "impact.json").read_text())
