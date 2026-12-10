@@ -45,7 +45,7 @@ def q_all_aum(g):
 
 def q_yield(g, fund: str):
     """Q4: displayed APY, the fee tiers the graph knows, and the fund's passive twin."""
-    apy = g.execute("MATCH (f:Fund {id:$f})-[:HAS_METRIC]->(m:Metric {name:'apy_defillama'}) RETURN m.value AS apy, m.asOf AS asOf, m.source AS source", {"f": fund}).data
+    apy = g.execute("MATCH (f:Fund {id:$f})-[:HAS_METRIC]->(m:Metric {name:'apy_defillama'}) RETURN m.value AS apy, m.asOf AS asOf, m.source AS source ORDER BY m.asOf DESC LIMIT 1", {"f": fund}).data
     fees = g.execute("MATCH (f:Fund {id:$f})-[:CHARGES]->(t:FeeTier) RETURN t.kind AS kind, t.ratePct AS ratePct, t.appliesTo AS scope, t.status AS status, t.asOf AS asOf, t.source AS source", {"f": fund}).data
     twin = g.execute("MATCH (f:Fund {id:$f})-[:TWIN_OF]->(e:ETF) RETURN e.id AS twin, e.name AS name", {"f": fund}).data
     return {"apy": apy, "fees": fees, "twin": twin}

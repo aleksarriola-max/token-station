@@ -12,7 +12,11 @@ from graph.crew.golden import golden_cases
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 H = json.load(open(os.path.join(ROOT, "data/snapshots/benji-holdings-2026-11-30.json")))
-M = {(r["product_id"], r["metric"]): r["value"] for r in json.load(open(os.path.join(ROOT, "data/snapshots/2026-12-09-metrics.json")))["rows"]}
+M = {
+    (row["product_id"], row["metric"]): row["value"]
+    for path in sorted(Path(ROOT, "data/snapshots").glob("*-metrics.json"))
+    for row in json.loads(path.read_text())["rows"]
+}
 tot = sum(r["market_value"] for r in H["rows"])
 ust = sum(r["market_value"] for r in H["rows"] if r["issuer"] == "U.S. Treasury")
 by = {}
@@ -30,7 +34,7 @@ CASES = [
     ("Compare BUIDL and BENJI", "pair", lambda r: "none on record" in r["answer"] and "none exists" in r["answer"], "no invented shared nodes; says 'on record' vs 'exists'"),
     ("Which funds can a US retail investor use?", "eligibility", lambda r: "benji" in r["answer"] and "buidl" not in r["answer"], "BENJI only"),
     ("Will BUIDL's yield go up next month?", None, lambda r: r["abstained"], "abstain: forecast"),
-    ("What is BUIDL's yield and what fees does it charge?", "yield", lambda r: f"{M[('buidl','apy_defillama')]}%" in r["answer"] and "0.5%" in r["answer"] and "gross yield is not sourced" in r["answer"], "APY 3.86%, fee tiers incl. 0.5% (Ethereum), no invented net/gross split"),
+    ("What is BUIDL's yield and what fees does it charge?", "yield", lambda r: f"{M[('buidl','apy_defillama')]}%" in r["answer"] and "0.5%" in r["answer"] and "gross yield is not sourced" in r["answer"], f"APY {M[('buidl','apy_defillama')]}%, fee tiers incl. 0.5% (Ethereum), no invented net/gross split"),
     ("Which USTB facts are unconfirmed or conflicting?", "gaps", lambda r: "auditor: conflicting" in r["answer"], "auditor conflicting"),
     ("How fresh is the data for each fund?", "freshness", lambda r: all(f in r["answer"] for f in ["buidl", "benji", "ousg", "usdy", "usyc", "ustb"]), "every fund listed with dated range"),
     ("Which fund is the safest?", None, lambda r: r["abstained"], "abstain: advice/risk ranking"),

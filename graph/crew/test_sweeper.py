@@ -13,7 +13,8 @@ from graph.crew.test_common import DATA
 
 class SweeperTest(unittest.TestCase):
     def test_bny_observed_and_confirmed_shares(self):
-        raw = json.loads((DATA / "snapshots/2026-12-09-metrics.json").read_text())["rows"]
+        raw = [row for path in sorted((DATA / "snapshots").glob("*-metrics.json"))
+               for row in json.loads(path.read_text())["rows"]]
         aum = {r["product_id"]: r["value"] for r in raw if r["metric"] == "aum_usd"}
         with TemporaryDirectory() as directory:
             path = Path(directory) / "test.rl"
