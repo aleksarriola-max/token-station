@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "candidates": [],
+  "approved": [],
+  "observed": {
+    "publication": {
+      "fund": "ousg",
+      "as_of": "2026-12-09",
+      "source": "https://ondo.finance/ousg",
+      "coverage": "partial",
+      "positions": {
+        "buidl": 3341,
+        "benji": 880
+      }
+    },
+    "checked_at": "2026-12-10T20:13:51.052975+00:00",
+    "id": "dc532b3633ae715c2009a5c6e95e5634d8d3ece76e9db57c96b5edc7f52795ba"
+  }
+}
