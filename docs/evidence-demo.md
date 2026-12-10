@@ -19,11 +19,25 @@ source URL, document location, publication date, and fiscal period. The
 historical finding establishes who audited that period. Continuing appointment
 is unknown. The demo leaves the checked-in graph unchanged.
 
-To use Anthropic for evidence selection, install `anthropic`, set
-`ANTHROPIC_API_KEY` and add `--model`. The model receives the task and reviewed
-evidence candidates. Code checks the proposed fund, role and exact reviewed
-record before promotion. The live model path requires a key. Open-web discovery
-and live source validation are separate from this curated replay.
+## Live issuer verification
+
+With `curl` available, install the optional PDF parser and replay the handoff
+against the issuer's annual report:
+
+    python -m pip install pypdf
+    python graph/crew/research_demo.py --live-source --reports reports/live-demo --approve
+
+The verifier fetches the supported issuer PDF, locates the signed opinion for
+BENJI's March 2026 fiscal period, and prints the page and document hash. The
+demo reads the actual signer from that page. The model has no authority to
+choose a different fetch domain or promote a fact.
+
+For agent-led discovery, install `anthropic`, set `ANTHROPIC_API_KEY`, and use
+`--discover` instead of `--live-source`. Anthropic can search the SEC and
+Franklin Templeton domains. The demonstration can verify one supported issuer
+report and stops if search finds no supported result. `--model` instead uses
+Anthropic to propose from the supplied evidence. The no-key online verifier
+was tested. The keyed paths still need an end-to-end run.
 
 ## Two-minute recording
 

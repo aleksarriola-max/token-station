@@ -13,6 +13,8 @@ import relate
 
 from graph.crew.auditor import audit
 from graph.crew.briefer import brief
+from graph.crew.common import timestamp
+from graph.crew.live_evidence import ANNUAL_REPORT, discover_benji_report, verify_live_report
 from graph.crew.researcher import promote, read_evidence, research, task_for, verify_candidate
 
 
@@ -52,16 +54,32 @@ def demo(g, evidence: list[dict], reports: Path, day: date, *, model: bool = Fal
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reports", type=Path, required=True)
-    parser.add_argument("--model", action="store_true")
+    parser.add_argument("--model", action="store_true", help="Use Anthropic to propose from the evidence.")
+    live = parser.add_mutually_exclusive_group()
+    live.add_argument("--live-source", action="store_true", help="Fetch and verify the issuer report.")
+    live.add_argument("--discover", action="store_true", help="Find the issuer report with Anthropic web search.")
     parser.add_argument("--approve", action="store_true", required=True,
                         help="Approve the reviewed demo evidence on the isolated copy.")
     args = parser.parse_args()
+    evidence = read_evidence(ROOT / "data/research")
+    proof = None
+    if args.live_source or args.discover:
+        url = discover_benji_report() if args.discover else ANNUAL_REPORT
+        verified, proof = verify_live_report(url)
+        evidence = [verified]
+        print(f"Issuer report verified · {verified['location']} · SHA-256 {proof}")
     with TemporaryDirectory() as directory:
         path = Path(directory) / "demo.rl"
         copyfile(ROOT / "data/tokenstation.rl", path)
         g = relate.Database(str(path))
         try:
-            demo(g, read_evidence(ROOT / "data/research"), args.reports, date.today(), model=args.model)
+            row = demo(g, evidence, args.reports, date.today(), model=args.model or args.discover)
+            if proof:
+                g.execute(
+                    "MATCH (s:Source {url:$url, date:$date}) "
+                    "SET s.sha256=$hash, s.liveVerifiedAt=$now",
+                    {"url": row["source"], "date": row["asOf"], "hash": proof, "now": timestamp()},
+                )
         finally:
             g.close()
 

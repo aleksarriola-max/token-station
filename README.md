@@ -125,7 +125,7 @@ The [recorded evaluation](eval/golden-questions.md) covers 25 offline cases acro
 Q&A and the crew. Expected financial values come from the raw source snapshots.
 The separate Researcher test covers reviewer approval, role mismatch, changed
 evidence and abstention. The demo uses reviewed evidence from `data/research/`.
-The optional live Anthropic path has not been verified.
+The BENJI demo also supports a tested no-key fetch and verification of the issuer's annual report. The optional Anthropic web discovery and evidence-selection paths have not been verified. See the [live verification commands](docs/evidence-demo.md#live-issuer-verification).
 
 ## Data honesty
 
