@@ -53,3 +53,31 @@ export function stepLayout(pts: Pt[], links: [number, number][], w: number, h: n
     p.x = Math.min(w - 24, Math.max(24, p.x + p.vx)); p.y = Math.min(h - 24, Math.max(24, p.y + p.vy))
   }
 }
+
+const short = (s: string) => s.replace(/^The /, '').replace(/ (Corporation|Corp\.|LLP|LLC|Inc\.)$/i, '').replace(/ \(.*\)$/, '')
+
+export interface Chip { id: string; text: string; status: string }
+/** Dependency chips for one fund, straight from the graph's edges: custodian, auditor, chains. */
+export function fundChips(g: GraphData, fund: string): Chip[] {
+  const es = g.edges.filter(e => e.from === fund)
+  const chips: Chip[] = []
+  for (const [type, word] of [['CUSTODIED_BY', 'custody'], ['AUDITED_BY', 'audit'], ['TRANSFER_AGENT_IS', 'agent']] as const)
+    for (const e of es.filter(x => x.type === type)) chips.push({ id: e.to, text: `${word}: ${short(e.to)}`, status: e.status })
+  const chains = es.filter(e => e.type === 'ON_CHAIN')
+  if (chains.length) chips.push({ id: chains[0].to, text: `${chains.length} chain${chains.length === 1 ? '' : 's'}`, status: chains.every(c => c.status === 'confirmed') ? 'confirmed' : 'unconfirmed' })
+  const hold = es.filter(e => e.type === 'HOLDS')
+  if (hold.length) chips.push({ id: hold[0].to, text: `${hold.length} issuers held`, status: 'confirmed' })
+  return chips
+}
+
+/** Short true sentences for the board ticker, taken from the largest blast radii. Nothing is estimated here. */
+export function tickerFacts(g: GraphData): string[] {
+  const rows = Object.values(g.blast).flat().filter(b => b.aum_at_stake_usd !== undefined && (b.share_of_total_aum_pct ?? 0) > 0)
+  rows.sort((a, b) => (b.share_of_total_aum_pct ?? 0) - (a.share_of_total_aum_pct ?? 0))
+  const out = rows.slice(0, 3).map(b => `${short(b.node)} (${roleWord(b.kind)}) touches ${b.dependents.length} fund${b.dependents.length === 1 ? '' : 's'}: ${b.share_of_total_aum_pct}% of the size the graph can see`)
+  const unconf = rows.find(b => (b.of_which_unconfirmed_usd ?? 0) > 0)
+  if (unconf) out.push(`${money(unconf.of_which_unconfirmed_usd ?? 0)} rests on a link not yet confirmed by sources`)
+  const unknown = rows[0]?.unknown_funds ?? []
+  if (unknown.length) out.push(`No ${roleWord(rows[0].kind)} on record for ${unknown.map(u => u.toUpperCase()).join(', ')}: unknown, not safe`)
+  return out
+}

@@ -133,7 +133,7 @@ const KIND_ORDER = ['Fund', 'Custodian', 'Administrator', 'Auditor', 'TransferAg
 
 export function Network() {
   const data = useGraph()
-  const [sel, setSel] = useState<string | null>(null)
+  const [sel, setSel] = useState<string | null>(() => new URLSearchParams(location.hash.split('?')[1] ?? '').get('node'))
   const node: GNode | undefined = data?.nodes.find(n => n.id === sel)
   const blasts: Blast[] = sel && data ? data.blast[sel] ?? [] : []
   const edgesOf: GEdge[] = sel && data ? data.edges.filter(e => e.from === sel || e.to === sel) : []

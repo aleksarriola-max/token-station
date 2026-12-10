@@ -2,16 +2,16 @@ import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { prefersReducedMotion } from './motion'
 import './App.css'
-import { OUTCOME_LABEL, apiQuery, hashFor, parseHash, usd, viewHash, type Extras, type Persona } from './api'
+import { apiQuery, hashFor, parseHash, viewHash, type Extras, type Persona } from './api'
 import XRay from './XRay'
 import { Compare, Changes } from './Compare'
 import { Matrix } from './Matrix'
 import { Methodology } from './Methodology'
 import { Ride } from './Ride'
 import { Network } from './GraphView'
+import { Board } from './Board'
 import { Controls, CopyLink, Page, PersonaNav } from './Shell'
-import { INSTITUTION, fieldLabel, ruleNo } from './xray'
-import { SplitFlap } from './motion'
+import { INSTITUTION } from './xray'
 
 interface Item {
   product: { id: string; name: string; issuer: string; symbols: string[] }
@@ -83,29 +83,7 @@ function Overview({ persona, extras }: { persona: Persona; extras: Extras }) {
       {error && <p className="err" role="alert">Could not load verdicts ({error}).</p>}
       {!items && !error && <p className="muted">Loading…</p>}
 
-      <ol className="board" aria-label="Products">
-        {items?.map(({ product, verdict, unconfirmed, metrics }, row) => {
-          const aum = metrics.find(m => m.metric === 'aum_usd')
-          const why = verdict.reasons[0]
-          return (
-            <li key={`${product.id}-${persona}`} className={`slot ${verdict.outcome}`} style={{ ['--i' as string]: row }}>
-              <div className="who">
-                <h2><a href={hashFor(product.id, persona, null, extras)} style={{ viewTransitionName: `sym-${product.id}` }}>{product.symbols.join(' / ')}</a></h2>
-                <p>{product.name}<br />{product.issuer}</p>
-              </div>
-              <div className="status"><span className={`stamp ${verdict.outcome}`}><SplitFlap text={OUTCOME_LABEL[verdict.outcome]} delay={row * 3} /></span></div>
-              <div className="why">
-                <p><span className="ruleno">{why ? ruleNo(why.rule) : ''}</span> {why?.text}</p>
-                {verdict.flags.length > 0 && <ul className="flags">{verdict.flags.map(f => <li key={f.code}>{f.text}</li>)}</ul>}
-                {unconfirmed.length > 0 && <p className="todo">Not yet verified: {unconfirmed.map(fieldLabel).join(', ')}.</p>}
-              </div>
-              <div className="size">
-                {aum ? <><strong>{usd(aum.value)}</strong><span>size, DefiLlama, {aum.asOf.slice(0, 10)}</span></> : <><strong>Size pending</strong><span>first refresh not stored yet</span></>}
-              </div>
-            </li>
-          )
-        })}
-      </ol>
+      {items && <Board items={items} persona={persona} extras={extras} />}
 
       <footer>Educational tool. Not investment advice. Yields move with rates; nothing here is guaranteed.</footer>
       </section>

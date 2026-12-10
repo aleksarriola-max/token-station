@@ -24,3 +24,25 @@ describe('stepLayout', () => {
     for (const p of pts) { expect(p.x).toBeGreaterThanOrEqual(24); expect(p.x).toBeLessThanOrEqual(376) }
   })
 })
+import { fundChips, tickerFacts, type GraphData } from './network'
+const G: GraphData = {
+  generatedAt: 't', nodes: [],
+  edges: [
+    { from: 'buidl', to: 'The Bank of New York Mellon', type: 'CUSTODIED_BY', status: 'confirmed' },
+    { from: 'buidl', to: 'Ethereum', type: 'ON_CHAIN', status: 'confirmed' }, { from: 'buidl', to: 'Solana', type: 'ON_CHAIN', status: 'confirmed' },
+    { from: 'buidl', to: 'PricewaterhouseCoopers LLP', type: 'AUDITED_BY', status: 'unconfirmed' },
+  ],
+  blast: { 'The Bank of New York Mellon': [bny] },
+}
+describe('fundChips / tickerFacts', () => {
+  it('builds chips from edges only', () => {
+    const c = fundChips(G, 'buidl')
+    expect(c.map(x => x.text)).toEqual(['custody: Bank of New York Mellon', 'audit: PricewaterhouseCoopers', '2 chains'])
+    expect(c[1].status).toBe('unconfirmed')
+    expect(fundChips(G, 'benji')).toEqual([])
+  })
+  it('ticker states unknowns and unconfirmed money', () => {
+    const t = tickerFacts({ ...G, blast: { x: [{ ...bny, aum_at_stake_usd: 4176472397 }] } }).join(' | ')
+    expect(t).toContain('66.6%'); expect(t).toContain('not yet confirmed'); expect(t).toContain('unknown, not safe')
+  })
+})
