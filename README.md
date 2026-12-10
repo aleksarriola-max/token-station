@@ -36,6 +36,30 @@ This is not a chatbot over a database. Two analyses only make sense on a graph, 
     python graph/xray.py record "The Bank of New York Mellon"
     python graph/xray.py recheck
 
+## The Analyst Loop: an AI workflow that improves from what you tell it
+
+The graph has holes (BENJI, OUSG and USDY have no custodian, auditor, administrator or transfer agent on record; several USYC and USTB edges are unconfirmed). The Analyst Loop closes them with an agent, and gets better each round because Relate remembers every decision.
+
+    gaps in Relate --> Researcher (LLM + web search) --> Verifier (code) --> human review --> memory in Relate --+
+          ^                                                                                                     |
+          +----------------- lessons, trusted/rejected publishers, held sources, closed gaps <------------------+
+
+1. **Auditor** (Cypher, no model) lists every fund x role with no confirmed edge. `python graph/crew/loop.py audit` finds 17 today.
+2. **Researcher** (LLM with web search) takes one gap and returns `{value, url, quote}`: the organisation, the page, and a sentence copied verbatim from it. Its prompt includes what the loop has learned: past reviewer rejections for this role with reasons, accepted examples, publishers that passed or failed review. Those lessons are read out of Relate with Cypher (`Decision`, `Proposal`, `Publisher` nodes), not from a text file.
+3. **Verifier** (plain code, never an LLM) fetches the URL itself and checks that the quote is on the page, names the organisation, names the role and sits next to the fund. A made-up or paraphrased quote dies here. The agent can never write a fact.
+4. **Human review**: `loop.py review` shows the quote, the source tier and the publisher's learned trust. Accept promotes the proposal to a real `CUSTODIED_BY` (etc.) edge carrying the source and the quote. Reject needs a reason (`wrong_entity`, `wrong_role`, `outdated`, `weak_source`, `not_in_source`, `other`).
+5. **Learning, in two places.** In the prompt: the next Researcher run sees the rejection reasons. In code: publisher trust moves with decisions, the review queue is sorted by it, and a publisher rejected twice and never accepted is *held* so it stops costing reviewer time. `loop.py report` shows per round how many proposals failed the page check, were held, reviewed and accepted.
+
+Everything is appended to `data/memory/events.jsonl` and replayed into the graph by `seed.py`, so the repo stays the source of truth. `python graph/crew/test_loop.py` proves the mechanics offline with a scripted model and fixture pages (hallucinated and wrong-fund proposals rejected by the Verifier, rejection reason appears in the next prompt, learned hold rule, accepted proposal becomes a sourced edge, rebuild from the log gives the same graph).
+
+    export GROQ_API_KEY=...        # free tier works; model openai/gpt-oss-120b with its built-in browser_search
+    # or: export ANTHROPIC_API_KEY=...  (claude-sonnet-5-5 with the web_search tool); GROQ_API_KEYS=k1,k2 rotates keys on rate limits
+    python graph/crew/loop.py run --limit 3
+    python graph/crew/loop.py review
+    python graph/seed.py && python graph/export.py
+
+Honest limits: the test uses a scripted model, so it proves the loop's mechanics, not the quality of any real model's research. The sandbox this was built in had no LLM key or open web access, so real-model results are produced by whoever runs `loop.py run`; accepted facts then appear in the repo as events with their quotes. The learned prompt effect needs real runs to measure; the learned hold rule is deterministic and tested.
+
 ## How Relate is used
 
 - **Mode:** embedded, via the Python API (`relate.Database("data/tokenstation.rl")`), Cypher with parameters. The persistent store is the single file **`data/tokenstation.rl`**, committed to this repo.
@@ -84,7 +108,7 @@ flowchart LR
     python graph/eval.py                           # 10 golden questions, writes eval/golden-questions.md
     python graph/seed.py                           # optional: rebuild data/tokenstation.rl from the repo's own data
 
-**LLM key (optional, for routing and prose):** the agent uses the Anthropic API, model `claude-sonnet-5-5`. Judges enter their own key with `export ANTHROPIC_API_KEY=...` (also `pip install anthropic`) before running `python graph/agent.py "<question>"`. Keys are never committed (`.env*` is git-ignored). Without a key everything runs offline with the deterministic router and writer, and the recorded answers in `eval/golden-questions.md` show the output.
+**LLM key (optional):** the Q&A agent and the Analyst Loop both take a key from the environment: `GROQ_API_KEY` (free tier, `openai/gpt-oss-120b`) for the loop, or `ANTHROPIC_API_KEY` (`claude-sonnet-5-5`) for either. The Q&A agent below uses Anthropic. Judges enter their own key with `export ANTHROPIC_API_KEY=...` (also `pip install anthropic`) before running `python graph/agent.py "<question>"`. Keys are never committed (`.env*` is git-ignored). Without a key everything runs offline with the deterministic router and writer, and the recorded answers in `eval/golden-questions.md` show the output.
 
 Where persistent data lives: `data/tokenstation.rl` (graph), `data/snapshots/` (live metrics and holdings as fetched), `data/curated/` (extra sourced facts), `d1/migrations/` and `data/seed.json` (Token Station facts), `switcher/migrations/` (Switcher curated data).
 

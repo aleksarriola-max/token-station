@@ -197,6 +197,13 @@ def main() -> None:
         run("MATCH (f:Fund {id:$f}) SET f.holdings_asOf=$d, f.holdings_wam_days=$w, f.holdings_total_usd=$t", {"f": h["fund"], "d": h["as_of"], "w": h["wam_days"], "t": sum(r["market_value"] for r in h["rows"])})
         link_fact("Fund", h["fund"], "holdings", "confirmed", h["source_url"], h["as_of"])
 
+    # ---- Analyst Loop memory: proposals, human decisions, and the facts they promoted ----------
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from crew import memory as loop_memory
+    n_ev = loop_memory.replay(g)
+    if n_ev:
+        print(f"replayed {n_ev} analyst-loop events")
+
     if saved:
         import xray
         xray.restore(g, saved)

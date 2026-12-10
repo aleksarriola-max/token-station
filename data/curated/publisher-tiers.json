@@ -1,0 +1,5 @@
+{
+  "_note": "Source-quality POLICY, not facts about funds. Tier 1 = regulator or the fund's own issuer/manager; tier 2 = newswire carrying an issuer's release; anything else is tier 3. The loop learns on top of this from human accept/reject decisions.",
+  "tier1": ["sec.gov", "blackrock.com", "franklintempleton.com", "franklinresources.com", "ondo.finance", "hashnote.com", "superstate.com", "invesco.com", "securitize.io", "circle.com"],
+  "tier2": ["businesswire.com", "prnewswire.com", "globenewswire.com", "reuters.com"]
+}

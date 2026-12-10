@@ -61,6 +61,9 @@ Findings are idempotent: re-running the Auditor updates `lastSeen` and never dup
 
 Time budget: ~42 hours to deadline. Reserve Fri 3pm to 9pm ET for submission, video and buffer. **Tier 1 must ship.**
 
+### Status update (Thu Dec 10)
+Built on branch `analyst-loop`: `graph/crew/` with Auditor (gaps), Researcher (LLM + web search), Verifier (code), review CLI, event log memory replayed into Relate, learned hold rule, report, offline test. Next for a coding agent: run it with a real key against the 17 gaps, review honestly, rebuild, commit the log; add a held-out comparison of acceptance rate with vs without the lessons block (needs real runs); wire Proposal/Decision data into the UI.
+
 ### Tier 1: the crew core (Wed night → Thu midday)
 - [ ] **T1.1 Run + Finding model.** `graph/crew/common.py`: `start_run(agent)`, `finish_run`, `upsert_finding(kind, subject, text, severity, sources)`. Test: running twice creates one Finding with updated `lastSeen`.
 - [ ] **T1.2 Auditor.** `graph/crew/auditor.py`. Detectors in Cypher: conflicting (`HAS_FACT.status='conflicting'`), unconfirmed, single-source (a fact with only one Source), stale (asOf older than N days), orphan (Fund with no custodian/auditor edge). Output: ranked list. Test with a fixture graph.

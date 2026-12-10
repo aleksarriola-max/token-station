@@ -10,8 +10,11 @@ On-chain data shows balances, not dependencies. Before moving money into a token
 ## What it does
 One Relate store (`data/tokenstation.rl`) holds funds, assets, obligors, custodians, auditors, chains, eligibility, fee tiers, redemption windows, ETF twins and the Switcher's venue and tax data. Every amount has an `asOf` date and every curated fact points to a Source node. A four-stage agent (Retriever, Verifier, Critic, Writer) answers questions from the graph: BENJI's exposure by obligor with a concentration index, custody concentration across funds, pairwise comparison, eligibility traversal, yield and fees, data freshness. Numbers are recomputed in code, not by the model, and the Critic abstains on forecasts, advice and anything the graph does not hold.
 
+## The AI workflow
+The Analyst Loop is the agent part. An Auditor query finds what the graph does not know (17 provider gaps). A Researcher agent with web search proposes {organisation, URL, verbatim quote}. A code Verifier fetches the page and rejects anything whose quote is not really there. A human accepts or rejects with a reason. Accepted proposals become sourced edges; every decision is stored in Relate as Proposal/Decision/Publisher nodes and fed back: rejection reasons go into the next prompt, publisher trust re-ranks the review queue, and a repeatedly rejected source is held automatically. The agent proposes, code verifies, a human decides, Relate remembers.
+
 ## How we built it
-Python with relate-db 1.6.0 (embedded, Cypher with parameters, single `.rl` file). `graph/seed.py` rebuilds the graph from the repo's own data: D1 migrations replayed in SQLite, a dated DefiLlama snapshot, BlackRock's BUIDL launch release for custodian, administrator and auditor, Franklin Templeton's published BENJI holdings (2026-11-30), and the Switcher's curated migrations. Optional LLM (Anthropic, claude-sonnet-5-5) only routes and phrases; a post-check rejects any number not in the verified payload.
+Python with relate-db 1.6.0 (embedded, Cypher with parameters, single `.rl` file). `graph/seed.py` rebuilds the graph from the repo's own data: D1 migrations replayed in SQLite, a dated DefiLlama snapshot, BlackRock's BUIDL launch release for custodian, administrator and auditor, Franklin Templeton's published BENJI holdings (2026-11-30), and the Switcher's curated migrations. Optional LLM (Groq gpt-oss-120b free tier or Anthropic claude-sonnet-5-5) routes, phrases and researches gaps; a post-check rejects any number not in the verified payload.
 
 ## Relate capabilities used
 Embedded Python API; MERGE/CREATE with parameters; multi-hop MATCH; OPTIONAL MATCH; aggregation (sum, max, min, count); DISTINCT; `.rl` single-file persistence across processes.
@@ -29,7 +32,7 @@ Source positions for the other five funds, a temporal query once there are two r
 Relate (relate-db), Python, Cloudflare Workers and D1, DefiLlama API, Blockscout, TypeScript, React, Vite, vitest, decimal.js, Anthropic API (optional, runtime).
 
 ## AI tools used (disclosure)
-Significant: the code was written with Claude (Anthropic) in Claude Code, directed and reviewed by the author. Optional runtime LLM: Anthropic claude-sonnet-5-5 with the judge's own key (`ANTHROPIC_API_KEY`); offline mode needs no key.
+Significant: the code was written with Claude (Anthropic) in Claude Code, directed and reviewed by the author. Optional runtime LLM, with the judge's own key: Groq openai/gpt-oss-120b (`GROQ_API_KEY`) or Anthropic claude-sonnet-5-5 (`ANTHROPIC_API_KEY`); offline mode needs no key.
 
 ## Reused work (disclosure)
 Token Station and True-Cost Switcher are my own earlier repositories, both started 2026-12-08/09 inside the contest period. The graph, agent, eval and README are the contest work. The Switcher remains a standalone app.

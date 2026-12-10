@@ -16,6 +16,8 @@ Project: Token Station × Relate, a hackathon entry (Relate by Neo4j Hackathon, 
     python graph/seed.py                       # rebuild data/tokenstation.rl (keeps Claim nodes)
     python graph/eval.py                       # golden questions, must pass
     python graph/test_xray.py                  # ledger staleness test
+    python graph/crew/test_loop.py             # Analyst Loop mechanics, offline
+    python graph/crew/loop.py audit            # open gaps; `run` needs GROQ_API_KEY or ANTHROPIC_API_KEY
     python graph/agent.py "question" --offline
     python graph/xray.py blast "The Bank of New York Mellon"
     npm install && npm test                    # Token Station engine tests (TypeScript)
