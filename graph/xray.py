@@ -119,7 +119,7 @@ def saved_claims(g):
 
 def recheck(g):
     out = []
-    for c in g.execute("MATCH (c:Claim) RETURN c.id AS id, c.kind AS kind, c.subject AS subject, c.fingerprint AS fp, c.computedAt AS at").data:
+    for c in g.execute("MATCH (c:Claim {kind:'blast'}) RETURN c.id AS id, c.kind AS kind, c.subject AS subject, c.fingerprint AS fp, c.computedAt AS at").data:
         b = blast(g, c["subject"])
         now_fp = fingerprint(b) if "error" not in b else None
         out.append({**c, "status": "FRESH" if now_fp == c["fp"] else "STALE", "now": now_fp})

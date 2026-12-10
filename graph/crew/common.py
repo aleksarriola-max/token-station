@@ -79,3 +79,27 @@ def upsert_finding(
             {"id": finding, "url": url, "date": as_of},
         )
     return finding
+
+
+def write_claim(g, run: str, kind: str, subject: str, text: str, payload: dict,
+                sources: list[tuple[str, str]]) -> str:
+    if kind not in {"scenario", "brief"}:
+        raise ValueError("invalid crew Claim kind")
+    claim = f"{kind}:{run}:{digest(subject)[:16]}"
+    used = [{"url": url, "asOf": as_of} for url, as_of in sources]
+    g.execute(
+        "MATCH (r:Run {id:$run, outcome:'running'}) "
+        "CREATE (c:Claim {id:$id, kind:$kind, subject:$subject, computedAt:$now, "
+        "fingerprint:$hash, text:$text, payload:$payload, funds:$funds, used:$used}) "
+        "CREATE (c)-[:PRODUCED_BY]->(r)",
+        {"id": claim, "run": run, "kind": kind, "subject": subject, "now": timestamp(),
+         "hash": digest(payload), "text": text, "payload": json.dumps(payload, sort_keys=True),
+         "funds": json.dumps([row["fund"] for row in payload.get("dependents", [])]),
+         "used": json.dumps(used)},
+    )
+    for source in used:
+        g.execute(
+            "MATCH (c:Claim {id:$id}), (s:Source {url:$url}) "
+            "MERGE (c)-[:USED {asOf:$asOf}]->(s)", {"id": claim, **source},
+        )
+    return claim
