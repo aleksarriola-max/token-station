@@ -25,9 +25,10 @@ def find_node(g, name):
     return None, None
 
 
-def blast(g, name):
+def blast(g, name, *, label=None):
     """What depends on this node? Everything is recomputed here in code from raw rows."""
-    label, key = find_node(g, name)
+    if label is None:
+        label, _ = find_node(g, name)
     if not label:
         return {"error": f"no node named '{name}'"}
     allf = g.execute("MATCH (f:Fund) RETURN f.id AS id, f.aum_usd AS aum, f.aum_asOf AS asOf").data
@@ -42,7 +43,7 @@ def blast(g, name):
         return {"node": name, "kind": label, "dependents": deps, "unknown_funds": unknown, "unknown_reason": "no sourced positions for these funds", "total_exposure_usd": sum(d["exposure_usd"] for d in deps)}
     if label == "Eligibility":
         rows = g.execute("MATCH (f:Fund)-[r:REQUIRES]->(e:Eligibility {who:$n}) RETURN f.id AS fund, r.status AS status, r.asOf AS asOf, r.source AS source", {"n": name}).data
-        return {"node": name, "kind": label, "dependents": rows, "unknown_funds": [], "unknown_reason": ""}
+        return {"node": name, "kind": label, "dependents": rows, "unknown_funds": [f["id"] for f in allf if f["id"] not in {r["fund"] for r in rows}], "unknown_reason": "eligibility relationship is missing"}
     rel = PROVIDER[label]
     rows = g.execute(
         f"MATCH (f:Fund)-[r:{rel}]->(n:{label} {{name:$n}}) RETURN f.id AS fund, f.aum_usd AS aum, f.aum_asOf AS aumAsOf, r.status AS status, r.asOf AS asOf, r.source AS source", {"n": name}).data
@@ -69,7 +70,7 @@ def render(b):
     L = [f"Blast radius of {b['node']} ({b['kind']})"]
     for d in b["dependents"]:
         v = d.get("aum_usd") or d.get("exposure_usd")
-        L.append(f"  {d['fund']:6} {('$%.2fB' % (v/1e9) if v and v >= 1e9 else '$%.0fM' % (v/1e6)) if v else 'n/a':>9}  {d.get('status',''):12} as of {d['asOf']}")
+        L.append(f"  {d['fund']:6} {('$%.2fB' % (v/1e9) if v and v >= 1e9 else '$%.0fM' % (v/1e6)) if v else 'n/a':>9}  {(d.get('status') or 'unknown'):12} as of {d['asOf']}")
     if "aum_at_stake_usd" in b:
         L.append(f"  at stake: ${b['aum_at_stake_usd']/1e9:.2f}B = {b['share_of_total_aum_pct']}% of ${b['total_aum_usd']/1e9:.2f}B (of which unconfirmed: ${b['of_which_unconfirmed_usd']/1e9:.2f}B)")
     if "total_exposure_usd" in b:
