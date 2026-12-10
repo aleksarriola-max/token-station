@@ -1,3 +1,4 @@
+import { useJson } from './useJson'
 import { useEffect, useState, type ReactNode } from 'react'
 import { OUTCOME_LABEL, PERSONAS, apiQuery, hashFor, usd, viewHash, type Extras, type Persona, type ProductDto, type VerdictDto } from './api'
 import { INSTITUTION, FLAG_LABEL, factsFor, fieldLabel, host, parseVal, plainValue, show, type Fact, type Metric, type TwinRow } from './xray'
@@ -34,13 +35,10 @@ function metricCell(ms: Metric[], name: string, fmt: (n: number) => string, note
 }
 
 export function Compare({ persona, extras }: { persona: Persona; extras: Extras }) {
-  const [d, setD] = useState<CompareData | null>(null)
-  const [err, setErr] = useState<string | null>(null)
+
   const q = apiQuery(persona, extras)
-  useEffect(() => {
-    setD(null); setErr(null)
-    fetch(`/api/compare?${q}`).then(r => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))).then(setD).catch(e => setErr(String(e.message ?? e)))
-  }, [q])
+  const { data: d, error: err } = useJson<CompareData>(`/api/compare?${q}`) ?? {}
+
   const t = (m: string) => d?.twin.find(r => r.metric === m)
   const personaLabel = PERSONAS.find(p => p.id === persona)!.label
 

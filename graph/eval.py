@@ -16,12 +16,12 @@ for r in H["rows"]:
     by[r["issuer"]] = by.get(r["issuer"], 0) + r["market_value"]
 hhi = round(sum((100 * v / tot) ** 2 for v in by.values()))
 aums = {p: v for (p, m), v in M.items() if m == "aum_usd"}
-bny = aums["buidl"] + aums["usyc"] + aums["ustb"]
+bny = aums["buidl"] + aums["ustb"]
 bny_pct = round(100 * bny / sum(aums.values()), 1)
 
 CASES = [
     ("What is BENJI ultimately exposed to?", "exposure", lambda r: f"{round(100*ust/tot,2)}%" in r["answer"] and str(hhi) in r["answer"] and "unaudited" in r["answer"], f"Treasury share {round(100*ust/tot,2)}%, HHI {hhi}, caveat on unaudited extraction"),
-    ("How concentrated is custody across these funds?", "custody_concentration", lambda r: f"{bny_pct}%" in r["answer"] and "lower bound" in r["answer"], f"BNY Mellon {bny_pct}% of five-fund AUM, flagged as a lower bound"),
+    ("How concentrated is custody across these funds?", "custody_concentration", lambda r: f"{bny_pct}%" in r["answer"] and "Possible additional AUM" in r["answer"], f"BNY Mellon {bny_pct}% of five-fund AUM, confirmed, with uncertain AUM separate"),
     ("What is OUSG exposed to?", None, lambda r: r["abstained"], "abstain: no sourced positions for OUSG"),
     ("Compare BUIDL and BENJI", "pair", lambda r: "none on record" in r["answer"] and "none exists" in r["answer"], "no invented shared nodes; says 'on record' vs 'exists'"),
     ("Which funds can a US retail investor use?", "eligibility", lambda r: "benji" in r["answer"] and "buidl" not in r["answer"], "BENJI only"),

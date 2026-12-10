@@ -1,15 +1,6 @@
 import { useEffect, useState } from 'react'
 
-const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
-
-export function prefersReducedMotion(): boolean {
-  return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-}
-
-/** Settle schedule for a split-flap word: character i stops flipping at frame start + i. Pure, for tests. */
-export function flapFrame(target: string, frame: number, start: number, rnd: () => number = Math.random): string {
-  return [...target].map((ch, i) => (ch === ' ' || frame >= start + i ? ch : GLYPHS[Math.floor(rnd() * GLYPHS.length)])).join('')
-}
+import { STOPS, decidingStop, flapFrame, prefersReducedMotion } from './motionMath'
 
 /**
  * Text that flips through letters and settles, like a station departures board.
@@ -17,9 +8,13 @@ export function flapFrame(target: string, frame: number, start: number, rnd: () 
  * Screen readers get the final text only.
  */
 export function SplitFlap({ text, delay = 0 }: { text: string; delay?: number }) {
+  return <FlapFrames key={text} text={text} delay={delay} />
+}
+
+function FlapFrames({ text, delay }: { text: string; delay: number }) {
   const [shown, setShown] = useState(text)
   useEffect(() => {
-    if (prefersReducedMotion()) { setShown(text); return }
+    if (prefersReducedMotion()) return
     let frame = 0
     const start = 4 + delay
     const end = start + text.length
@@ -33,31 +28,19 @@ export function SplitFlap({ text, delay = 0 }: { text: string; delay?: number })
   return <span className="flap"><span aria-hidden="true">{shown}</span><span className="sr">{text}</span></span>
 }
 
-const STOPS = [
-  { id: 'R1', name: 'Allowed to buy?' },
-  { id: 'R2', name: 'Meets minimum?' },
-  { id: 'R3', name: 'Cost with no benefit?' },
-  { id: 'R4', name: 'Institution benefit?' },
-  { id: 'R5', name: 'Registered fund?' },
-  { id: 'R6', name: 'No clear edge' },
-]
-
-/** Index of the stop where the verdict was decided, from a rule id like 'R3_COST_NO_BENEFIT'. */
-export function decidingStop(rule: string | undefined): number {
-  const i = STOPS.findIndex(s => rule?.startsWith(s.id + '_'))
-  return i < 0 ? STOPS.length - 1 : i
-}
-
 /**
  * The six rules drawn as a train line. A marker travels from the first stop and halts
  * where the verdict was decided; stops after it are greyed out because they never ran.
  */
 export function RuleLine({ rule, outcome }: { rule: string | undefined; outcome: string }) {
+  return <RuleFrames key={rule} rule={rule} outcome={outcome} />
+}
+
+function RuleFrames({ rule, outcome }: { rule: string | undefined; outcome: string }) {
   const stop = decidingStop(rule)
   const [at, setAt] = useState(prefersReducedMotion() ? stop : 0)
   useEffect(() => {
-    if (prefersReducedMotion()) { setAt(stop); return }
-    setAt(0)
+    if (prefersReducedMotion()) return
     let i = 0
     const id = window.setInterval(() => { i++; setAt(Math.min(i, stop)); if (i >= stop) window.clearInterval(id) }, 260)
     return () => window.clearInterval(id)

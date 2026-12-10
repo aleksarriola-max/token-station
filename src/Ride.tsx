@@ -1,18 +1,13 @@
+import { readJson } from './useJson'
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { OUTCOME_LABEL, PERSONAS, hashFor, type Extras, type Persona, type ProductDto, type VerdictDto } from './api'
 import { STATUS_MARK, fieldLabel, host, show, type Fact, type FactStatus } from './xray'
-import { prefersReducedMotion } from './motion'
+import { prefersReducedMotion, sectionProgress } from './motionMath'
 
 type Row = { product: ProductDto; verdict: VerdictDto }
 const clamp = (x: number) => Math.max(0, Math.min(1, x))
 const seg = (p: number, a: number, b: number) => clamp((p - a) / (b - a))
 const easeOut = (x: number) => 1 - (1 - x) ** 3
-
-/** 0 → 1 while a tall section scrolls past its sticky stage. Pure, for tests. */
-export function sectionProgress(top: number, height: number, viewport: number): number {
-  const run = height - viewport
-  return run <= 0 ? 1 : clamp(-top / run)
-}
 
 function useProgress(ref: RefObject<HTMLElement | null>): number {
   const [p, setP] = useState(prefersReducedMotion() ? 1 : 0)
@@ -80,13 +75,15 @@ export function Ride({ persona, extras, embedded = false }: { persona: Persona; 
   const [example, setExample] = useState<Row | null>(null)
   const [tags, setTags] = useState<(Fact & { product_id: string })[]>([])
   useEffect(() => {
-    Promise.all(PERSONAS.map(p => fetch(`/api/verdicts?persona=${p.id}`).then(r => r.json()).then((x: Row[]) => [p.id, x] as const)))
+    const controller = new AbortController()
+    Promise.all(PERSONAS.map(p => readJson<Row[]>(`/api/verdicts?persona=${p.id}`, controller.signal).then((x: Row[]) => [p.id, x] as const)))
       .then(pairs => setRows(Object.fromEntries(pairs))).catch(() => setRows({}))
-    fetch('/api/verdicts?persona=non_us_institution&collateral=1').then(r => r.json()).then((x: Row[]) => setExample(x.find(r => r.verdict.outcome === 'YES') ?? x[0] ?? null)).catch(() => {})
-    fetch('/api/facts').then(r => r.json()).then((fs: (Fact & { product_id: string })[]) => {
+    readJson<Row[]>('/api/verdicts?persona=non_us_institution&collateral=1', controller.signal).then((x: Row[]) => setExample(x.find(r => r.verdict.outcome === 'YES') ?? x[0] ?? null)).catch(() => {})
+    readJson<(Fact & { product_id: string })[]>('/api/facts', controller.signal).then((fs: (Fact & { product_id: string })[]) => {
       const pick = (s: FactStatus) => fs.find(f => f.status === s && show(f).length < 44 && show(f) !== 'Not established')
       setTags((['confirmed', 'unconfirmed', 'conflicting'] as FactStatus[]).map(pick).filter((f): f is Fact & { product_id: string } => !!f))
     }).catch(() => {})
+    return () => controller.abort()
   }, [])
 
   const products = rows?.[PERSONAS[0].id]?.map(r => r.product) ?? []

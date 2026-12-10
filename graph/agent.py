@@ -5,7 +5,7 @@
   Critic     rule-based honesty gate: abstains on out-of-scope questions, forces gaps (unconfirmed, conflicting, missing) into the answer.
   Writer     writes the first-person answer from verified facts only (LLM if a key is set, template otherwise) and cites path + sources.
 
-LLM (optional, for routing and prose): Anthropic API, model claude-sonnet-5-5, key from ANTHROPIC_API_KEY. No key => offline mode.
+LLM (optional, for routing and evidence ranking): Anthropic API, model claude-sonnet-5-5, key from ANTHROPIC_API_KEY. No key => offline mode.
 Usage:  python graph/agent.py "How concentrated is custody?"      (add --offline to skip the LLM even if a key is set)
 """
 from __future__ import annotations
@@ -31,17 +31,33 @@ def mentioned_funds(text: str):
     return found
 
 
+def valid_plan(plan):
+    if not isinstance(plan, dict):
+        return False
+    tool = plan.get("tool")
+    if tool in ("out_of_scope", "custody_concentration", "freshness"):
+        return True
+    if tool in ("exposure", "yield", "gaps"):
+        return plan.get("fund") in FUNDS
+    if tool == "pair":
+        a, b = plan.get("a"), plan.get("b")
+        return a in FUNDS and b in FUNDS and a != b
+    if tool == "eligibility":
+        return plan.get("who") in ELIG.values()
+    return False
+
+
 # ---------------- Stage 1: Retriever ----------------
 def route(question: str, use_llm: bool):
     qlow = question.lower()
+    if any(w in qlow for w in OUT_OF_SCOPE):
+        return {"tool": "out_of_scope"}
     funds = mentioned_funds(question)
     plan = None
     if use_llm:
         plan = _llm_route(question)
-    if plan is None:
-        if any(w in qlow for w in OUT_OF_SCOPE):
-            plan = {"tool": "out_of_scope"}
-        elif any(w in qlow for w in ["custod", "concentrat", "single point", "bny", "bank of new york"]):
+    if not valid_plan(plan):
+        if any(w in qlow for w in ["custod", "concentrat", "single point", "bny", "bank of new york"]):
             plan = {"tool": "custody_concentration"}
         elif any(w in qlow for w in ["fresh", "stale", "how old", "up to date", "as of", "when was"]):
             plan = {"tool": "freshness"}
@@ -127,7 +143,7 @@ def critic(plan, v):
             notes.append("Holdings rows were extracted with an LLM-assisted fetch from the issuer's file and are unaudited.")
     if t == "custody_concentration":
         if v["no_custodian_on_record"]:
-            notes.append(f"No custodian on record for: {', '.join(v['no_custodian_on_record'])} (about {usd(v['unknown_aum'])} of AUM), so the concentration is a lower bound.")
+            notes.append(f"No custodian on record for: {', '.join(v['no_custodian_on_record'])} (about {usd(v['unknown_aum'])} of AUM).")
         for c in v["custodians"]:
             if c["unconfirmed"]:
                 notes.append(f"{c['custodian']}: custody for {', '.join(c['unconfirmed'])} is unconfirmed in the sources.")
@@ -159,7 +175,14 @@ def write_offline(plan, v, notes):
     elif t == "custody_concentration":
         L.append(f"Across the five funds with an AUM figure (total {usd(v['total_aum'])}), I found custody concentrated like this. Path: Fund -[CUSTODIED_BY]-> Custodian.")
         for c in v["custodians"]:
-            L.append(f"- {c['custodian']}: {usd(c['aum'])} ({c['share_of_total_pct']}% of total) across {', '.join(c['funds'])}")
+            share = c["share_of_total_pct"]
+            coverage = f" ({share}% of total)" if share is not None else ""
+            L.append(f"- {c['custodian']}: {usd(c['aum'])} confirmed{coverage}.")
+            if c["unconfirmed"]:
+                L.append(f"  Possible additional AUM: {usd(c['possible_additional_aum'])} "
+                         f"({c['possible_additional_share_pct']}% of total)."
+                         if share is not None else "  Possible additional AUM: denominator unavailable.")
+        L.append(f"AUM without confirmed custody: {usd(v['aum_without_confirmed_custody'])}.")
     elif t == "yield":
         a = v["displayed_apy_pct"]
         L.append(f"Displayed APY: {a[0]['apy']}% as of {a[0]['asOf']} (DefiLlama)." if a else "The graph has no APY for this fund.")
@@ -187,36 +210,41 @@ def write_llm(question, plan, v, notes):
     key = os.environ.get("ANTHROPIC_API_KEY")
     import anthropic
     c = anthropic.Anthropic(api_key=key)
+    lines = write_offline(plan, v, []).splitlines()
+    # Only independent list items may move. Keep headings, sources, notes and
+    # multi-line custody disclosures in their original positions.
+    slots = [i for i, line in enumerate(lines) if line.startswith("- ")]
+    if len(slots) < 2 or plan["tool"] == "custody_concentration":
+        return None
     msg = c.messages.create(
         model=MODEL, max_tokens=600,
-        system="You write in the first person ('I traced...'). Use ONLY the verified JSON given. Do not compute or invent numbers; copy them exactly. Name the graph path used and the source URLs. State every caveat in 'critic_notes'. Under 180 words.",
-        messages=[{"role": "user", "content": json.dumps({"question": question, "plan": plan, "verified": v, "critic_notes": notes}, default=str)}],
+        system="Order all evidence items by relevance to the question. Return only a JSON array of their zero-based indexes.",
+        messages=[{"role": "user", "content": json.dumps({"question": question, "items": [lines[i] for i in slots]})}],
     )
-    return msg.content[0].text
+    return render_ranked(lines, slots, json.loads(msg.content[0].text), notes)
 
 
-def numbers_ok(answer: str, v) -> list[str]:
-    """Final guard: every figure with a % or $ in an LLM answer must appear (rounded) in the verified payload."""
-    blob = json.dumps(v, default=str)
-    bad = []
-    for m in re.findall(r"\d[\d,]*\.?\d*", answer):
-        raw = m.replace(",", "")
-        if len(raw) < 3 and "." not in raw:
-            continue
-        if raw not in blob and raw.rstrip("0").rstrip(".") not in blob:
-            # allow $B/$M rounding of verified raw values
-            vals = [float(x) for x in re.findall(r"\d+\.?\d*", blob) if len(x) >= 6]
-            f = float(raw)
-            if not any(abs(f - x / 1e9) < 0.006 or abs(f - x / 1e6) < 0.6 for x in vals):
-                bad.append(m)
-    return bad
+def render_ranked(lines, slots, order, notes):
+    if not isinstance(order, list) or any(type(i) is not int for i in order):
+        return None
+    if sorted(order) != list(range(len(slots))):
+        return None
+    result = lines.copy()
+    for slot, index in zip(slots, order):
+        result[slot] = lines[slots[index]]
+    if notes:
+        result.append("What I can't tell you: " + " ".join(notes))
+    return "\n".join(result)
 
 
 def answer(question: str, offline: bool = False):
     use_llm = bool(os.environ.get("ANTHROPIC_API_KEY")) and not offline
-    g = Q.open_db()
     plan = route(question, use_llm)
-    data = retrieve(g, plan)
+    g = Q.open_db()
+    try:
+        data = retrieve(g, plan)
+    finally:
+        g.close()
     v = verify(plan, data)
     abstain, notes = critic(plan, v)
     if abstain:
@@ -225,10 +253,6 @@ def answer(question: str, offline: bool = False):
     if use_llm:
         try:
             text = write_llm(question, plan, v, notes)
-            bad = numbers_ok(text, v)
-            if bad:
-                print(f"[critic] LLM answer contained unverified numbers {bad}; using the offline writer", file=sys.stderr)
-                text = None
         except Exception as e:
             print(f"[writer] LLM failed ({type(e).__name__}); using the offline writer", file=sys.stderr)
     llm = text is not None

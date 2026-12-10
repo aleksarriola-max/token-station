@@ -6,10 +6,13 @@ Reads only curated, sourced data:
   - True-Cost Switcher: switcher/migrations (instruments, venue fees, tax rule), replayed the same way.
 Nothing is invented. A fact with no source is not loaded. Rebuild: python graph/seed.py
 """
-import glob, json, os, sqlite3, sys
+import glob, json, os, sqlite3, sys, tempfile
 from urllib.parse import urlparse
 
+from hashlib import sha256
+
 import relate
+from dependencies import add_fund_links
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "data", "tokenstation.rl")
@@ -38,10 +41,8 @@ def publisher(url: str) -> str:
     return urlparse(url).netloc.replace("www.", "")
 
 
-def main() -> None:
-    if os.path.exists(OUT):
-        os.remove(OUT)
-    g = relate.Database(OUT)
+def build(path: str) -> None:
+    g = relate.Database(path)
     run = g.execute
     ts = replay_token_station()
     sw = replay_switcher()
@@ -120,7 +121,7 @@ def main() -> None:
             run("MATCH (f:Fund {id:$id}) SET f.legal_structure=$v", {**base, "v": val})
         else:
             # Other curated facts stay on the fund as dated, sourced properties.
-            key = f"fact_{field}" + (f"_{abs(hash(f['scope'])) % 10000}" if f["scope"] else "")
+            key = f"fact_{field}" + ("_" + sha256(f["scope"].encode()).hexdigest()[:12] if f["scope"] else "")
             run(f"MATCH (f:Fund {{id:$id}}) SET f.{key}=$v, f.{key}_status=$st, f.{key}_asOf=$d, f.{key}_source=$u", {**base, "v": val if isinstance(val, (str, bool, int, float)) else json.dumps(val)})
 
     # ---- Token Station: metrics snapshot ---------------------------------------------------
@@ -189,9 +190,21 @@ def main() -> None:
         run("MATCH (f:Fund {id:$f}) SET f.holdings_asOf=$d, f.holdings_wam_days=$w, f.holdings_total_usd=$t", {"f": h["fund"], "d": h["as_of"], "w": h["wam_days"], "t": sum(r["market_value"] for r in h["rows"])})
         link_fact("Fund", h["fund"], "holdings", "confirmed", h["source_url"], h["as_of"])
 
-    n, r = g.node_count(), g.relationship_count()
     g.close()
-    print(f"wrote {os.path.relpath(OUT, ROOT)}: {n} nodes, {r} relationships, {len(sources)} sources")
+
+
+def main() -> None:
+    with tempfile.TemporaryDirectory(dir=os.path.dirname(OUT)) as directory:
+        path = os.path.join(directory, "tokenstation.rl")
+        build(path)
+        with relate.connect(path) as conn:
+            add_fund_links(conn)
+            conn.flush()
+        os.replace(path, OUT)
+    with relate.connect(OUT, read_only=True) as conn:
+        nodes = conn.execute("MATCH (n) RETURN count(n) AS count").fetchone()["count"]
+        edges = conn.execute("MATCH ()-[r]->() RETURN count(r) AS count").fetchone()["count"]
+    print(f"wrote {os.path.relpath(OUT, ROOT)}: {nodes} nodes, {edges} relationships")
 
 
 if __name__ == "__main__":

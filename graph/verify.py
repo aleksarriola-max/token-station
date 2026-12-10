@@ -15,20 +15,38 @@ def hhi(rows, key="usd"):
 
 def custody_concentration(rows, all_aum):
     """Share of total AUM (all funds with an AUM figure) sitting with each custodian; funds with no custodian edge are listed as unknown."""
-    total = sum(r["aum"] for r in all_aum)
-    known = {r["fund"] for r in rows}
-    by: dict[str, dict] = {}
+    amounts = {r["fund"]: r["aum"] for r in all_aum}
+    total = sum(amounts.values())
+    by = {}
     for r in rows:
-        d = by.setdefault(r["custodian"], {"custodian": r["custodian"], "aum": 0, "funds": [], "unconfirmed": []})
-        d["aum"] += r["aum"] or 0
-        d["funds"].append(r["fund"])
-        if r["status"] != "confirmed":
-            d["unconfirmed"].append(r["fund"])
-    out = sorted(by.values(), key=lambda d: -d["aum"])
-    for d in out:
-        d["share_of_total_pct"] = round(100 * d["aum"] / total, 1)
-    unknown = [r for r in all_aum if r["fund"] not in known]
-    return {"total_aum": total, "custodians": out, "no_custodian_on_record": [u["fund"] for u in unknown], "unknown_aum": sum(u["aum"] for u in unknown)}
+        groups = by.setdefault(r["custodian"], {"confirmed": set(), "unconfirmed": set()})
+        key = "confirmed" if r["status"] == "confirmed" else "unconfirmed"
+        groups[key].add(r["fund"])
+
+    out = []
+    confirmed_funds = set()
+    for custodian, groups in by.items():
+        confirmed = groups["confirmed"]
+        unconfirmed = groups["unconfirmed"] - confirmed
+        confirmed_funds.update(confirmed)
+        amount = sum(amounts.get(fund, 0) for fund in confirmed)
+        possible = sum(amounts.get(fund, 0) for fund in unconfirmed)
+        out.append({
+            "custodian": custodian, "aum": amount, "possible_additional_aum": possible,
+            "share_of_total_pct": round(100 * amount / total, 1) if total else None,
+            "possible_additional_share_pct": round(100 * possible / total, 1) if total else None,
+            "funds": sorted(confirmed), "unconfirmed": sorted(unconfirmed),
+        })
+
+    reported = {r["fund"] for r in rows}
+    unknown = [fund for fund in amounts if fund not in reported]
+    unresolved = [fund for fund in amounts if fund not in confirmed_funds]
+    return {
+        "total_aum": total, "custodians": sorted(out, key=lambda row: -row["aum"]),
+        "no_custodian_on_record": unknown, "unknown_aum": sum(amounts[fund] for fund in unknown),
+        "without_confirmed_custody": unresolved,
+        "aum_without_confirmed_custody": sum(amounts[fund] for fund in unresolved),
+    }
 
 
 def net_apy(apy, fees):

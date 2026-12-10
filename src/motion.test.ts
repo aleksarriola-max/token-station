@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { decidingStop, flapFrame } from './motion'
+import { decidingStop, flapFrame } from './motionMath'
 
 describe('flapFrame', () => {
   it('settles each letter in turn and keeps spaces', () => {
@@ -19,7 +19,7 @@ describe('decidingStop', () => {
   it('falls back to the last stop', () => expect(decidingStop(undefined)).toBe(5))
 })
 
-import { sectionProgress } from './Ride'
+import { sectionProgress } from './motionMath'
 describe('sectionProgress', () => {
   it('runs 0 to 1 across the sticky stretch', () => {
     expect(sectionProgress(0, 3000, 1000)).toBe(0)

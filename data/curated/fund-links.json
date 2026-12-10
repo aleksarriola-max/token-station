@@ -1,0 +1,32 @@
+{
+  "positions": [
+    {
+      "origin": "ousg",
+      "underlying": "buidl",
+      "as_of": "2026-10-05",
+      "source": "https://ondo.finance/ousg?trk=article-ssr-frontend-pulse_little-text-block",
+      "weight_bps": 3170
+    },
+    {
+      "origin": "ousg",
+      "underlying": "benji",
+      "as_of": "2026-10-05",
+      "source": "https://ondo.finance/ousg?trk=article-ssr-frontend-pulse_little-text-block",
+      "weight_bps": 1286
+    },
+    {
+      "origin": "ousg",
+      "underlying": "buidl",
+      "as_of": "2026-12-09",
+      "source": "https://ondo.finance/ousg",
+      "weight_bps": 3341
+    },
+    {
+      "origin": "ousg",
+      "underlying": "benji",
+      "as_of": "2026-12-09",
+      "source": "https://ondo.finance/ousg",
+      "weight_bps": 880
+    }
+  ]
+}

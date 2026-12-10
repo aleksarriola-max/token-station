@@ -1,0 +1,13 @@
+.audit { max-width: 70rem; margin: 0 auto; padding: 3rem 1.5rem; }
+.audit section, .audit form { border: 1px solid currentColor; padding: 1.25rem; margin: 1rem 0; }
+.audit h1 { font-size: clamp(2rem, 6vw, 4rem); line-height: 1.05; }
+.audit h2 { font-size: 1.4rem; font-weight: 700; }
+.audit h3 { font-weight: 700; }
+.audit p, .audit ul { margin: .7rem 0; }
+.audit ul { list-style: disc; padding-inline-start: 1.5rem; }
+.audit a { text-decoration: underline; }
+.audit-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+.audit label { display: grid; gap: .3rem; font-weight: 600; }
+.audit select, .audit input, .audit button { color: #182326; background: #f6f4ee; border: 1px solid #6b7775; padding: .55rem; width: 100%; }
+.audit button { margin-top: 1rem; width: auto; cursor: pointer; }
+.audit pre { overflow: auto; max-height: 25rem; }

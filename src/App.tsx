@@ -1,9 +1,11 @@
+import { useJson } from './useJson'
+import SwitchAudit from './SwitchAudit'
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { prefersReducedMotion } from './motion'
+import { prefersReducedMotion } from './motionMath'
 import './App.css'
 import { OUTCOME_LABEL, apiQuery, hashFor, parseHash, usd, viewHash, type Extras, type Persona } from './api'
-import XRay from './XRay'
+import XRay from './FundXRay'
 import { Compare, Changes } from './Compare'
 import { Matrix } from './Matrix'
 import { Methodology } from './Methodology'
@@ -25,13 +27,14 @@ let firstView = true
 
 export default function App() {
   const [route, setRoute] = useState(() => parseHash(location.hash))
-  const routeRef = useRef(route); routeRef.current = route
+  const routeRef = useRef(route)
   useEffect(() => {
     const f = () => {
       const next = parseHash(location.hash)
       const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown }
       // page changes morph (product name flies into the X-ray title); persona and amount changes stay instant
       const pageChange = next.view !== routeRef.current.view || next.id !== routeRef.current.id
+      routeRef.current = next
       if (pageChange && doc.startViewTransition && !prefersReducedMotion()) doc.startViewTransition(() => flushSync(() => setRoute(next)))
       else setRoute(next)
     }
@@ -39,6 +42,7 @@ export default function App() {
   }, [])
   const extras: Extras = { budget: route.budget, collateral: route.collateral }
   useEffect(() => { if (route.view || route.id) { firstView = false; window.scrollTo(0, 0) } }, [route.view, route.id])
+  if (route.view === 'switch') return <Page title='Audit a switch · Token Station'><SwitchAudit persona={route.persona} /></Page>
   if (route.view === 'compare') return <Page title="Compare · Token Station"><Compare persona={route.persona} extras={extras} /></Page>
   if (route.view === 'ride') return <Page title="The ride · Token Station"><Ride persona={route.persona} extras={extras} /></Page>
   if (route.view === 'matrix') return <Page title="What changes my answer · Token Station"><Matrix persona={route.persona} extras={extras} /></Page>
@@ -49,22 +53,17 @@ export default function App() {
 }
 
 function Overview({ persona, extras }: { persona: Persona; extras: Extras }) {
-  const [items, setItems] = useState<Item[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
+
   const q = apiQuery(persona, extras)
+  const { data: items, error } = useJson<Item[]>(`/api/verdicts?${q}`) ?? {}
   const [toBoard] = useState(() => { const go = !firstView; firstView = false; return go })
+  const loading = !items
   useEffect(() => {
     // jump to the board when returning from another page; repeat once the list has loaded and the page is full height
     if (toBoard) requestAnimationFrame(() => document.getElementById('board')?.scrollIntoView())
-  }, [toBoard, items === null])
+  }, [toBoard, loading])
 
-  useEffect(() => {
-    setItems(null); setError(null)
-    fetch(`/api/verdicts?${q}`)
-      .then(r => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-      .then(setItems)
-      .catch(e => setError(String(e.message ?? e)))
-  }, [q])
+
 
   return (
     <>
@@ -75,7 +74,7 @@ function Overview({ persona, extras }: { persona: Persona; extras: Extras }) {
         <p className="sub">Six tokenized Treasury products, each checked against the plain Treasury ETF (SGOV). Pick who you are. Every number shows its source and date.</p>
         <PersonaNav persona={persona} make={p => hashFor(null, p, null, extras)} />
         <Controls persona={persona} id={null} extras={extras} institution={INSTITUTION.includes(persona)} />
-        <nav className="nav-links" aria-label="More views"><button className="linkbtn" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>Replay the ride</button><a href={viewHash('compare', persona, extras)}>Compare all six</a><a href={viewHash('matrix', persona, extras)}>What changes my answer</a><a href={viewHash('changes', persona, extras)}>What changed</a><a href={viewHash('methodology', persona, extras)}>How it works</a><CopyLink /></nav>
+        <nav className="nav-links" aria-label="More views"><button className="linkbtn" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>Replay the ride</button><a href={viewHash('compare', persona, extras)}>Compare all six</a><a href={viewHash('matrix', persona, extras)}>What changes my answer</a><a href={viewHash('changes', persona, extras)}>What changed</a><a href={viewHash('methodology', persona, extras)}>How it works</a><a href={viewHash('switch', persona, extras)}>Audit a switch</a><CopyLink /></nav>
       </header>
 
       {error && <p className="err" role="alert">Could not load verdicts ({error}).</p>}

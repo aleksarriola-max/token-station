@@ -1,0 +1,110 @@
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+import relate
+
+from dependencies import LINKS
+from review import apply_on, history, initialize, read, record, transaction
+
+PERSONA = "us_qualified_purchaser"
+
+
+def publication(as_of):
+    rows = [row for row in json.loads(LINKS.read_text(encoding="utf-8"))["positions"] if row["as_of"] == as_of]
+    return {"fund": "ousg", "as_of": as_of, "source": rows[0]["source"], "coverage": "partial",
+            "positions": {row["underlying"]: row["weight_bps"] for row in rows}}
+
+
+class ReviewTest(unittest.TestCase):
+    def setUp(self):
+        directory = self.enterContext(TemporaryDirectory())
+        path = Path(directory) / "audit.rl"
+        initialize(path, bootstrap_latest=False)
+        self.conn = self.enterContext(relate.connect(str(path)))
+        with transaction(self.conn):
+            self.related = record(self.conn, "buidl", "ousg", PERSONA)[0]
+            self.unrelated = record(self.conn, "buidl", "ustb", PERSONA)[0]
+
+    def accept(self, pub):
+        with transaction(self.conn):
+            return apply_on(self.conn, pub)
+
+    def test_selective_reaudit_replays_real_snapshots(self):
+        self.assertEqual(self.accept(publication("2026-10-05"))["replayed"], True)
+        result = self.accept(publication("2026-12-09"))
+        self.assertEqual(result["evaluated"], [self.related])
+        self.assertEqual(result["revised"], [self.related])
+        revisions = history(self.conn, self.related)
+        before, after = revisions[1], revisions[0]
+        self.assertEqual([row["sequence"] for row in revisions], [2, 1])
+        weights = [
+            next(p["weight_bps"] for p in row["result"]["portfolio_positions"] if p["underlying"] == "buidl")
+            for row in (before, after)
+        ]
+        self.assertEqual(weights, [3170, 3341])
+        self.assertEqual(after["publication"], result["publication"])
+        self.assertEqual(len(history(self.conn, self.unrelated)), 1)
+        used = read(self.conn, """
+            MATCH (:AuditRevision {id:$id})-[:USED_EVIDENCE]->(e:AuditEvidence {category:'portfolio_positions'})
+            RETURN e.payload AS payload
+            """, id=before["id"])
+        self.assertEqual(sorted(json.loads(r["payload"])["weight_bps"] for r in used), [1286, 3170])
+        self.assertTrue(self.accept(publication("2026-12-09"))["replayed"])
+        self.assertEqual(history(self.conn, self.related), revisions)
+
+    def test_partial_omission_keeps_previous_observation(self):
+        pub = publication("2026-12-09")
+        del pub["positions"]["benji"]
+        self.accept(pub)
+        evidence = history(self.conn, self.related)[0]["result"]["portfolio_positions"]
+        self.assertEqual(next(row["date"] for row in evidence if row["underlying"] == "benji"), "2026-10-05")
+
+    def test_failed_reaudit_rolls_back_publication_and_is_retryable(self):
+        pub = publication("2026-12-09")
+        with patch("review.record", side_effect=RuntimeError("injected failure")):
+            with self.assertRaises(RuntimeError):
+                self.accept(pub)
+        self.assertEqual(len(history(self.conn, self.related)), 1)
+        self.assertEqual(read(self.conn, """
+            MATCH (p:PortfolioPublication {asOf:'2026-12-09'}) RETURN count(p) AS count
+            """), [{"count": 0}])
+        self.assertEqual(self.accept(pub)["revised"], [self.related])
+
+    def test_rejects_same_day_conflict_and_bad_weights(self):
+        pub = publication("2026-12-09")
+        self.accept(pub)
+        with self.assertRaises(ValueError):
+            self.accept({**pub, "positions": {"buidl": 12000}})
+        with self.assertRaises(ValueError):
+            self.accept({**pub, "positions": {"buidl": 3200}})
+        self.assertEqual(len(history(self.conn, self.related)), 2)
+
+    def test_complete_tracked_can_close_an_omitted_position(self):
+        pub = publication("2026-12-09")
+        pub["coverage"] = "complete_tracked"
+        del pub["positions"]["benji"]
+        self.accept(pub)
+        history_rows = history(self.conn, self.related)
+        latest, previous = (r["result"]["portfolio_positions"] for r in history_rows)
+        self.assertEqual([r["underlying"] for r in latest], ["buidl"])
+        self.assertEqual([r["underlying"] for r in previous], ["benji", "buidl"])
+
+    def test_same_cutoff_explicit_correction_preserves_original(self):
+        december = publication("2026-12-09")
+        old = self.accept(december)["publication"]
+        corrected = {**december, "supersedes": old, "positions": {**december["positions"], "buidl": 3300}}
+        result = self.accept(corrected)
+        self.assertEqual(result["revised"], [self.related])
+        self.assertEqual(len(history(self.conn, self.unrelated)), 1)
+        versions = history(self.conn, self.related)
+        self.assertEqual([next(p["weight_bps"] for p in v["result"]["portfolio_positions"]
+                               if p["underlying"] == "buidl") for v in versions], [3300, 3341, 3170])
+        links = read(self.conn, "MATCH (:PortfolioPublication {id:$id})-[:SUPERSEDES]->(p) RETURN p.id AS id",
+                     id=result["publication"])
+        self.assertEqual(links, [{"id": old}])
+        self.assertTrue(self.accept(corrected)["replayed"])
+        with self.assertRaises(ValueError):
+            self.accept({**corrected, "positions": {"buidl": 3310}})

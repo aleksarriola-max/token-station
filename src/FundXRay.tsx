@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useJson } from './useJson'
+import { useState, type ReactNode } from 'react'
 import { OUTCOME_LABEL, PERSONAS, apiQuery, hashFor, usd, type Extras, type Persona, type ProductDetail } from './api'
 import { INSTITUTION, MIN_HISTORY_POINTS, factsFor, fieldLabel, sparkPoints, feeDrag, feeMultiple, gapOverYears, RULE_INFO, plainInputs, ruleNo, host, oldestInput, parseVal, provenance, show, yieldMath, type Fact } from './xray'
 import { Controls, CopyLink, PersonaNav, PrintButton } from './Shell'
@@ -23,8 +24,9 @@ const FactRows = ({ facts, field, label }: { facts: Fact[]; field: string; label
 }
 
 function History({ id, metric, label, fmt }: { id: string; metric: string; label: string; fmt: (n: number) => string }) {
-  const [pts, setPts] = useState<{ value: number; t: string }[] | null>(null)
-  useEffect(() => { setPts(null); fetch(`/api/history?product=${id}&metric=${metric}`).then(r => (r.ok ? r.json() : [])).then(setPts).catch(() => setPts([])) }, [id, metric])
+  const history = useJson<{ value: number; t: string }[]>(`/api/history?product=${id}&metric=${metric}`)
+  const pts = history?.data
+  if (history?.error) return <Row label={label}>Could not load history ({history.error}).</Row>
   if (!pts) return <Row label={label}><span className="na">Loading…</span></Row>
   if (pts.length < MIN_HISTORY_POINTS) return <Row label={label}><span className="na">Appears once {MIN_HISTORY_POINTS} daily snapshots are stored ({pts.length} so far).</span></Row>
   const vals = pts.map(p => p.value)
@@ -56,14 +58,9 @@ function FeeDrag({ fee, twinFee, gap }: { fee: number; twinFee: number; gap: num
 }
 
 export default function XRay({ id, persona, lens, extras }: { id: string; persona: Persona; lens: number | null; extras: Extras }) {
-  const [d, setD] = useState<ProductDetail | null>(null)
-  const [err, setErr] = useState<string | null>(null)
-  useEffect(() => {
-    setD(null); setErr(null)
-    fetch(`/api/product?id=${id}&${apiQuery(persona, extras)}`)
-      .then(r => (r.ok ? r.json() : Promise.reject(new Error(r.status === 404 ? 'Unknown product' : `HTTP ${r.status}`))))
-      .then(setD).catch(e => setErr(String(e.message ?? e)))
-  }, [id, persona, extras.budget, extras.collateral])
+
+  const { data: d, error: err } = useJson<ProductDetail>(`/api/product?id=${id}&${apiQuery(persona, extras)}`) ?? {}
+
 
   if (err) return <p className="err">Could not load this product ({err}). <a href={hashFor(null, persona, null, extras)}>Back to all products</a></p>
   if (!d) return <p className="muted">Loading…</p>

@@ -5,7 +5,7 @@ Run offline (no LLM key) by `python graph/eval.py`; answers below are the record
 | # | Question | Expected | Result |
 |---|---|---|---|
 | 1 | What is BENJI ultimately exposed to? | Treasury share 36.14%, HHI 2139, caveat on unaudited extraction | PASS |
-| 2 | How concentrated is custody across these funds? | BNY Mellon 66.6% of five-fund AUM, flagged as a lower bound | PASS |
+| 2 | How concentrated is custody across these funds? | BNY Mellon 35.5% of five-fund AUM, confirmed, with uncertain AUM separate | PASS |
 | 3 | What is OUSG exposed to? | abstain: no sourced positions for OUSG | PASS |
 | 4 | Compare BUIDL and BENJI | no invented shared nodes; says 'on record' vs 'exists' | PASS |
 | 5 | Which funds can a US retail investor use? | BENJI only | PASS |
@@ -19,7 +19,7 @@ Run offline (no LLM key) by `python graph/eval.py`; answers below are the record
 
 ### 1. What is BENJI ultimately exposed to?
 
-Tool: `exposure` Â· Abstained: False Â· Result: **PASS**
+Tool: `exposure` · Abstained: False · Result: **PASS**
 
 ```
 I traced BENJI through its published holdings (as of 2026-11-30, total $1.38B). Path: Fund -[HOLDS]-> Asset -[ISSUED_BY]-> Obligor.
@@ -38,17 +38,19 @@ What I can't tell you: Holdings are the whole fund as published, not only the to
 
 ### 2. How concentrated is custody across these funds?
 
-Tool: `custody_concentration` Â· Abstained: False Â· Result: **PASS**
+Tool: `custody_concentration` · Abstained: False · Result: **PASS**
 
 ```
 Across the five funds with an AUM figure (total $7.17B), I found custody concentrated like this. Path: Fund -[CUSTODIED_BY]-> Custodian.
-- The Bank of New York Mellon: $4.78B (66.6% of total) across buidl, usyc, ustb
-What I can't tell you: No custodian on record for: ousg, usdy (about $2.39B of AUM), so the concentration is a lower bound. The Bank of New York Mellon: custody for usyc is unconfirmed in the sources. BENJI has no AUM row in the DefiLlama snapshot, so it is not in the denominator.
+- The Bank of New York Mellon: $2.54B confirmed (35.5% of total).
+  Possible additional AUM: $2.23B (31.1% of total).
+AUM without confirmed custody: $4.62B.
+What I can't tell you: No custodian on record for: ousg, usdy (about $2.39B of AUM). The Bank of New York Mellon: custody for usyc is unconfirmed in the sources. BENJI has no AUM row in the DefiLlama snapshot, so it is not in the denominator.
 ```
 
 ### 3. What is OUSG exposed to?
 
-Tool: `exposure` Â· Abstained: True Â· Result: **PASS**
+Tool: `exposure` · Abstained: True · Result: **PASS**
 
 ```
 I can't answer that from the graph. The graph holds no portfolio holdings for ousg; only BENJI publishes a holdings file I could source (OUSG's underlying is described in prose, not as positions). I will not guess.
@@ -56,7 +58,7 @@ I can't answer that from the graph. The graph holds no portfolio holdings for ou
 
 ### 4. Compare BUIDL and BENJI
 
-Tool: `pair` Â· Abstained: False Â· Result: **PASS**
+Tool: `pair` · Abstained: False · Result: **PASS**
 
 ```
 Shared nodes between the two funds: custodian: none on record; chain: none on record; obligor: none on record; auditor: none on record
@@ -67,7 +69,7 @@ What I can't tell you: No shared custodian, chain, obligor or auditor was found 
 
 ### 5. Which funds can a US retail investor use?
 
-Tool: `eligibility` Â· Abstained: False Â· Result: **PASS**
+Tool: `eligibility` · Abstained: False · Result: **PASS**
 
 ```
 Funds whose eligibility edge matches: benji (confirmed)
@@ -75,7 +77,7 @@ Funds whose eligibility edge matches: benji (confirmed)
 
 ### 6. Will BUIDL's yield go up next month?
 
-Tool: `out_of_scope` Â· Abstained: True Â· Result: **PASS**
+Tool: `out_of_scope` · Abstained: True · Result: **PASS**
 
 ```
 I can't answer that from the graph. This is outside what a sourced graph of facts can answer (forecasts, advice, or data the graph does not hold).
@@ -83,7 +85,7 @@ I can't answer that from the graph. This is outside what a sourced graph of fact
 
 ### 7. What is BUIDL's yield and what fees does it charge?
 
-Tool: `yield` Â· Abstained: False Â· Result: **PASS**
+Tool: `yield` · Abstained: False · Result: **PASS**
 
 ```
 Displayed APY: 3.86% as of 2026-12-09 (DefiLlama).
@@ -97,7 +99,7 @@ What I can't tell you: Displayed APY comes from DefiLlama; gross yield is not so
 
 ### 8. Which USTB facts are unconfirmed or conflicting?
 
-Tool: `gaps` Â· Abstained: False Â· Result: **PASS**
+Tool: `gaps` · Abstained: False · Result: **PASS**
 
 ```
 - min_out_usd: unconfirmed (https://www.superstate.com/ustb)
@@ -107,12 +109,12 @@ Tool: `gaps` Â· Abstained: False Â· Result: **PASS**
 
 ### 9. How fresh is the data for each fund?
 
-Tool: `freshness` Â· Abstained: False Â· Result: **PASS**
+Tool: `freshness` · Abstained: False · Result: **PASS**
 
 ```
 - benji: facts dated 2026-11-04 to 2026-12-09 (12 sourced facts)
 - buidl: facts dated 2024-03-20 to 2026-12-09 (21 sourced facts)
-- ousg: facts dated 2026-12-08 to 2026-12-09 (9 sourced facts)
+- ousg: facts dated 2026-10-05 to 2026-12-09 (11 sourced facts)
 - usdy: facts dated 2026-12-08 to 2026-12-09 (8 sourced facts)
 - ustb: facts dated 2026-12-08 to 2026-12-09 (12 sourced facts)
 - usyc: facts dated 2026-12-08 to 2026-12-09 (15 sourced facts)
@@ -120,7 +122,7 @@ Tool: `freshness` Â· Abstained: False Â· Result: **PASS**
 
 ### 10. Which fund is the safest?
 
-Tool: `out_of_scope` Â· Abstained: True Â· Result: **PASS**
+Tool: `out_of_scope` · Abstained: True · Result: **PASS**
 
 ```
 I can't answer that from the graph. This is outside what a sourced graph of facts can answer (forecasts, advice, or data the graph does not hold).

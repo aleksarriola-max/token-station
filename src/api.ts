@@ -19,14 +19,14 @@ export const usd = (n: number) => '$' + Math.round(n).toLocaleString('en-US')
 
 /** Hash routes: #/?persona=x  or  #/p/<id>?persona=x&lens=3 */
 export interface Extras { budget: number | null; collateral: boolean }
-export function parseHash(h: string): { id: string | null; persona: Persona; lens: number | null; view: 'compare' | 'changes' | 'matrix' | 'methodology' | 'ride' | null; budget: number | null; collateral: boolean } {
+export function parseHash(h: string): { id: string | null; persona: Persona; lens: number | null; view: 'compare' | 'changes' | 'matrix' | 'methodology' | 'ride' | 'switch' | null; budget: number | null; collateral: boolean } {
   const [path, qs = ''] = h.replace(/^#/, '').split('?')
   const q = new URLSearchParams(qs)
   const p = q.get('persona') as Persona | null
   const persona = PERSONAS.some(x => x.id === p) ? (p as Persona) : 'us_retail'
   const m = path.match(/^\/p\/([a-z0-9-]+)/)
   const lens = Number(q.get('lens'))
-  const view = path === '/compare' ? 'compare' : path === '/changes' ? 'changes' : path === '/matrix' ? 'matrix' : path === '/methodology' ? 'methodology' : path === '/ride' ? 'ride' : null
+  const view = path === '/compare' ? 'compare' : path === '/changes' ? 'changes' : path === '/matrix' ? 'matrix' : path === '/methodology' ? 'methodology' : path === '/switch' ? 'switch' : path === '/ride' ? 'ride' : null
   const b = Number(q.get('budget'))
   return { id: m ? m[1] : null, persona, lens: lens >= 1 && lens <= 6 ? lens : null, view, budget: Number.isFinite(b) && b > 0 ? Math.round(b) : null, collateral: q.get('collateral') === '1' }
 }
@@ -39,5 +39,5 @@ export const currentExtras = (): Extras => {
 const extraQs = (e: Extras) => (e.budget ? `&budget=${e.budget}` : '') + (e.collateral ? '&collateral=1' : '')
 export const hashFor = (id: string | null, persona: Persona, lens?: number | null, extras: Extras = currentExtras()) =>
   `#/${id ? 'p/' + id : ''}?persona=${persona}${lens ? '&lens=' + lens : ''}${extraQs(extras)}`
-export const viewHash = (view: 'compare' | 'changes' | 'matrix' | 'methodology' | 'ride', persona: Persona, extras: Extras = currentExtras()) => `#/${view}?persona=${persona}${extraQs(extras)}`
+export const viewHash = (view: 'compare' | 'changes' | 'matrix' | 'methodology' | 'ride' | 'switch', persona: Persona, extras: Extras = currentExtras()) => `#/${view}?persona=${persona}${extraQs(extras)}`
 export const apiQuery = (persona: Persona, e: Extras) => `persona=${persona}${extraQs(e)}`

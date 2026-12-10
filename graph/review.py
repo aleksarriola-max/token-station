@@ -1,0 +1,281 @@
+"""Versioned audit workspace and transactional publication intake."""
+from contextlib import contextmanager
+from datetime import UTC, date, datetime
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import shutil
+import tempfile
+from urllib.parse import urlsplit
+
+import relate
+
+from dependencies import LINKS
+from queries import DB_PATH
+from switch_audit import FUNDS, audit_on
+
+WORKSPACE = Path(DB_PATH).with_name("audit-workspace.rl")
+
+
+def canonical(value):
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def digest(value):
+    return sha256(canonical(value).encode()).hexdigest()
+
+
+def read(conn, query, **params):
+    return [row.to_dict() for row in conn.execute(query, params).fetchall()]
+
+
+@contextmanager
+def transaction(conn):
+    conn.autocommit = False
+    try:
+        yield
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.autocommit = True
+
+
+def audit_id(origin, target, persona):
+    return digest([origin, target, persona])
+
+
+def calculate(conn, origin, target, persona):
+    result = audit_on(conn, origin, target, persona)
+    # Track all portfolios we inspect, including a root with no documented holdings.
+    # A later publication can establish a path that did not exist at audit time.
+    funds = read(conn, """
+        MATCH p=(root:Fund)-[:INVESTS_IN*0..4]->(f:Fund)
+        WHERE root.id IN [$origin, $target]
+          AND all(r IN relationships(p) WHERE r.validUntil IS NULL)
+        RETURN DISTINCT f.id AS id
+        """, origin=origin, target=target)
+    watch = sorted({origin, target, *(row["id"] for row in funds)})
+    positions = read(conn, """
+        MATCH (f:Fund)-[r:INVESTS_IN]->(u:Fund)
+        WHERE f.id IN $watch AND r.validUntil IS NULL
+        RETURN f.id AS fund, u.id AS underlying, r.asOf AS date,
+               r.source AS source, r.weightBps AS weight_bps
+        ORDER BY fund, underlying, date
+        """, watch=watch)
+    result["portfolio_positions"] = positions
+    # Stable ordering prevents changes in physical graph row order from creating revisions.
+    for key in ("terms", "minimums", "redemption", "tax_rules"):
+        result[key].sort(key=canonical)
+    for key in ("custody", "access"):
+        result[key]["evidence"].sort(key=canonical)
+    return result, watch
+
+
+def record(conn, origin, target, persona, publication=None):
+    result, watched = calculate(conn, origin, target, persona)
+    key = audit_id(origin, target, persona)
+    state = digest(result)
+    rows = read(conn, "MATCH (a:SwitchAudit {id:$id}) RETURN a.head AS head, a.state AS state, a.sequence AS seq", id=key)
+    previous = rows[0] if rows else {}
+    if previous.get("state") == state:
+        return key, False
+
+    revision = (previous.get("seq") or 0) + 1
+    version = f"{key}:{revision}"
+    read(conn, """
+        MERGE (a:SwitchAudit {id:$id})
+        SET a.origin=$origin, a.target=$target, a.persona=$persona,
+            a.head=$version, a.state=$state, a.sequence=$sequence
+        CREATE (a)-[:HAS_REVISION]->(:AuditRevision {id:$version, sequence:$sequence,
+            result:$result, publication:$publication, recordedAt:$recorded})
+        """, id=key, origin=origin, target=target, persona=persona, version=version,
+        state=state, sequence=revision, result=canonical(result), publication=publication,
+        recorded=datetime.now(UTC).isoformat())
+    if previous:
+        read(conn, """
+            MATCH (new:AuditRevision {id:$new}), (old:AuditRevision {id:$old})
+            CREATE (new)-[:SUPERSEDES]->(old)
+            """, new=version, old=previous["head"])
+    for fund in watched:
+        read(conn, """
+            MATCH (v:AuditRevision {id:$version}), (f:Fund {id:$fund})
+            CREATE (v)-[:WATCHES_PORTFOLIO]->(f)
+            """, version=version, fund=fund)
+    for item in result["portfolio_positions"]:
+        read(conn, """
+            MATCH (v:AuditRevision {id:$version})
+            MERGE (p:TrackedPosition {fund:$fund, underlying:$underlying})
+            MERGE (v)-[:WATCHES_POSITION]->(p)
+            """, version=version, fund=item["fund"], underlying=item["underlying"])
+    for category, payload in result.items():
+        if category in ("origin", "target"):
+            continue
+        facts = payload if isinstance(payload, list) else [payload]
+        for fact in facts:
+            read(conn, """
+                MATCH (v:AuditRevision {id:$version})
+                MERGE (e:AuditEvidence {id:$evidence})
+                SET e.category=$category, e.payload=$payload
+                MERGE (v)-[:USED_EVIDENCE]->(e)
+                """, version=version, evidence=digest([category, fact]), category=category, payload=canonical(fact))
+    return key, True
+
+
+def validate(publication):
+    if not isinstance(publication, dict):
+        raise ValueError("Publication must be an object.")
+    origin = publication.get("fund")
+    if origin not in FUNDS:
+        raise ValueError("Unknown fund.")
+    as_of = publication.get("as_of")
+    if not isinstance(as_of, str) or date.fromisoformat(as_of).isoformat() != as_of:
+        raise ValueError("Use an ISO publication date.")
+    source = publication.get("source")
+    if not isinstance(source, str):
+        raise ValueError("A source URL is required.")
+    url = urlsplit(source)
+    if url.scheme != "https" or not url.hostname or url.username or url.password:
+        raise ValueError("Provide a public HTTPS source.")
+    coverage = publication.get("coverage")
+    if coverage not in ("partial", "complete_tracked"):
+        raise ValueError("Declare partial or complete tracked coverage.")
+    positions = publication.get("positions")
+    if not isinstance(positions, dict) or any(
+        fund not in FUNDS or fund == origin or type(weight) is not int or not 0 <= weight <= 10000
+        for fund, weight in positions.items()
+    ) or sum(positions.values()) > 10000:
+        raise ValueError("Use unique tracked funds and integer basis points totaling at most 10000.")
+    if coverage == "partial" and not positions:
+        raise ValueError("A partial publication must contain an observation.")
+    return {"fund": origin, "as_of": as_of, "source": source, "coverage": coverage, "positions": positions}
+
+
+def apply_on(conn, publication):
+    pub = validate(publication)
+    fund, as_of = pub["fund"], pub["as_of"]
+    supersedes = publication.get("supersedes")
+    identifier = digest([pub, supersedes]) if supersedes else digest(pub)
+    if read(conn, "MATCH (p:PortfolioPublication {id:$id}) RETURN p.id", id=identifier):
+        return {"publication": identifier, "replayed": True, "evaluated": [], "revised": []}
+    last = read(conn, """
+        MATCH (p:PortfolioPublication {fund:$fund}) RETURN max(p.asOf) AS latest
+        """, fund=fund)[0]["latest"]
+    if supersedes:
+        current = read(conn, """
+            MATCH (p:PortfolioPublication {id:$previous, fund:$fund, asOf:$date})
+            WHERE p.replacedBy IS NULL RETURN p.id AS id
+            """, previous=supersedes, fund=fund, date=as_of)
+        if not current or last != as_of:
+            raise ValueError("Correction must identify the active publication at the latest cutoff.")
+    elif last is not None and as_of <= last:
+        raise ValueError("Publication must be newer than the last accepted snapshot.")
+    previous_rows = read(conn, """
+        MATCH (:Fund {id:$fund})-[r:INVESTS_IN]->(u:Fund) WHERE r.validUntil IS NULL
+        RETURN DISTINCT u.id AS underlying
+        """, fund=fund)
+    existing = {row["underlying"] for row in previous_rows}
+    observed = set(pub["positions"])
+    fresh = {u for u, weight in pub["positions"].items() if weight > 0} - existing
+    changed = existing if pub["coverage"] == "complete_tracked" else existing & observed
+    impacted = read(conn, """
+        MATCH (a:SwitchAudit)-[:HAS_REVISION]->(v:AuditRevision)
+              -[:WATCHES_PORTFOLIO]->(:Fund {id:$fund})
+        WHERE a.head = v.id AND ($discovery OR
+            EXISTS { MATCH (v)-[:WATCHES_POSITION]->(p:TrackedPosition {fund:$fund})
+                     WHERE p.underlying IN $changed } OR
+            ($legacy AND NOT EXISTS { MATCH (v)-[:WATCHES_POSITION]->() }))
+        RETURN DISTINCT a.id AS id, a.origin AS origin, a.target AS target, a.persona AS persona
+        ORDER BY id
+        """, fund=fund, discovery=bool(fresh), changed=sorted(changed), legacy=bool(changed))
+    read(conn, """
+        CREATE (p:PortfolioPublication {id:$id, fund:$fund, asOf:$date, payload:$payload})
+        MERGE (s:Source {url:$source, date:$date})
+        MERGE (p)-[:CITES]->(s)
+        """, id=identifier, fund=fund, date=as_of, payload=canonical(pub), source=pub["source"])
+    if supersedes:
+        read(conn, """
+            MATCH (p:PortfolioPublication {id:$new}), (old:PortfolioPublication {id:$old})
+            CREATE (p)-[:SUPERSEDES]->(old) SET old.replacedBy=$new
+            """, new=identifier, old=supersedes)
+    read(conn, """
+        MATCH (:Fund {id:$fund})-[r:INVESTS_IN]->(u:Fund)
+        WHERE r.validUntil IS NULL AND ($complete OR u.id IN $observed)
+        SET r.validUntil=$date
+        """, fund=fund, complete=pub["coverage"] == "complete_tracked",
+        observed=list(pub["positions"]), date=as_of)
+    for underlying, weight in pub["positions"].items():
+        if weight == 0:
+            continue
+        read(conn, """
+            MATCH (f:Fund {id:$fund}), (u:Fund {id:$underlying})
+            CREATE (f)-[:INVESTS_IN {status:'confirmed', asOf:$date, source:$source,
+                weightBps:$weight, publication:$publication}]->(u)
+            """, fund=fund, underlying=underlying, publication=identifier,
+            date=as_of, source=pub["source"], weight=weight)
+    revised = []
+    for audit in impacted:
+        key, changed = record(conn, audit["origin"], audit["target"], audit["persona"], identifier)
+        if changed:
+            revised.append(key)
+    return {"publication": identifier, "replayed": False,
+            "evaluated": [audit["id"] for audit in impacted], "revised": revised}
+
+
+def curated_publications():
+    positions = json.loads(LINKS.read_text(encoding="utf-8"))["positions"]
+    groups = {}
+    for item in positions:
+        key = (item["origin"], item["as_of"], item["source"])
+        groups.setdefault(key, {})[item["underlying"]] = item["weight_bps"]
+    return [{"fund": fund, "as_of": as_of, "source": source,
+             "coverage": "partial", "positions": holdings}
+            for (fund, as_of, source), holdings in sorted(groups.items())]
+
+
+def initialize(path, *, bootstrap_latest=True):
+    path = Path(path)
+    if path.exists():
+        raise FileExistsError(path)
+    with tempfile.TemporaryDirectory(dir=path.parent) as directory:
+        temp = Path(directory) / "workspace.rl"
+        shutil.copyfile(DB_PATH, temp)
+        with relate.connect(str(temp)) as conn:
+            with transaction(conn):
+                read(conn, "MATCH ()-[r:INVESTS_IN]->() DELETE r")
+                publications = curated_publications()
+                imported_funds = set()
+                for pub in publications:
+                    if bootstrap_latest or pub["fund"] not in imported_funds:
+                        apply_on(conn, pub)
+                        imported_funds.add(pub["fund"])
+            conn.flush()
+        lock = path.with_suffix(".init-lock")
+        with lock.open("x"):
+            pass
+        try:
+            if path.exists():
+                raise FileExistsError(path)
+            os.replace(temp, path)
+        finally:
+            lock.unlink()
+
+
+def history(conn, key):
+    rows = read(conn, """
+        MATCH (a:SwitchAudit {id:$id})-[:HAS_REVISION]->(v:AuditRevision)
+        OPTIONAL MATCH (p:PortfolioPublication {id:v.publication})
+        RETURN a.persona AS persona, v.id AS id, v.sequence AS sequence,
+               v.publication AS publication, v.recordedAt AS recorded_at, p.payload AS trigger, v.result AS result ORDER BY sequence DESC
+        """, id=key)
+    return [{**row, "result": json.loads(row["result"]),
+             "trigger": json.loads(row["trigger"]) if row["trigger"] else None} for row in rows]
+
+
+def list_audits(conn):
+    return read(conn, """
+        MATCH (a:SwitchAudit) RETURN a.id AS id, a.origin AS origin, a.target AS target,
+            a.persona AS persona, a.sequence AS revisions ORDER BY revisions DESC, origin, target
+        """)

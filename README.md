@@ -12,7 +12,7 @@ Educational tool. Not investment advice. Rule: no number without a source and a 
 
 On-chain transparency shows balances, not dependencies. The question "what is this fund ultimately exposed to, and how much of the category sits with one custodian?" is a multi-hop traversal across funds, assets, obligors, custodians, auditors and chains. In a table you join six ways; in Relate it is a path.
 
-Relationships in `data/tokenstation.rl` (160 nodes, 200+ edges, 55 Source nodes):
+Relationships in `data/tokenstation.rl` (162 nodes, 206 edges):
 
     (Fund)-[:HOLDS {marketValueUsd, asOf}]->(Asset)-[:ISSUED_BY]->(Obligor)
     (Asset)-[:OF_CLASS]->(AssetClass)
@@ -37,9 +37,9 @@ Every amount carries `asOf`. Every curated fact points to a Source node. Status 
 1. **Retriever** picks a graph query and parameters (LLM routing if a key is set, keyword router otherwise) and runs it on Relate (`graph/queries.py`).
 2. **Verifier** recomputes shares, totals, Herfindahl index and custody concentration in plain Python (`graph/verify.py`). The LLM never does arithmetic.
 3. **Critic** is a rule-based gate: abstains on forecasts, advice and data the graph lacks; forces gaps (unconfirmed, conflicting, missing coverage) into the answer.
-4. **Writer** writes in first person from verified facts only. With an LLM key it is checked afterwards: any number not in the verified payload makes the system fall back to the deterministic writer.
+4. **Writer** writes in first person from verified facts only. The optional LLM can rank complete evidence rows by relevance. A missing, repeated or invalid index restores the original order. Figures, labels and caveats are rendered from verified data.
 
-Queries built: trace and two-hop exposure (BENJI only, the only fund with sourced positions), custody concentration, concentration index, yield/fees, pairwise comparison, eligibility traversal, freshness and gaps. **Not built, on purpose:** temporal change (the live API holds a single dated snapshot, so there is nothing real to compare) and holdings for the other five funds (no sourced positions found).
+Queries built: trace and two-hop exposure (BENJI only, the only fund with a sourced full security-level holdings file), custody concentration, concentration index, yield/fees, pairwise comparison, eligibility traversal, freshness and gaps. **Not built, on purpose:** temporal change (the live API holds a single dated snapshot, so there is nothing real to compare) and full security-level holdings for the other funds.
 
 ## Architecture
 
@@ -66,7 +66,7 @@ flowchart LR
     python graph/eval.py                           # 10 golden questions, writes eval/golden-questions.md
     python graph/seed.py                           # optional: rebuild data/tokenstation.rl from the repo's own data
 
-**LLM key (optional, for routing and prose):** the agent uses the Anthropic API, model `claude-sonnet-5-5`. Judges enter their own key with `export ANTHROPIC_API_KEY=...` (also `pip install anthropic`) before running `python graph/agent.py "<question>"`. Keys are never committed (`.env*` is git-ignored). Without a key everything runs offline with the deterministic router and writer, and the recorded answers in `eval/golden-questions.md` show the output.
+**LLM key (optional, for routing and evidence ranking):** the agent uses the Anthropic API, model `claude-sonnet-5-5`. Judges enter their own key with `export ANTHROPIC_API_KEY=...` (also `pip install anthropic`) before running `python graph/agent.py "<question>"`. Keys are never committed (`.env*` is git-ignored). Without a key everything runs offline with the deterministic router and writer, and the recorded answers in `eval/golden-questions.md` show the output.
 
 Where persistent data lives: `data/tokenstation.rl` (graph), `data/snapshots/` (live metrics and holdings as fetched), `data/curated/` (extra sourced facts), `d1/migrations/` and `data/seed.json` (Token Station facts), `switcher/migrations/` (Switcher curated data).
 
@@ -77,7 +77,7 @@ Where persistent data lives: `data/tokenstation.rl` (graph), `data/snapshots/` (
 ## Data honesty
 
 - BENJI holdings are the **whole fund** as of 2026-11-30 (about $1.38B), not only the tokenized share class, and were extracted from the issuer's published file with an LLM-assisted fetch; they are unaudited. 113 rows, matched to the document's row count.
-- Custody concentration (BNY Mellon about 66.6% of $7.17B across five funds) is a **lower bound**: no custodian is on record for OUSG and USDY, and USYC's custody is unconfirmed. BENJI has no AUM in the DefiLlama snapshot.
+- Custody concentration reports confirmed AUM and possible additional AUM separately against the same five-fund denominator: no custodian is on record for OUSG and USDY, and USYC's custody is unconfirmed. BENJI has no AUM in the DefiLlama snapshot.
 - AUM and APY: DefiLlama, fetched 2026-12-09. RWA.xyz data is not redisplayed.
 
 ## Reused code and AI disclosure
@@ -106,3 +106,117 @@ Eligibility gate first (CANNOT BUY, not NO). Then a minimum barrier when the use
 ## Data
 
 RWA.xyz data is not redisplayed (its terms bar it). Sources are issuer pages and filings, chain explorers, and DefiLlama.
+
+## Run the integrated switch audit
+
+The audit opens the committed Relate snapshot in read-only mode and checks the
+origin's redemption terms, the destination's investor profile and minimum,
+and custody across both funds. The browser runs the original True-Cost
+Switcher decimal engine from revision '083f0a5' against the selected fee tiers
+and user-supplied execution cost estimates. The graph endpoint only receives
+the two instrument IDs and the investor category. The original Switcher form
+and receipt render against each selected revision's evidence, including the
+versioned tax rule and recorded calculation date. A user can enter a private
+fee estimate if the revision lacks a confirmed annual rate. The active cost
+scenario stays in browser memory while switching between revisions of the same
+audit.
+
+    python -m pip install -r graph/requirements.txt
+    npm ci
+    npm run build
+    python graph/serve_audit.py
+
+Open http://127.0.0.1:8765/#/switch. Choose BUIDL to USTB and US qualified
+purchaser to see the confirmed shared-custodian path. Compare BUIDL to OUSG
+to see unresolved custody. Leave an execution estimate blank to see the
+incomplete cost receipt, or enter explicit estimates to see a fees-only
+scenario. The estimates are illustrative inputs. Choose fee tiers that match
+the share class and account. Other Token Station views use the Cloudflare D1 API.
+
+Run the same graph check without the UI:
+
+    python graph/switch_audit.py buidl ustb us_qualified_purchaser
+    python -m unittest discover -s graph -p "test_*.py"
+
+
+## Trace a custody dependency through underlying funds
+
+Relate follows up to four fund-to-fund holding links and then a custody edge.
+Each hop carries its own source, date and status. On the December 9 portfolio
+snapshot, OUSG held 33.41% in BUIDL. A direct-only query misses the resulting
+path from OUSG through BUIDL to BNY Mellon. USYC's link remains unconfirmed.
+Results describe documented relationships, and portfolio weights are neither
+loss estimates nor a measure of the amount a custody outage would block.
+
+    python graph/dependencies.py "The Bank of New York Mellon"
+    python graph/dependencies.py "The Bank of New York Mellon" --direct-only
+    python graph/dependencies.py "The Bank of New York Mellon" --as-of 2026-10-05
+    python graph/benchmark_dependencies.py --width 2500 --runs 20
+
+The historical cutoff filters evidence in this store. Only the curated OUSG
+fund positions have multiple dated snapshots. The portfolio data covers
+selected fund-to-fund links, rather than every OUSG asset. The issuer product
+page updates its portfolio table over time. The stored values and dates record
+the snapshots reviewed for this dataset.
+
+The import uses a transaction and builds a replacement store separately before
+publishing it locally. A failed import leaves the previous snapshot available.
+The benchmark uses a synthetic two-layer tree and checks every returned fund
+against an independent expected set on every measured run.
+
+## Versioned review queue
+
+The local web server initializes a separate `data/audit-workspace.rl` on
+first run. The committed graph remains the source for new workspaces. A
+review stores the fund pair, investor category, and immutable evidence-backed
+revisions. Amounts and personal cost inputs stay in the browser.
+
+To reproduce the two real OUSG positions in a fresh workspace:
+
+    python graph/review_cli.py --workspace data/audit-workspace.rl init --first-snapshot
+    python graph/review_cli.py record buidl ousg us_qualified_purchaser
+    python graph/review_cli.py record buidl ustb us_qualified_purchaser
+    python graph/review_cli.py ingest-curated ousg 2026-12-09
+    python graph/review_cli.py list
+    python graph/serve_audit.py
+
+Open the switch view and select the two-revision audit in the queue. The
+before/after positions show 31.70% to 33.41% for OUSG's BUIDL holding. The
+unrelated BUIDL to USTB audit retains one revision. Marking an update reviewed
+records the viewed revision locally in the current browser. Repeating the intake
+returns an idempotent replay.
+
+For reviewed data from another publication, use
+`python graph/review_cli.py ingest publication.json`. Its fields are
+`fund`, `as_of` (ISO date), `source` (HTTPS), `coverage` (`partial`
+or `complete_tracked`), and `positions` (tracked fund IDs to integer basis
+points). Only declare complete tracked coverage when the reviewed source
+proves all tracked positions. Partial publications preserve unmentioned
+observations. A source URL records provenance. Operators verify the source
+and data before acceptance.
+
+### Review issuer corrections and subscribe to fee updates
+
+Stage a UTF-8 CSV with columns `fund,as_of,underlying,weight_percent`.
+Use one portfolio and cutoff per file. Percentages support up to two decimal
+places. Staging preserves the submitted table and line numbers.
+
+    python graph/review_cli.py stage-table positions.csv --source https://example.org/source
+
+Open Publication review in the local switch view. Compare the current and
+candidate positions, inspect the submitted rows, and record a reviewer and
+rationale. Accepted corrections identify the active publication they supersede.
+Intake verifies the table structure and values. The reviewer verifies that
+the submitted table corresponds to the cited issuer document.
+
+Choose a confirmed annual fee in the latest revision and use Watch fee.
+Publish a reviewed fee observation through the CLI, then use Refresh watched
+fees in the receipt. Only the public audit ID, fund and tier are sent when
+subscribing. The local receipt recalculates against the updated tier.
+
+    python graph/review_cli.py publish-fee FUND SCOPE RATE_PERCENT YYYY-MM-DD HTTPS_SOURCE
+    python graph/eval_candidates.py
+
+The evaluation uses synthetic candidate rows in a temporary copy of the graph.
+It checks the exact affected audit IDs, preserved partial coverage, rejected
+conflicts, idempotency, and row-level provenance.

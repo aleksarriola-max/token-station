@@ -1,3 +1,4 @@
+import { readJson } from './useJson'
 import { useEffect, useState } from 'react'
 import { OUTCOME_LABEL, PERSONAS, hashFor, viewHash, type Extras, type Persona, type ProductDto, type VerdictDto } from './api'
 import { Controls, CopyLink } from './Shell'
@@ -8,14 +9,21 @@ type ByPersona = Partial<Record<Persona, Row[]>>
 
 /** Every product's verdict for every investor type on one screen, using the same amount and collateral setting. */
 export function Matrix({ persona, extras }: { persona: Persona; extras: Extras }) {
-  const [data, setData] = useState<ByPersona | null>(null)
-  const [err, setErr] = useState<string | null>(null)
+  const query = new URLSearchParams()
+  if (extras.budget) query.set("budget", String(extras.budget))
+  if (extras.collateral) query.set("collateral", "1")
+  const filters = query.toString()
+  const [result, setResult] = useState<{ filters: string; data?: ByPersona; err?: string }>()
+  const { data, err } = result?.filters === filters ? result : {}
   useEffect(() => {
-    setData(null); setErr(null)
-    const qs = (p: Persona) => `persona=${p}` + (extras.budget ? `&budget=${extras.budget}` : '') + (extras.collateral ? '&collateral=1' : '')
-    Promise.all(PERSONAS.map(p => fetch(`/api/verdicts?${qs(p.id)}`).then(r => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))).then((rows: Row[]) => [p.id, rows] as const))))
-      .then(pairs => setData(Object.fromEntries(pairs) as ByPersona)).catch(e => setErr(String(e.message ?? e)))
-  }, [extras.budget, extras.collateral])
+    const controller = new AbortController()
+    Promise.all(PERSONAS.map(async p => {
+      const rows = await readJson<Row[]>(`/api/verdicts?persona=${p.id}&${filters}`, controller.signal)
+      return [p.id, rows] as const
+    })).then(pairs => { if (!controller.signal.aborted) setResult({ filters, data: Object.fromEntries(pairs) }) })
+      .catch(error => { if (!controller.signal.aborted) setResult({ filters, err: String(error.message ?? error) }) })
+    return () => controller.abort()
+  }, [filters])
 
   const products = data?.[PERSONAS[0].id]?.map(r => r.product) ?? []
   return (
