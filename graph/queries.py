@@ -1,5 +1,6 @@
 """Deep graph queries over data/tokenstation.rl. Each returns raw rows plus a verified computation done in plain Python."""
 from __future__ import annotations
+from decimal import Decimal
 import os
 import relate
 
@@ -93,3 +94,36 @@ def q_gaps(g, fund: str):
         "MATCH (f:Fund {id:$f})-[h:HAS_FACT]->(s:Source) WHERE h.status <> 'confirmed' RETURN h.field AS field, h.status AS status, s.url AS source",
         {"f": fund},
     ).data
+
+
+def q_change(g, fund: str) -> dict:
+    """Compare the two latest distinct observation dates for AUM and APY."""
+    rows = g.execute(
+        "MATCH (:Fund {id:$fund})-[:HAS_METRIC]->(m:Metric) "
+        "WHERE m.name IN ['aum_usd', 'apy_defillama'] "
+        "RETURN m.name AS name, m.value AS value, m.asOf AS asOf, m.source AS source "
+        "ORDER BY m.asOf DESC",
+        {"fund": fund},
+    ).data
+    result = {}
+    for name, unit in (("aum_usd", "USD"), ("apy_defillama", "percentage points")):
+        by_date = {}
+        for row in rows:
+            if row["name"] == name and row["asOf"] and row["source"] and row["value"] is not None:
+                by_date.setdefault(row["asOf"], set()).add((row["value"], row["source"]))
+        dates = sorted(by_date, reverse=True)[:2]
+        observations = [
+            {"asOf": day, "value": value, "source": source}
+            for day in dates for value, source in sorted(by_date[day])
+        ]
+        delta = None
+        if len(dates) < 2:
+            reason = "Fewer than two sourced observation dates."
+        elif any(len({value for value, _ in by_date[day]}) != 1 for day in dates):
+            reason = "Conflicting observed values on a comparison date."
+        else:
+            later, earlier = (Decimal(str(next(iter(by_date[day]))[0])) for day in dates)
+            delta = float(later - earlier)
+            reason = None
+        result[name] = {"unit": unit, "delta": delta, "observations": observations, "unknown": reason}
+    return result
