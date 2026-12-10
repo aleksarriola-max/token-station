@@ -36,10 +36,12 @@ Source positions for the other five funds, a temporal query once there are two r
 Relate (relate-db), Python, Cloudflare Workers and D1, DefiLlama API, Blockscout, TypeScript, React, Vite, vitest, decimal.js, Anthropic API (optional, runtime).
 
 ## AI tools used (disclosure)
-Significant: the code was written with Claude (Anthropic) in Claude Code, directed and reviewed by the author. Optional runtime LLM: Anthropic claude-sonnet-5-5 with the judge's own key (`ANTHROPIC_API_KEY`); offline mode needs no key.
+Development used Anthropic Claude Code and OpenAI Codex under my direction. Codex helped implement and test the crew and evidence replay and prepare the submission documentation. Optional runtime LLM: Anthropic claude-sonnet-5-5 with the judge's own key (`ANTHROPIC_API_KEY`); offline mode needs no key.
 
 ## Reused work (disclosure)
 Token Station and True-Cost Switcher are my own earlier repositories, both started 2026-12-08/09 inside the contest period. The graph, agent, eval and README are the contest work. The Switcher remains a standalone app.
 
 ## Links
+Submission code and setup: https://github.com/aleksarriola-max/token-station/tree/relate-cypher
+
 Repo: https://github.com/aleksarriola-max/token-station · Live app: https://token-station.aleksarriola.workers.dev · Switcher: https://true-cost-switcher.aleksarriola.workers.dev

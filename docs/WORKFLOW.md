@@ -64,7 +64,7 @@ Time budget: ~42 hours to deadline. Reserve Fri 3pm to 9pm ET for submission, vi
 ### Tier 1: the crew core (Wed night → Thu midday)
 - [x] **T1.1 Run + Finding model.** `graph/crew/common.py`: `start_run(agent)`, `finish_run`, `upsert_finding(kind, subject, text, severity, sources)`. Test: running twice creates one Finding with updated `lastSeen`.
 - [x] **T1.2 Auditor.** `graph/crew/auditor.py`. Detectors in Cypher: conflicting (`HAS_FACT.status='conflicting'`), unconfirmed, single-source (a fact with only one Source), stale (asOf older than N days), orphan (Fund with no custodian/auditor edge). Output: ranked list. Test with a fixture graph.
-- [x] **T1.3 Sweeper.** `graph/crew/sweeper.py`: run `xray.blast` for every provider, chain, obligor, eligibility node; rank by AUM at stake and by share unconfirmed; compute HHI per dimension; write `systemic` Findings. Golden check: BNY Mellon = 66.6% (lower bound), values computed from raw files.
+- [x] **T1.3 Sweeper.** `graph/crew/sweeper.py`: run `xray.blast` for every provider, chain, obligor, eligibility node; rank by AUM at stake and by share unconfirmed; compute HHI per dimension; write `systemic` Findings. Golden check: BNY Mellon = 66.6% observed, including tentative USYC custody, plus a confirmed-only lower bound, values computed from raw files.
 - [x] **T1.4 Scenario.** `graph/crew/scenario.py`: shock spec JSON `{node, kind, severity}`; code computes impact via blast + liquidity facts (redemption windows, WAM for BENJI). LLM only turns free text into the spec; spec validated against node list. Test: unknown node is rejected, not guessed.
 - [x] **T1.5 Briefer.** `graph/crew/briefer.py`: assemble open Findings + stale Claims + scenario results → markdown `reports/state-of-the-graph-YYYY-MM-DD.md`; offline mode is a deterministic template; LLM mode rewrites prose and the number-diff guard rejects any figure not in the payload.
 - [x] **T1.6 Orchestrator CLI.** `python graph/crew/run.py all` runs Ingestor → Auditor → Sweeper → Scenario(default shocks) → Briefer, prints a table of Runs. This is the demo's centerpiece.
@@ -98,7 +98,7 @@ Time budget: ~42 hours to deadline. Reserve Fri 3pm to 9pm ET for submission, vi
 
 ## 6. Demo storyboard (2:00 hard cap)
 1. 0:00 "Six tokenized Treasury funds, one question: what could break?" Show graph and the crew diagram.
-2. 0:15 `python graph/crew/run.py all`: Runs scroll by, Findings appear (conflicting auditor for USTB, unconfirmed USYC custody, BNY Mellon 66.6% lower bound).
+2. 0:15 `python graph/crew/run.py all`: Runs scroll by, Findings appear (conflicting auditor for USTB, unconfirmed USYC custody, BNY Mellon 66.6% observed custody share).
 3. 0:45 Blast radius of BNY Mellon, with "unknown: benji, ousg, usdy" called out.
 4. 1:00 Researcher closes a gap with a sourced Proposal → promote → rerun Auditor: finding closes.
 5. 1:20 New snapshot arrives → `recheck` flips a Claim to STALE (real data).
@@ -110,8 +110,8 @@ Time budget: ~42 hours to deadline. Reserve Fri 3pm to 9pm ET for submission, vi
 - **Aleks only**: join the hackathon on Devpost, record the video (own voice, ≤2 min, no login), confirm `relate --help`, submit before the deadline, enter his own API key when demoing the keyed path.
 
 ## 8. Definition of done (map to the rules)
-- [ ] Public repo, topics `relate` and `relate-neo4j-hackathon`, MIT license
-- [ ] Persistent store `data/tokenstation.rl` committed and loadable
+- [x] Public repo, required topic `relate`, recommended topic `relate-neo4j-hackathon`, MIT license
+- [x] Persistent store `data/tokenstation.rl` committed and loadable
 - [ ] Relate actually running (Python API, CLI shown in video)
 - [ ] README: use case and relationships, how Relate is used and why, setup/run, where data lives, key instructions, reused-code and AI disclosure
 - [ ] `python graph/eval.py` all-pass; crew run works offline from a fresh clone
