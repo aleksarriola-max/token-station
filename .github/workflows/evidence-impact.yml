@@ -49,3 +49,10 @@ jobs:
           name: token-station-benji-release
           path: reports/token-station-benji.zip
           if-no-files-found: error
+      - name: Compare flat retrieval, Cypher, and the offline crew
+        run: python graph/crew/benchmark.py --reports reports/relate-benchmark
+      - uses: actions/upload-artifact@v4
+        with:
+          name: token-station-relate-benchmark
+          path: reports/relate-benchmark/
+          if-no-files-found: error

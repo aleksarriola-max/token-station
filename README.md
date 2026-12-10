@@ -141,6 +141,11 @@ Where persistent data lives: `data/tokenstation.rl` (graph), `data/snapshots/` (
 
 ## Evaluation
 
+The [Relate benchmark](docs/relate-benchmark.md) compares flat retrieval,
+read-only Cypher and the offline crew on the same 23 questions. All three
+matched the raw-file answers, including 13 expected unknowns. Reopening the
+crew store exposed the Findings, Tasks, Claims and Runs behind the decisions.
+
 The [recorded evaluation](eval/golden-questions.md) covers 25 offline cases across
 Q&A and the crew. Expected financial values come from the raw source snapshots.
 The separate Researcher test covers reviewer approval, role mismatch, changed
