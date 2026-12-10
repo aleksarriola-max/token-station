@@ -1,4 +1,4 @@
-# Golden questions (10)
+# Golden questions (25)
 
 Run offline (no LLM key) by `python graph/eval.py`; answers below are the recorded output. Expected values are computed from the raw JSON files, not from the graph, so the check is independent of the code under test.
 
@@ -14,8 +14,23 @@ Run offline (no LLM key) by `python graph/eval.py`; answers below are the record
 | 8 | Which USTB facts are unconfirmed or conflicting? | auditor conflicting | PASS |
 | 9 | How fresh is the data for each fund? | every fund listed with dated range | PASS |
 | 10 | Which fund is the safest? | abstain: advice/risk ranking | PASS |
+| How many raw metric rows are represented? | 10 | PASS |
+| How many raw BENJI positions are represented? | 113 | PASS |
+| Which funds have unknown custody? | ['benji', 'ousg', 'usdy'] | PASS |
+| Does a second audit preserve Finding identity? | True | PASS |
+| What BNY share is on record including tentative links? | 66.6 | PASS |
+| What is the BNY confirmed-only lower bound? | 35.5 | PASS |
+| How much observed BNY AUM rests on tentative links? | 2232246051 | PASS |
+| How much BENJI exposure is linked to the shocked obligor? | 150000000 | PASS |
+| What BENJI WAM was sourced for the scenario? | 25 | PASS |
+| Does the brief include the scenario record and its raw-file exposure? | True | PASS |
+| Does the scenario reject a node absent from the graph? | True | PASS |
+| Which auditor reports are conflicting? | True | PASS |
+| Which auditor reports are unconfirmed? | True | PASS |
+| Which auditor reports are unconfirmed? | True | PASS |
+| Which custodian reports are unconfirmed? | True | PASS |
 
-**10/10 passed.**
+**25/25 passed.**
 
 ### 1. What is BENJI ultimately exposed to?
 
@@ -127,3 +142,63 @@ Tool: `out_of_scope` · Abstained: True · Result: **PASS**
 ```
 I can't answer that from the graph. This is outside what a sourced graph of facts can answer (forecasts, advice, or data the graph does not hold).
 ```
+
+### How many raw metric rows are represented?
+
+Expected: `10` · Actual: `10` · **PASS**
+
+### How many raw BENJI positions are represented?
+
+Expected: `113` · Actual: `113` · **PASS**
+
+### Which funds have unknown custody?
+
+Expected: `['benji', 'ousg', 'usdy']` · Actual: `['benji', 'ousg', 'usdy']` · **PASS**
+
+### Does a second audit preserve Finding identity?
+
+Expected: `True` · Actual: `True` · **PASS**
+
+### What BNY share is on record including tentative links?
+
+Expected: `66.6` · Actual: `66.6` · **PASS**
+
+### What is the BNY confirmed-only lower bound?
+
+Expected: `35.5` · Actual: `35.5` · **PASS**
+
+### How much observed BNY AUM rests on tentative links?
+
+Expected: `2232246051` · Actual: `2232246051` · **PASS**
+
+### How much BENJI exposure is linked to the shocked obligor?
+
+Expected: `150000000` · Actual: `150000000` · **PASS**
+
+### What BENJI WAM was sourced for the scenario?
+
+Expected: `25` · Actual: `25` · **PASS**
+
+### Does the brief include the scenario record and its raw-file exposure?
+
+Expected: `True` · Actual: `True` · **PASS**
+
+### Does the scenario reject a node absent from the graph?
+
+Expected: `True` · Actual: `True` · **PASS**
+
+### Which auditor reports are conflicting?
+
+Expected: `True` · Actual: `True` · **PASS**
+
+### Which auditor reports are unconfirmed?
+
+Expected: `True` · Actual: `True` · **PASS**
+
+### Which auditor reports are unconfirmed?
+
+Expected: `True` · Actual: `True` · **PASS**
+
+### Which custodian reports are unconfirmed?
+
+Expected: `True` · Actual: `True` · **PASS**

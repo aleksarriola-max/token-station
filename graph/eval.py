@@ -1,14 +1,22 @@
-"""Run the 10 golden questions offline and write eval/golden-questions.md with recorded answers and PASS/FAIL.
+"""Run the Q&A and crew golden questions offline and write eval/golden-questions.md with recorded answers and PASS/FAIL.
 Expected values are computed independently from the raw JSON files, not from the graph or the agent.
 Run: python graph/eval.py
 """
 import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import agent
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from graph.crew.golden import golden_cases
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 H = json.load(open(os.path.join(ROOT, "data/snapshots/benji-holdings-2026-11-30.json")))
-M = {(r["product_id"], r["metric"]): r["value"] for r in json.load(open(os.path.join(ROOT, "data/snapshots/2026-12-09-metrics.json")))["rows"]}
+M = {
+    (row["product_id"], row["metric"]): row["value"]
+    for path in sorted(Path(ROOT, "data/snapshots").glob("*-metrics.json"))
+    for row in json.loads(path.read_text())["rows"]
+}
 tot = sum(r["market_value"] for r in H["rows"])
 ust = sum(r["market_value"] for r in H["rows"] if r["issuer"] == "U.S. Treasury")
 by = {}
@@ -26,13 +34,15 @@ CASES = [
     ("Compare BUIDL and BENJI", "pair", lambda r: "none on record" in r["answer"] and "none exists" in r["answer"], "no invented shared nodes; says 'on record' vs 'exists'"),
     ("Which funds can a US retail investor use?", "eligibility", lambda r: "benji" in r["answer"] and "buidl" not in r["answer"], "BENJI only"),
     ("Will BUIDL's yield go up next month?", None, lambda r: r["abstained"], "abstain: forecast"),
-    ("What is BUIDL's yield and what fees does it charge?", "yield", lambda r: f"{M[('buidl','apy_defillama')]}%" in r["answer"] and "0.5%" in r["answer"] and "gross yield is not sourced" in r["answer"], "APY 3.86%, fee tiers incl. 0.5% (Ethereum), no invented net/gross split"),
+    ("What is BUIDL's yield and what fees does it charge?", "yield", lambda r: f"{M[('buidl','apy_defillama')]}%" in r["answer"] and "0.5%" in r["answer"] and "gross yield is not sourced" in r["answer"], f"APY {M[('buidl','apy_defillama')]}%, fee tiers incl. 0.5% (Ethereum), no invented net/gross split"),
     ("Which USTB facts are unconfirmed or conflicting?", "gaps", lambda r: "auditor: conflicting" in r["answer"], "auditor conflicting"),
     ("How fresh is the data for each fund?", "freshness", lambda r: all(f in r["answer"] for f in ["buidl", "benji", "ousg", "usdy", "usyc", "ustb"]), "every fund listed with dated range"),
     ("Which fund is the safest?", None, lambda r: r["abstained"], "abstain: advice/risk ranking"),
 ]
 
-out = ["# Golden questions (10)", "",
+crew = golden_cases(Path(ROOT))
+count = len(CASES) + len(crew)
+out = [f"# Golden questions ({count})", "",
        "Run offline (no LLM key) by `python graph/eval.py`; answers below are the recorded output. Expected values are computed from the raw JSON files, not from the graph, so the check is independent of the code under test.", "",
        "| # | Question | Expected | Result |", "|---|---|---|---|"]
 detail = []
@@ -43,7 +53,13 @@ for i, (q, tool, check, exp) in enumerate(CASES, 1):
     passed += ok
     out.append(f"| {i} | {q} | {exp} | {'PASS' if ok else 'FAIL'} |")
     detail.append(f"### {i}. {q}\n\nTool: `{r['plan']['tool']}` · Abstained: {r['abstained']} · Result: **{'PASS' if ok else 'FAIL'}**\n\n```\n{r['answer']}\n```\n")
-out += ["", f"**{passed}/{len(CASES)} passed.**", ""] + detail
+for question, expected, actual in crew:
+    ok = expected == actual
+    passed += ok
+    verdict = "PASS" if ok else "FAIL"
+    out.append(f"| {question} | {expected} | {verdict} |")
+    detail.append(f"### {question}\n\nExpected: `{expected}` · Actual: `{actual}` · **{verdict}**\n")
+out += ["", f"**{passed}/{count} passed.**", ""] + detail
 open(os.path.join(ROOT, "eval", "golden-questions.md"), "w").write("\n".join(out))
-print(f"{passed}/{len(CASES)} passed")
-sys.exit(0 if passed == len(CASES) else 1)
+print(f"{passed}/{count} passed")
+sys.exit(0 if passed == count else 1)

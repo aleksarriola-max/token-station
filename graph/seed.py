@@ -42,11 +42,20 @@ def publisher(url: str) -> str:
 
 
 def build(path: str) -> None:
+    saved = []
+    if os.path.exists(OUT):  # keep the ledger of Claims across rebuilds
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import xray
+        old = relate.Database(OUT)
+        saved = xray.saved_claims(old)
+        old.close()
     g = relate.Database(path)
     run = g.execute
     ts = replay_token_station()
     sw = replay_switcher()
-    metrics = json.load(open(os.path.join(ROOT, "data", "snapshots", "2026-12-09-metrics.json")))["rows"]
+    metrics = []  # every dated snapshot in data/snapshots/*-metrics.json, oldest first
+    for mp in sorted(glob.glob(os.path.join(ROOT, "data", "snapshots", "*-metrics.json"))):
+        metrics += json.load(open(mp))["rows"]
     sources: set[tuple[str, str]] = set()
 
     def source(url: str, date: str) -> None:
@@ -132,7 +141,7 @@ def build(path: str) -> None:
             "MATCH (f:Fund {id:$id}) CREATE (f)-[:HAS_METRIC]->(x:Metric {name:$n, value:$v, asOf:$d, source:$u, provider:$p})",
             {"id": m["product_id"], "n": m["metric"], "v": m["value"], "d": d, "u": m["source_url"], "p": m["source"]},
         )
-        if m["metric"] == "aum_usd":
+        if m["metric"] == "aum_usd":  # later snapshots overwrite, so the node shows the latest
             run("MATCH (f:Fund {id:$id}) SET f.aum_usd=$v, f.aum_asOf=$d, f.aum_source=$u", {"id": m["product_id"], "v": m["value"], "d": d, "u": m["source_url"]})
 
     # ---- Switcher: instruments, venues, tax rule -------------------------------------------
@@ -189,6 +198,10 @@ def build(path: str) -> None:
             run("MATCH (f:Fund {id:$f}), (a:Asset {id:$id}) MERGE (f)-[r:HOLDS]->(a) SET r.marketValueUsd=$v, r.asOf=$d, r.source=$u, r.status='confirmed'", {"f": h["fund"], "id": aid, "v": sum(vals), "d": h["as_of"], "u": h["source_url"]})
         run("MATCH (f:Fund {id:$f}) SET f.holdings_asOf=$d, f.holdings_wam_days=$w, f.holdings_total_usd=$t", {"f": h["fund"], "d": h["as_of"], "w": h["wam_days"], "t": sum(r["market_value"] for r in h["rows"])})
         link_fact("Fund", h["fund"], "holdings", "confirmed", h["source_url"], h["as_of"])
+
+    if saved:
+        import xray
+        xray.restore(g, saved)
 
     g.close()
 

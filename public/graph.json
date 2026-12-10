@@ -1,0 +1,1959 @@
+{
+ "anatomy": {
+  "buidl": {
+   "name": "BlackRock USD Institutional Digital Liquidity Fund",
+   "issuer": "BlackRock / Securitize",
+   "legal": "BlackRock USD Institutional Digital Liquidity Fund Ltd.; shares issued under Rule 506(c) and Section 3(c)(7)",
+   "aum": 1943426346,
+   "aumAsOf": "2026-12-09",
+   "aumSource": "https://yields.llama.fi/pools",
+   "underlying": null,
+   "apy": {
+    "v": 3.86,
+    "asOf": "2026-12-09",
+    "source": "https://yields.llama.fi/pools"
+   },
+   "chains": [
+    {
+     "name": "Solana",
+     "status": "confirmed",
+     "asOf": "2026-12-09",
+     "source": "https://securitize.io/blackrock/buidl"
+    },
+    {
+     "name": "Polygon",
+     "status": "confirmed",
+     "asOf": "2026-12-09",
+     "source": "https://securitize.io/blackrock/buidl"
+    },
+    {
+     "name": "Optimism",
+     "status": "confirmed",
+     "asOf": "2026-12-09",
+     "source": "https://securitize.io/blackrock/buidl"
+    },
+    {
+     "name": "Ethereum",
+     "status": "confirmed",
+     "asOf": "2026-12-09",
+     "source": "https://securitize.io/blackrock/buidl"
+    },
+    {
+     "name": "BNB Smart Chain",
+     "status": "confirmed",
+     "asOf": "2026-12-09",
+     "source": "https://securitize.io/blackrock/buidl"
+    },
+    {
+     "name": "Avalanche",
+     "status": "confirmed",
+     "asOf": "2026-12-09",
+     "source": "https://securitize.io/blackrock/buidl"
+    },
+    {
+     "name": "Arbitrum",
+     "status": "confirmed",
+     "asOf": "2026-12-09",
+     "source": "https://securitize.io/blackrock/buidl"
+    },
+    {
+     "name": "Aptos",
+     "status": "confirmed",
+     "asOf": "2026-12-09",
+     "source": "https://securitize.io/blackrock/buidl"
+    }
+   ],
+   "agent": [
+    {
+     "name": "Securitize",
+     "status": "confirmed",
+     "asOf": "2026-12-09",
+     "source": "https://www.businesswire.com/news/home/20240320771318/en/BlackRock-Launches-Its-First-Tokenized-Fund-BUIDL-on-the-Ethereum-Network"
+    }
+   ],
+   "custodian": [
+    {
+     "name": "The Bank of New York Mellon",
+     "status": "confirmed",
+     "asOf": "2024-03-20",
+     "source": "https://www.businesswire.com/news/home/20240320771318/en/BlackRock-Launches-Its-First-Tokenized-Fund-BUIDL-on-the-Ethereum-Network"
+    }
+   ],
+   "administrator": [
+    {
+     "name": "The Bank of New York Mellon",
+     "status": "confirmed",
+     "asOf": "2024-03-20",
+     "source": "https://www.businesswire.com/news/home/20240320771318/en/BlackRock-Launches-Its-First-Tokenized-Fund-BUIDL-on-the-Ethereum-Network"
+    }
+   ],
+   "auditor": [
+    {
+     "name": "PricewaterhouseCoopers LLP",
+     "status": "confirmed",
+     "asOf": "2024-03-20",
+     "source": "https://www.businesswire.com/news/home/20240320771318/en/BlackRock-Launches-Its-First-Tokenized-Fund-BUIDL-on-the-Ethereum-Network"
+    }
+   ],
+   "eligibility": [
+    {
+     "who": "us_qualified_purchaser",
+     "status": "confirmed",
+     "asOf": "2026-12-09",
+     "source": "https://securitize.io/blackrock/buidl"
+    }
+   ],
+   "fees": [
+    {
+     "kind": "fee_pct",
+     "ratePct": 0.2,
+     "scope": "Solana",
+     "status": "confirmed",
+     "asOf": "2026-12-09",
+     "source": "https://securitize.io/blackrock/buidl"
+    },
+    {
+     "kind": "fee_pct",
+     "ratePct": 0.18,
+     "scope": "BNB Smart Chain",
+     "status": "confirmed",
+     "asOf": "2026-12-09",
+     "source": "https://securitize.io/blackrock/buidl"
+    },
+    {
+     "kind": "fee_pct",
+     "ratePct": 0.5,
+     "scope": "Arbitrum, Optimism",
+     "status": "confirmed",
+     "asOf": "2026-12-09",
+     "source": "https://securitize.io/blackrock/buidl"
+    },
+    {
+     "kind": "fee_pct",
+     "ratePct": 0.2,
+     "scope": "Aptos, Avalanche, Polygon",
+     "status": "confirmed",
+     "asOf": "2026-12-08",
+     "source": "https://prnewswire.com/news-releases/blackrock-launches-new-buidl-share-classes-across-multiple-blockchains-to-expand-access-and-potential-of-buidl-ecosystem-302304035.html"
+    },
+    {
+     "kind": "fee_pct",
+     "ratePct": 0.5,
+     "scope": "Ethereum",
+     "status": "confirmed",
+     "asOf": "2026-12-08",
+     "source": "https://prnewswire.com/news-releases/blackrock-launches-new-buidl-share-classes-across-multiple-blockchains-to-expand-access-and-potential-of-buidl-ecosystem-302304035.html"
+    }
+   ],
+   "redemption": {
+    "circle_usdc_offramp": {
+     "value": "Circle announced a smart contract for BUIDL-to-USDC transfers on 2024-04-11 as a near-instant 24/7 off-ramp; current availability and limits not re-verified",
+     "status": "unconfirmed",
+     "asOf": "2026-12-08",
+     "source": "https://www.circle.com/fr/pressroom/circle-announces-usdc-smart-contract-for-transfers-by-blackrocks-buidl-fund-investors"
+    },
+    "redeem_24x7": {
+     "value": true,
+     "status": "confirmed",
+     "asOf": "2026-12-09",
+     "source": "https://www.prnewswire.com/news-releases/securitize-and-ethena-launch-100-million-liquidity-facility-for-blackrocks-buidl-302937776.html"
+    },
+    "redemption_cutoff": {
+     "value": "Tokens must reach the transfer agent before 3:00 PM ET for standard USD redemption",
+     "status": "unconfirmed",
+     "asOf": "2026-12-09",
+     "source": "https://app.rwa.xyz/assets/buidl"
+    },
+    "redemption_limit": {
+     "value": "The 24/7 stablecoin facility has a capacity of up to $100M",
+     "status": "confirmed",
+     "asOf": "2026-12-09",
+     "source": "https://www.prnewswire.com/news-releases/securitize-and-ethena-launch-100-million-liquidity-facility-for-blackrocks-buidl-302937776.html"
+    },
+    "redemption_route": {
+     "value": "24/7 exchange into stablecoins incl. USDC via the Securitize and Ethena facility (capacity-limited). Direct fund redemption is requested through Securitize; its cut-off and payout details come from an aggregator only.",
+     "status": "confirmed",
+     "asOf": "2026-12-09",
+     "source": "https://www.prnewswire.com/news-releases/securitize-and-ethena-launch-100-million-liquidity-facility-for-blackrocks-buidl-302937776.html"
+    },
+    "redemption_route_standard": {
+     "value": "Securitize request; tokens to transfer agent before 3:00 PM ET; USD wire. 24/7 Circle USDC route not confirmed.",
+     "status": "unconfirmed",
+     "asOf": "2026-12-09",
+     "source": "https://app.rwa.xyz/assets/buidl"
+    }
+   },
+   "facts": {
+    "fact_collateral_accepted_37": {
+     "value": true,
+     "status": "confirmed",
+     "asOf": "2026-12-09",
+     "source": "https://www.prnewswire.com/news-releases/blackrocks-buidl-tokenized-by-securitize-now-accepted-as-collateral-for-trading-on-binance-and-launches-on-bnb-chain-302613374.html"
+    },
+    "fact_collateral_accepted_6318": {
+     "value": true,
+     "status": "confirmed",
+     "asOf": "2026-12-09",
+     "source": "https://www.prnewswire.com/news-releases/blackrocks-buidl-tokenized-by-securitize-accepted-as-collateral-on-cryptocom-and-deribit-302484633.html"
+    },
+    "fact_min_in_usd_3685": {
+     "value": 5000000,
+     "status": "confirmed",
+     "asOf": "2026-12-09",
+     "source": "https://www.businesswire.com/news/home/20240320771318/en/BlackRock-Launches-Its-First-Tokenized-Fund-BUIDL-on-the-Ethereum-Network"
+    },
+    "fact_min_out_usd": {
+     "value": 250000,
+     "status": "unconfirmed",
+     "asOf": "2026-12-08",
+     "source": "https://app.rwa.xyz/assets/buidl"
+    }
+   },
+   "holdings": [],
+   "holdingsTotal": null,
+   "holdingsAsOf": null,
+   "wam": null
+  },
+  "benji": {
+   "name": "Franklin OnChain U.S. Government Money Fund",
+   "issuer": "Franklin Templeton",
+   "legal": "U.S. dollar-denominated, diversified open-end Rule 2a-7 government money market fund; a series of Franklin Templeton Trust",
+   "aum": null,
+   "aumAsOf": null,
+   "aumSource": null,
+   "underlying": null,
+   "apy": null,
+   "chains": [],
+   "agent": [],
+   "custodian": [],
+   "administrator": [],
+   "auditor": [],
+   "eligibility": [
+    {
+     "who": "us_qualified_purchaser",
+     "status": "confirmed",
+     "asOf": "2026-12-08",
+     "source": "https://www.franklintempleton.com/investments/options/money-market-funds/products/29386"
+    },
+    {
+     "who": "us_accredited",
+     "status": "confirmed",
+     "asOf": "2026-12-08",
+     "source": "https://www.franklintempleton.com/investments/options/money-market-funds/products/29386"
+    },
+    {
+     "who": "us_retail",
+     "status": "confirmed",
+     "asOf": "2026-12-08",
+     "source": "https://www.franklintempleton.com/investments/options/money-market-funds/products/29386"
+    }
+   ],
+   "fees": [
+    {
+     "kind": "fee_pct",
+     "ratePct": 0.15,
+     "scope": "net expense ratio",
+     "status": "confirmed",
+     "asOf": "2026-12-08",
+     "source": "https://www.franklintempleton.com/forms-literature/download-preview/9001-P"
+    }
+   ],
+   "redemption": {
+    "redemption_business_days_only": {
+     "value": true,
+     "status": "confirmed",
+     "asOf": "2026-12-08",
+     "source": "https://www.franklintempleton.com/investments/options/money-market-funds/products/29386"
+    },
+    "redemption_cutoff": {
+     "value": "Requests received in proper form before 2 p.m. Pacific on a day the fund is open are processed that day",
+     "status": "confirmed",
+     "asOf": "2026-12-09",
+     "source": "https://www.franklintempleton.com/forms-literature/download-preview/9001-P"
+    },
+    "redemption_limit": {
+     "value": "No numeric cap in the prospectus. Sales over $250,000 need signed written instructions with a signature guarantee. A liquidity fee may be added later with notice.",
+     "status": "confirmed",
+     "asOf": "2026-12-09",
+     "source": "https://www.franklintempleton.com/forms-literature/download-preview/9001-P"
+    },
+    "settlement_speed": {
+     "value": "Proceeds sent by electronic funds transfer within seven days of the request; ACH usually arrives in two to three business days",
+     "status": "confirmed",
+     "asOf": "2026-12-09",
+     "source": "https://www.franklintempleton.com/forms-literature/download-preview/9001-P"
+    }
+   },
+   "facts": {
+    "fact_fee_cap_note": {
+     "value": "Total annual fund operating expenses after waiver not to exceed 0.15% until 2028-07-31 (prospectus supplement effective 2026-11-30)",
+     "status": "confirmed",
+     "asOf": "2026-12-08",
+     "source": "https://www.franklintempleton.com/forms-literature/download-preview/9001-P"
+    },
+    "fact_min_in_usd": {
+     "value": 20,
+     "status": "confirmed",
+     "asOf": "2026-12-08",
+     "source": "https://forum.arbitrum.foundation/t/franklin-onchain-u-s-government-money-fund-fobxx-step-application/23655"
+    },
+    "fact_registered_fund_on_chain_8865": {
+     "value": true,
+     "status": "confirmed",
+     "asOf": "2026-12-08",
+     "source": "https://www.franklintempleton.com/investments/options/money-market-funds/products/29386"
+    },
+    "fact_yield_7d_8119": {
+     "value": "{\"value\": 3.79, \"convention\": \"money_market_7d\", \"isNet\": true, \"asOf\": \"2026-11-16\"}",
+     "status": "confirmed",
+     "asOf": "2026-12-08",
+     "source": "https://www.franklintempleton.com/investments/options/money-market-funds/products/29386"
+    }
+   },
+   "holdings": [
+    {
+     "obligor": "U.S. Treasury",
+     "usd": 499917825,
+     "classes": [
+      "Treasury note",
+      "Treasury bill"
+     ],
+     "asOf": "2026-11-30",
+     "source": "https://www.franklintempleton.com/forms-literature/download/Portfolio-Holdings-FranklinOnChainUSGovernmentMoneyFund113026-29386",
+     "share_pct": 36.14
+    },
+    {
+     "obligor": "Federal Home Loan Banks",
+     "usd": 284250428,
+     "classes": [
+      "Agency discount note",
+      "Agency coupon note"
+     ],
+     "asOf": "2026-11-30",
+     "source": "https://www.franklintempleton.com/forms-literature/download/Portfolio-Holdings-FranklinOnChainUSGovernmentMoneyFund113026-29386",
+     "share_pct": 20.55
+    },
+    {
+     "obligor": "Credit Agricole CIB SA",
+     "usd": 150000000,
+     "classes": [
+      "Agency repo"
+     ],
+     "asOf": "2026-11-30",
+     "source": "https://www.franklintempleton.com/forms-literature/download/Portfolio-Holdings-FranklinOnChainUSGovernmentMoneyFund113026-29386",
+     "share_pct": 10.84
+    },
+    {
+     "obligor": "Bank of Montreal",
+     "usd": 150000000,
+     "classes": [
+      "Treasury repo"
+     ],
+     "asOf": "2026-11-30",
+     "source": "https://www.franklintempleton.com/forms-literature/download/Portfolio-Holdings-FranklinOnChainUSGovernmentMoneyFund113026-29386",
+     "share_pct": 10.84
+    },
+    {
+     "obligor": "Bank of America Corp.",
+     "usd": 150000000,
+     "classes": [
+      "Treasury repo",
+      "Agency repo"
+     ],
+     "asOf": "2026-11-30",
+     "source": "https://www.franklintempleton.com/forms-literature/download/Portfolio-Holdings-FranklinOnChainUSGovernmentMoneyFund113026-29386",
+     "share_pct": 10.84
+    },
+    {
+     "obligor": "Federal Farm Credit Banks",
+     "usd": 96392322,
+     "classes": [
+      "Agency coupon note"
+     ],
+     "asOf": "2026-11-30",
+     "source": "https://www.franklintempleton.com/forms-literature/download/Portfolio-Holdings-FranklinOnChainUSGovernmentMoneyFund113026-29386",
+     "share_pct": 6.97
+    },
+    {
+     "obligor": "Federal National Mortgage Assn.",
+     "usd": 39499911,
+     "classes": [
+      "Agency coupon note"
+     ],
+     "asOf": "2026-11-30",
+     "source": "https://www.franklintempleton.com/forms-literature/download/Portfolio-Holdings-FranklinOnChainUSGovernmentMoneyFund113026-29386",
+     "share_pct": 2.86
+    },
+    {
+     "obligor": "Federal Home Loan Mortgage Corp.",
+     "usd": 13209827,
+     "classes": [
+      "Agency coupon note"
+     ],
+     "asOf": "2026-11-30",
+     "source": "https://www.franklintempleton.com/forms-literature/download/Portfolio-Holdings-FranklinOnChainUSGovernmentMoneyFund113026-29386",
+     "share_pct": 0.95
+    }
+   ],
+   "holdingsTotal": 1383270313,
+   "holdingsAsOf": "2026-11-30",
+   "wam": 25
+  },
+  "ousg": {
+   "name": "Ondo Short-Term US Government Bond Fund",
+   "issuer": "Ondo Finance",
+   "legal": "Limited partnership interest in Ondo I LP",
+   "aum": 309043828,
+   "aumAsOf": "2026-12-09",
+   "aumSource": "https://yields.llama.fi/pools",
+   "underlying": "Mainly short-term US Treasuries and agency securities, held through funds from BlackRock, Franklin Templeton, WisdomTree, Fidelity and others, plus bank deposits and USDC for liquidity",
+   "apy": {
+    "v": 3.92,
+    "asOf": "2026-12-09",
+    "source": "https://yields.llama.fi/pools"
+   },
+   "chains": [],
+   "agent": [],
+   "custodian": [],
+   "administrator": [],
+   "auditor": [],
+   "eligibility": [
+    {
+     "who": "us_qualified_purchaser",
+     "status": "confirmed",
+     "asOf": "2026-12-08",
+     "source": "https://docs.ondo.finance/qualified-access-products/ousg"
+    }
+   ],
+   "fees": [
+    {
+     "kind": "fee_pct",
+     "ratePct": 0.15,
+     "scope": "management fee, waived to 2027-01-01 per DefiLlama; Ondo docs show older dates",
+     "status": "conflicting",
+     "asOf": "2026-12-08",
+     "source": "https://defillama.com/rwa/platform/ondo"
+    }
+   ],
+   "redemption": {
+    "redemption_limit": {
+     "value": "Instant redemptions are capped per 24 hours (the figure is shown on Ondo's website, not in the docs). Larger amounts go through non-instant requests by email.",
+     "status": "confirmed",
+     "asOf": "2026-12-09",
+     "source": "https://docs.ondo.finance/qualified-access-products/ousg/overview"
+    },
+    "settlement_speed": {
+     "value": "Instant redemption into USDC, 24/7/365",
+     "status": "confirmed",
+     "asOf": "2026-12-09",
+     "source": "https://docs.ondo.finance/qualified-access-products/ousg/overview"
+    }
+   },
+   "facts": {
+    "fact_fee_waiver_note": {
+     "value": "Ondo docs show the 0.15% fee waived until 2026-07-01 (intro page) and until 2025-01-01 (fees page); DefiLlama says extended to 2027-01-01. No issuer page confirming the extension was found.",
+     "status": "conflicting",
+     "asOf": "2026-12-08",
+     "source": "https://docs.ondo.finance/qualified-access-products/ousg/fees-and-taxes"
+    },
+    "fact_min_in_usd_2406": {
+     "value": 5000,
+     "status": "confirmed",
+     "asOf": "2026-12-08",
+     "source": "https://docs.ondo.finance/qualified-access-products/ousg"
+    },
+    "fact_min_out_usd_6744": {
+     "value": 5000,
+     "status": "confirmed",
+     "asOf": "2026-12-09",
+     "source": "https://docs.ondo.finance/qualified-access-products/ousg/overview"
+    },
+    "fact_min_out_usd_755": {
+     "value": 50000,
+     "status": "confirmed",
+     "asOf": "2026-12-09",
+     "source": "https://docs.ondo.finance/qualified-access-products/ousg/overview"
+    }
+   },
+   "holdings": [],
+   "holdingsTotal": null,
+   "holdingsAsOf": null,
+   "wam": null
+  },
+  "usdy": {
+   "name": "Ondo U.S. Dollar Yield",
+   "issuer": "Ondo Finance",
+   "legal": "Senior secured loan issued by Ondo USDY LLC, a separate legal entity; Ankura acts as collateral agent",
+   "aum": 2080937059,
+   "aumAsOf": "2026-12-09",
+   "aumSource": "https://yields.llama.fi/pools",
+   "underlying": null,
+   "apy": {
+    "v": 3.78,
+    "asOf": "2026-12-09",
+    "source": "https://yields.llama.fi/pools"
+   },
+   "chains": [],
+   "agent": [],
+   "custodian": [],
+   "administrator": [],
+   "auditor": [],
+   "eligibility": [
+    {
+     "who": "non_us_institution",
+     "status": "confirmed",
+     "asOf": "2026-12-08",
+     "source": "https://docs.ondo.finance/general-access-products/usdy/faq/investing-and-redeeming"
+    },
+    {
+     "who": "non_us_individual",
+     "status": "confirmed",
+     "asOf": "2026-12-08",
+     "source": "https://docs.ondo.finance/general-access-products/usdy/faq/investing-and-redeeming"
+    }
+   ],
+   "fees": [
+    {
+     "kind": "redemption_fee_pct",
+     "ratePct": 0.2,
+     "scope": "per Ondo docs",
+     "status": "confirmed",
+     "asOf": "2026-12-08",
+     "source": "https://docs.ondo.finance/general-access-products/usdy/faq/economics-and-fees"
+    },
+    {
+     "kind": "fee_pct",
+     "ratePct": 0.0,
+     "scope": "No management or performance fee per Ondo docs; Ondo keeps a spread between portfolio income and the rate it sets",
+     "status": "confirmed",
+     "asOf": "2026-12-08",
+     "source": "https://docs.ondo.finance/general-access-products/usdy/faq/economics-and-fees"
+    }
+   ],
+   "redemption": {
+    "redemption_cutoff": {
+     "value": "Redemptions run on business days",
+     "status": "confirmed",
+     "asOf": "2026-12-09",
+     "source": "https://blog.ondo.finance/introducing-ondo-usd-yield-usdy"
+    },
+    "redemption_limit": {
+     "value": "New subscriptions are not transferable for 40 to 50 days after the deposit is processed",
+     "status": "confirmed",
+     "asOf": "2026-12-09",
+     "source": "https://docs.ondo.finance/general-access-products/usdy/basics"
+    },
+    "settlement_speed": {
+     "value": "USD wire to a non-US bank account within five business days of the request and valid wire instructions",
+     "status": "unconfirmed",
+     "asOf": "2026-12-09",
+     "source": "https://forum.arbitrum.foundation/t/ondo-finance-usdy-llc-step-application/23593"
+    }
+   },
+   "facts": {
+    "fact_min_in_usd": {
+     "value": 500,
+     "status": "confirmed",
+     "asOf": "2026-12-08",
+     "source": "https://docs.ondo.finance/general-access-products/usdy/faq/investing-and-redeeming"
+    }
+   },
+   "holdings": [],
+   "holdingsTotal": null,
+   "holdingsAsOf": null,
+   "wam": null
+  },
+  "usyc": {
+   "name": "Hashnote International Short Duration Yield Fund",
+   "issuer": "Circle / Hashnote",
+   "legal": "Hashnote International Short Duration Fund Ltd., a Cayman Islands registered mutual fund; Circle International Bermuda Limited is the token administrator",
+   "aum": 2232246051,
+   "aumAsOf": "2026-12-09",
+   "aumSource": "https://yields.llama.fi/pools",
+   "underlying": null,
+   "apy": {
+    "v": 3.67,
+    "asOf": "2026-12-09",
+    "source": "https://yields.llama.fi/pools"
+   },
+   "chains": [],
+   "agent": [],
+   "custodian": [
+    {
+     "name": "The Bank of New York Mellon",
+     "status": "unconfirmed",
+     "asOf": "2026-12-09",
+     "source": "https://docs.usual.money/resources-and-ecosystem/fact-sheets/collateral-assets/usyc-hashnote"
+    }
+   ],
+   "administrator": [
+    {
+     "name": "NAV Consulting",
+     "status": "unconfirmed",
+     "asOf": "2026-12-09",
+     "source": "https://docs.usual.money/resources-and-ecosystem/fact-sheets/collateral-assets/usyc-hashnote"
+    }
+   ],
+   "auditor": [
+    {
+     "name": "Cohen & Co",
+     "status": "unconfirmed",
+     "asOf": "2026-12-09",
+     "source": "https://docs.usual.money/resources-and-ecosystem/fact-sheets/collateral-assets/usyc-hashnote"
+    }
+   ],
+   "eligibility": [
+    {
+     "who": "non_us_institution",
+     "status": "confirmed",
+     "asOf": "2026-12-08",
+     "source": "https://usyc.docs.hashnote.com/overview/subscription-and-redemption"
+    }
+   ],
+   "fees": [
+    {
+     "kind": "redemption_fee_pct",
+     "ratePct": 0.03,
+     "scope": "above 1M USD combined daily volume per wallet",
+     "status": "confirmed",
+     "asOf": "2026-12-08",
+     "source": "https://www.circle.com/en/usyc"
+    },
+    {
+     "kind": "subscription_fee_pct",
+     "ratePct": 0.04,
+     "scope": "above 1M USD combined daily volume per wallet",
+     "status": "confirmed",
+     "asOf": "2026-12-08",
+     "source": "https://circle.com/usyc"
+    },
+    {
+     "kind": "performance_fee_pct_of_yield",
+     "ratePct": 10.0,
+     "scope": null,
+     "status": "confirmed",
+     "asOf": "2026-12-08",
+     "source": "https://www.circle.com/en/usyc"
+    }
+   ],
+   "redemption": {
+    "redeem_24x7": {
+     "value": true,
+     "status": "confirmed",
+     "asOf": "2026-12-08",
+     "source": "https://usyc.docs.hashnote.com/overview/subscription-and-redemption"
+    },
+    "redemption_cutoff": {
+     "value": "Teller redemptions into USDC are available at any time of day",
+     "status": "confirmed",
+     "asOf": "2026-12-09",
+     "source": "https://usyc.docs.hashnote.com/getting-started/automated-teller"
+    },
+    "redemption_limit": {
+     "value": "Instant redemption only up to a capacity; above it, redemption is not instant. Near-instant redemption needs a Private Teller. Fees are waived on the first $1M of combined daily volume.",
+     "status": "confirmed",
+     "asOf": "2026-12-09",
+     "source": "https://circle.com/usyc"
+    },
+    "redemption_route": {
+     "value": "24/7/365 via the USYC Teller with USDC (Hashnote docs). RWA.xyz lists banking-day hours; issuer docs govern.",
+     "status": "confirmed",
+     "asOf": "2026-12-08",
+     "source": "https://usyc.docs.hashnote.com/overview/subscription-and-redemption"
+    },
+    "settlement_speed": {
+     "value": "Redemptions below the instant-redemption capacity settle in one block time, which varies by chain",
+     "status": "confirmed",
+     "asOf": "2026-12-09",
+     "source": "https://circle.com/usyc"
+    }
+   },
+   "facts": {
+    "fact_min_in_usd": {
+     "value": 100000,
+     "status": "confirmed",
+     "asOf": "2026-12-08",
+     "source": "https://www.circle.com/en/usyc"
+    },
+    "fact_regulator": {
+     "value": "Bermuda Monetary Authority",
+     "status": "confirmed",
+     "asOf": "2026-12-08",
+     "source": "https://www.circle.com/en/usyc"
+    }
+   },
+   "holdings": [],
+   "holdingsTotal": null,
+   "holdingsAsOf": null,
+   "wam": null
+  },
+  "ustb": {
+   "name": "Invesco Short Duration US Government Securities Fund",
+   "issuer": "Superstate / Invesco",
+   "legal": "Series of a Delaware Statutory Trust; domicile United States",
+   "aum": 600571083,
+   "aumAsOf": "2026-12-09",
+   "aumSource": "https://yields.llama.fi/pools",
+   "underlying": null,
+   "apy": {
+    "v": 3.93,
+    "asOf": "2026-12-09",
+    "source": "https://yields.llama.fi/pools"
+   },
+   "chains": [],
+   "agent": [
+    {
+     "name": "Superstate Services LLC",
+     "status": "confirmed",
+     "asOf": "2026-12-09",
+     "source": "https://www.superstate.com/ustb"
+    }
+   ],
+   "custodian": [
+    {
+     "name": "The Bank of New York Mellon",
+     "status": "confirmed",
+     "asOf": "2026-12-09",
+     "source": "https://www.superstate.com/ustb"
+    }
+   ],
+   "administrator": [
+    {
+     "name": "NAV Fund Services (NAV calculation agent)",
+     "status": "confirmed",
+     "asOf": "2026-12-09",
+     "source": "https://www.superstate.com/ustb"
+    }
+   ],
+   "auditor": [
+    {
+     "name": "Ernst & Young LLP",
+     "status": "conflicting",
+     "asOf": "2026-12-09",
+     "source": "https://www.superstate.com/ustb"
+    }
+   ],
+   "eligibility": [
+    {
+     "who": "us_qualified_purchaser",
+     "status": "confirmed",
+     "asOf": "2026-12-08",
+     "source": "https://www.superstate.com/ustb"
+    },
+    {
+     "who": "us_accredited",
+     "status": "confirmed",
+     "asOf": "2026-12-08",
+     "source": "https://www.superstate.com/ustb"
+    }
+   ],
+   "fees": [
+    {
+     "kind": "fee_pct",
+     "ratePct": 0.15,
+     "scope": "first 25M USD; 0.05% above",
+     "status": "confirmed",
+     "asOf": "2026-12-08",
+     "source": "https://docs.superstate.com/investors/tokenized-funds/ustb/income-fees-and-yield"
+    }
+   ],
+   "redemption": {
+    "redemption_cutoff": {
+     "value": "1 p.m. ET for USD redemptions; USDC is immediate",
+     "status": "confirmed",
+     "asOf": "2026-12-09",
+     "source": "https://www.superstate.com/ustb"
+    },
+    "redemption_route": {
+     "value": "Same-day redemption: immediate for USDC, 1pm ET cutoff for USD",
+     "status": "confirmed",
+     "asOf": "2026-12-09",
+     "source": "https://www.superstate.com/ustb"
+    },
+    "settlement_speed": {
+     "value": "Same market day: immediate for USDC, USD wire after the cutoff",
+     "status": "confirmed",
+     "asOf": "2026-12-09",
+     "source": "https://www.superstate.com/ustb"
+    }
+   },
+   "facts": {
+    "fact_min_in_usd": {
+     "value": 100000,
+     "status": "unconfirmed",
+     "asOf": "2026-12-08",
+     "source": "https://docs.usual.money/resources-and-ecosystem/fact-sheets/collateral-assets/ustb-superstate"
+    },
+    "fact_min_out_usd_897": {
+     "value": "null",
+     "status": "unconfirmed",
+     "asOf": "2026-12-09",
+     "source": "https://www.superstate.com/ustb"
+    }
+   },
+   "holdings": [],
+   "holdingsTotal": null,
+   "holdingsAsOf": null,
+   "wam": null
+  }
+ },
+ "generatedAt": "2026-12-10T16:33Z",
+ "note": "Exported from data/tokenstation.rl. Blast numbers computed by graph/xray.py. A missing edge means unknown, not unaffected.",
+ "nodes": [
+  {
+   "id": "buidl",
+   "label": "BUIDL",
+   "kind": "Fund",
+   "name": "BlackRock USD Institutional Digital Liquidity Fund",
+   "aum": 1943426346,
+   "asOf": "2026-12-09"
+  },
+  {
+   "id": "benji",
+   "label": "BENJI",
+   "kind": "Fund",
+   "name": "Franklin OnChain U.S. Government Money Fund",
+   "aum": null,
+   "asOf": null
+  },
+  {
+   "id": "ousg",
+   "label": "OUSG",
+   "kind": "Fund",
+   "name": "Ondo Short-Term US Government Bond Fund",
+   "aum": 309043828,
+   "asOf": "2026-12-09"
+  },
+  {
+   "id": "usdy",
+   "label": "USDY",
+   "kind": "Fund",
+   "name": "Ondo U.S. Dollar Yield",
+   "aum": 2080937059,
+   "asOf": "2026-12-09"
+  },
+  {
+   "id": "usyc",
+   "label": "USYC",
+   "kind": "Fund",
+   "name": "Hashnote International Short Duration Yield Fund",
+   "aum": 2232246051,
+   "asOf": "2026-12-09"
+  },
+  {
+   "id": "ustb",
+   "label": "USTB",
+   "kind": "Fund",
+   "name": "Invesco Short Duration US Government Securities Fund",
+   "aum": 600571083,
+   "asOf": "2026-12-09"
+  },
+  {
+   "id": "The Bank of New York Mellon",
+   "label": "The Bank of New York Mellon",
+   "kind": "Custodian",
+   "roles": [
+    "Custodian",
+    "Administrator"
+   ]
+  },
+  {
+   "id": "PricewaterhouseCoopers LLP",
+   "label": "PricewaterhouseCoopers LLP",
+   "kind": "Auditor",
+   "roles": [
+    "Auditor"
+   ]
+  },
+  {
+   "id": "Ernst & Young LLP",
+   "label": "Ernst & Young LLP",
+   "kind": "Auditor",
+   "roles": [
+    "Auditor"
+   ]
+  },
+  {
+   "id": "Cohen & Co",
+   "label": "Cohen & Co",
+   "kind": "Auditor",
+   "roles": [
+    "Auditor"
+   ]
+  },
+  {
+   "id": "NAV Fund Services (NAV calculation agent)",
+   "label": "NAV Fund Services (NAV calculation agent)",
+   "kind": "Administrator",
+   "roles": [
+    "Administrator"
+   ]
+  },
+  {
+   "id": "NAV Consulting",
+   "label": "NAV Consulting",
+   "kind": "Administrator",
+   "roles": [
+    "Administrator"
+   ]
+  },
+  {
+   "id": "Securitize",
+   "label": "Securitize",
+   "kind": "TransferAgent",
+   "roles": [
+    "TransferAgent"
+   ]
+  },
+  {
+   "id": "Superstate Services LLC",
+   "label": "Superstate Services LLC",
+   "kind": "TransferAgent",
+   "roles": [
+    "TransferAgent"
+   ]
+  },
+  {
+   "id": "Aptos",
+   "label": "Aptos",
+   "kind": "Chain",
+   "roles": [
+    "Chain"
+   ]
+  },
+  {
+   "id": "Arbitrum",
+   "label": "Arbitrum",
+   "kind": "Chain",
+   "roles": [
+    "Chain"
+   ]
+  },
+  {
+   "id": "Avalanche",
+   "label": "Avalanche",
+   "kind": "Chain",
+   "roles": [
+    "Chain"
+   ]
+  },
+  {
+   "id": "BNB Smart Chain",
+   "label": "BNB Smart Chain",
+   "kind": "Chain",
+   "roles": [
+    "Chain"
+   ]
+  },
+  {
+   "id": "Ethereum",
+   "label": "Ethereum",
+   "kind": "Chain",
+   "roles": [
+    "Chain"
+   ]
+  },
+  {
+   "id": "Optimism",
+   "label": "Optimism",
+   "kind": "Chain",
+   "roles": [
+    "Chain"
+   ]
+  },
+  {
+   "id": "Polygon",
+   "label": "Polygon",
+   "kind": "Chain",
+   "roles": [
+    "Chain"
+   ]
+  },
+  {
+   "id": "Solana",
+   "label": "Solana",
+   "kind": "Chain",
+   "roles": [
+    "Chain"
+   ]
+  },
+  {
+   "id": "Bank of America Corp.",
+   "label": "Bank of America Corp.",
+   "kind": "Obligor",
+   "roles": [
+    "Obligor"
+   ]
+  },
+  {
+   "id": "Bank of Montreal",
+   "label": "Bank of Montreal",
+   "kind": "Obligor",
+   "roles": [
+    "Obligor"
+   ]
+  },
+  {
+   "id": "Credit Agricole CIB SA",
+   "label": "Credit Agricole CIB SA",
+   "kind": "Obligor",
+   "roles": [
+    "Obligor"
+   ]
+  },
+  {
+   "id": "Federal Farm Credit Banks",
+   "label": "Federal Farm Credit Banks",
+   "kind": "Obligor",
+   "roles": [
+    "Obligor"
+   ]
+  },
+  {
+   "id": "Federal Home Loan Banks",
+   "label": "Federal Home Loan Banks",
+   "kind": "Obligor",
+   "roles": [
+    "Obligor"
+   ]
+  },
+  {
+   "id": "Federal Home Loan Mortgage Corp.",
+   "label": "Federal Home Loan Mortgage Corp.",
+   "kind": "Obligor",
+   "roles": [
+    "Obligor"
+   ]
+  },
+  {
+   "id": "Federal National Mortgage Assn.",
+   "label": "Federal National Mortgage Assn.",
+   "kind": "Obligor",
+   "roles": [
+    "Obligor"
+   ]
+  },
+  {
+   "id": "U.S. Treasury",
+   "label": "U.S. Treasury",
+   "kind": "Obligor",
+   "roles": [
+    "Obligor"
+   ]
+  }
+ ],
+ "edges": [
+  {
+   "from": "buidl",
+   "to": "The Bank of New York Mellon",
+   "type": "CUSTODIED_BY",
+   "status": "confirmed",
+   "asOf": "2024-03-20",
+   "source": "https://www.businesswire.com/news/home/20240320771318/en/BlackRock-Launches-Its-First-Tokenized-Fund-BUIDL-on-the-Ethereum-Network"
+  },
+  {
+   "from": "usyc",
+   "to": "The Bank of New York Mellon",
+   "type": "CUSTODIED_BY",
+   "status": "unconfirmed",
+   "asOf": "2026-12-09",
+   "source": "https://docs.usual.money/resources-and-ecosystem/fact-sheets/collateral-assets/usyc-hashnote"
+  },
+  {
+   "from": "ustb",
+   "to": "The Bank of New York Mellon",
+   "type": "CUSTODIED_BY",
+   "status": "confirmed",
+   "asOf": "2026-12-09",
+   "source": "https://www.superstate.com/ustb"
+  },
+  {
+   "from": "buidl",
+   "to": "PricewaterhouseCoopers LLP",
+   "type": "AUDITED_BY",
+   "status": "confirmed",
+   "asOf": "2024-03-20",
+   "source": "https://www.businesswire.com/news/home/20240320771318/en/BlackRock-Launches-Its-First-Tokenized-Fund-BUIDL-on-the-Ethereum-Network"
+  },
+  {
+   "from": "ustb",
+   "to": "Ernst & Young LLP",
+   "type": "AUDITED_BY",
+   "status": "conflicting",
+   "asOf": "2026-12-09",
+   "source": "https://www.superstate.com/ustb"
+  },
+  {
+   "from": "usyc",
+   "to": "Cohen & Co",
+   "type": "AUDITED_BY",
+   "status": "unconfirmed",
+   "asOf": "2026-12-09",
+   "source": "https://docs.usual.money/resources-and-ecosystem/fact-sheets/collateral-assets/usyc-hashnote"
+  },
+  {
+   "from": "ustb",
+   "to": "NAV Fund Services (NAV calculation agent)",
+   "type": "ADMINISTERED_BY",
+   "status": "confirmed",
+   "asOf": "2026-12-09",
+   "source": "https://www.superstate.com/ustb"
+  },
+  {
+   "from": "usyc",
+   "to": "NAV Consulting",
+   "type": "ADMINISTERED_BY",
+   "status": "unconfirmed",
+   "asOf": "2026-12-09",
+   "source": "https://docs.usual.money/resources-and-ecosystem/fact-sheets/collateral-assets/usyc-hashnote"
+  },
+  {
+   "from": "buidl",
+   "to": "The Bank of New York Mellon",
+   "type": "ADMINISTERED_BY",
+   "status": "confirmed",
+   "asOf": "2024-03-20",
+   "source": "https://www.businesswire.com/news/home/20240320771318/en/BlackRock-Launches-Its-First-Tokenized-Fund-BUIDL-on-the-Ethereum-Network"
+  },
+  {
+   "from": "buidl",
+   "to": "Securitize",
+   "type": "TRANSFER_AGENT_IS",
+   "status": "confirmed",
+   "asOf": "2026-12-09",
+   "source": "https://www.businesswire.com/news/home/20240320771318/en/BlackRock-Launches-Its-First-Tokenized-Fund-BUIDL-on-the-Ethereum-Network"
+  },
+  {
+   "from": "ustb",
+   "to": "Superstate Services LLC",
+   "type": "TRANSFER_AGENT_IS",
+   "status": "confirmed",
+   "asOf": "2026-12-09",
+   "source": "https://www.superstate.com/ustb"
+  },
+  {
+   "from": "buidl",
+   "to": "Solana",
+   "type": "ON_CHAIN",
+   "status": "confirmed",
+   "asOf": "2026-12-09",
+   "source": "https://securitize.io/blackrock/buidl"
+  },
+  {
+   "from": "buidl",
+   "to": "Polygon",
+   "type": "ON_CHAIN",
+   "status": "confirmed",
+   "asOf": "2026-12-09",
+   "source": "https://securitize.io/blackrock/buidl"
+  },
+  {
+   "from": "buidl",
+   "to": "Optimism",
+   "type": "ON_CHAIN",
+   "status": "confirmed",
+   "asOf": "2026-12-09",
+   "source": "https://securitize.io/blackrock/buidl"
+  },
+  {
+   "from": "buidl",
+   "to": "Ethereum",
+   "type": "ON_CHAIN",
+   "status": "confirmed",
+   "asOf": "2026-12-09",
+   "source": "https://securitize.io/blackrock/buidl"
+  },
+  {
+   "from": "buidl",
+   "to": "BNB Smart Chain",
+   "type": "ON_CHAIN",
+   "status": "confirmed",
+   "asOf": "2026-12-09",
+   "source": "https://securitize.io/blackrock/buidl"
+  },
+  {
+   "from": "buidl",
+   "to": "Avalanche",
+   "type": "ON_CHAIN",
+   "status": "confirmed",
+   "asOf": "2026-12-09",
+   "source": "https://securitize.io/blackrock/buidl"
+  },
+  {
+   "from": "buidl",
+   "to": "Arbitrum",
+   "type": "ON_CHAIN",
+   "status": "confirmed",
+   "asOf": "2026-12-09",
+   "source": "https://securitize.io/blackrock/buidl"
+  },
+  {
+   "from": "buidl",
+   "to": "Aptos",
+   "type": "ON_CHAIN",
+   "status": "confirmed",
+   "asOf": "2026-12-09",
+   "source": "https://securitize.io/blackrock/buidl"
+  },
+  {
+   "from": "benji",
+   "to": "U.S. Treasury",
+   "type": "HOLDS",
+   "status": "confirmed",
+   "usd": 499917825,
+   "asOf": "2026-11-30",
+   "source": "https://www.franklintempleton.com/forms-literature/download/Portfolio-Holdings-FranklinOnChainUSGovernmentMoneyFund113026-29386"
+  },
+  {
+   "from": "benji",
+   "to": "Federal National Mortgage Assn.",
+   "type": "HOLDS",
+   "status": "confirmed",
+   "usd": 39499911,
+   "asOf": "2026-11-30",
+   "source": "https://www.franklintempleton.com/forms-literature/download/Portfolio-Holdings-FranklinOnChainUSGovernmentMoneyFund113026-29386"
+  },
+  {
+   "from": "benji",
+   "to": "Federal Home Loan Mortgage Corp.",
+   "type": "HOLDS",
+   "status": "confirmed",
+   "usd": 13209827,
+   "asOf": "2026-11-30",
+   "source": "https://www.franklintempleton.com/forms-literature/download/Portfolio-Holdings-FranklinOnChainUSGovernmentMoneyFund113026-29386"
+  },
+  {
+   "from": "benji",
+   "to": "Federal Home Loan Banks",
+   "type": "HOLDS",
+   "status": "confirmed",
+   "usd": 284250428,
+   "asOf": "2026-11-30",
+   "source": "https://www.franklintempleton.com/forms-literature/download/Portfolio-Holdings-FranklinOnChainUSGovernmentMoneyFund113026-29386"
+  },
+  {
+   "from": "benji",
+   "to": "Federal Farm Credit Banks",
+   "type": "HOLDS",
+   "status": "confirmed",
+   "usd": 96392322,
+   "asOf": "2026-11-30",
+   "source": "https://www.franklintempleton.com/forms-literature/download/Portfolio-Holdings-FranklinOnChainUSGovernmentMoneyFund113026-29386"
+  },
+  {
+   "from": "benji",
+   "to": "Credit Agricole CIB SA",
+   "type": "HOLDS",
+   "status": "confirmed",
+   "usd": 150000000,
+   "asOf": "2026-11-30",
+   "source": "https://www.franklintempleton.com/forms-literature/download/Portfolio-Holdings-FranklinOnChainUSGovernmentMoneyFund113026-29386"
+  },
+  {
+   "from": "benji",
+   "to": "Bank of Montreal",
+   "type": "HOLDS",
+   "status": "confirmed",
+   "usd": 150000000,
+   "asOf": "2026-11-30",
+   "source": "https://www.franklintempleton.com/forms-literature/download/Portfolio-Holdings-FranklinOnChainUSGovernmentMoneyFund113026-29386"
+  },
+  {
+   "from": "benji",
+   "to": "Bank of America Corp.",
+   "type": "HOLDS",
+   "status": "confirmed",
+   "usd": 150000000,
+   "asOf": "2026-11-30",
+   "source": "https://www.franklintempleton.com/forms-literature/download/Portfolio-Holdings-FranklinOnChainUSGovernmentMoneyFund113026-29386"
+  }
+ ],
+ "blast": {
+  "The Bank of New York Mellon": [
+   {
+    "node": "The Bank of New York Mellon",
+    "kind": "Custodian",
+    "dependents": [
+     {
+      "fund": "buidl",
+      "aum_usd": 1943426346,
+      "status": "confirmed",
+      "asOf": "2024-03-20",
+      "source": "https://www.businesswire.com/news/home/20240320771318/en/BlackRock-Launches-Its-First-Tokenized-Fund-BUIDL-on-the-Ethereum-Network"
+     },
+     {
+      "fund": "usyc",
+      "aum_usd": 2232246051,
+      "status": "unconfirmed",
+      "asOf": "2026-12-09",
+      "source": "https://docs.usual.money/resources-and-ecosystem/fact-sheets/collateral-assets/usyc-hashnote"
+     },
+     {
+      "fund": "ustb",
+      "aum_usd": 600571083,
+      "status": "confirmed",
+      "asOf": "2026-12-09",
+      "source": "https://www.superstate.com/ustb"
+     }
+    ],
+    "aum_at_stake_usd": 4776243480,
+    "share_of_total_aum_pct": 66.6,
+    "of_which_unconfirmed_usd": 2232246051,
+    "total_aum_usd": 7166224367,
+    "unknown_funds": [
+     "benji",
+     "ousg",
+     "usdy"
+    ],
+    "unknown_aum_usd": 2389980887,
+    "unknown_reason": "no CUSTODIED_BY edge on record, so these funds may or may not depend on The Bank of New York Mellon"
+   },
+   {
+    "node": "The Bank of New York Mellon",
+    "kind": "Administrator",
+    "dependents": [
+     {
+      "fund": "buidl",
+      "aum_usd": 1943426346,
+      "status": "confirmed",
+      "asOf": "2024-03-20",
+      "source": "https://www.businesswire.com/news/home/20240320771318/en/BlackRock-Launches-Its-First-Tokenized-Fund-BUIDL-on-the-Ethereum-Network"
+     }
+    ],
+    "aum_at_stake_usd": 1943426346,
+    "share_of_total_aum_pct": 27.1,
+    "of_which_unconfirmed_usd": 0,
+    "total_aum_usd": 7166224367,
+    "unknown_funds": [
+     "benji",
+     "ousg",
+     "usdy",
+     "usyc",
+     "ustb"
+    ],
+    "unknown_aum_usd": 5222798021,
+    "unknown_reason": "no ADMINISTERED_BY edge on record, so these funds may or may not depend on The Bank of New York Mellon"
+   }
+  ],
+  "PricewaterhouseCoopers LLP": [
+   {
+    "node": "PricewaterhouseCoopers LLP",
+    "kind": "Auditor",
+    "dependents": [
+     {
+      "fund": "buidl",
+      "aum_usd": 1943426346,
+      "status": "confirmed",
+      "asOf": "2024-03-20",
+      "source": "https://www.businesswire.com/news/home/20240320771318/en/BlackRock-Launches-Its-First-Tokenized-Fund-BUIDL-on-the-Ethereum-Network"
+     }
+    ],
+    "aum_at_stake_usd": 1943426346,
+    "share_of_total_aum_pct": 27.1,
+    "of_which_unconfirmed_usd": 0,
+    "total_aum_usd": 7166224367,
+    "unknown_funds": [
+     "benji",
+     "ousg",
+     "usdy",
+     "usyc",
+     "ustb"
+    ],
+    "unknown_aum_usd": 5222798021,
+    "unknown_reason": "no AUDITED_BY edge on record, so these funds may or may not depend on PricewaterhouseCoopers LLP"
+   }
+  ],
+  "Ernst & Young LLP": [
+   {
+    "node": "Ernst & Young LLP",
+    "kind": "Auditor",
+    "dependents": [
+     {
+      "fund": "ustb",
+      "aum_usd": 600571083,
+      "status": "conflicting",
+      "asOf": "2026-12-09",
+      "source": "https://www.superstate.com/ustb"
+     }
+    ],
+    "aum_at_stake_usd": 600571083,
+    "share_of_total_aum_pct": 8.4,
+    "of_which_unconfirmed_usd": 600571083,
+    "total_aum_usd": 7166224367,
+    "unknown_funds": [
+     "buidl",
+     "benji",
+     "ousg",
+     "usdy",
+     "usyc"
+    ],
+    "unknown_aum_usd": 6565653284,
+    "unknown_reason": "no AUDITED_BY edge on record, so these funds may or may not depend on Ernst & Young LLP"
+   }
+  ],
+  "Cohen & Co": [
+   {
+    "node": "Cohen & Co",
+    "kind": "Auditor",
+    "dependents": [
+     {
+      "fund": "usyc",
+      "aum_usd": 2232246051,
+      "status": "unconfirmed",
+      "asOf": "2026-12-09",
+      "source": "https://docs.usual.money/resources-and-ecosystem/fact-sheets/collateral-assets/usyc-hashnote"
+     }
+    ],
+    "aum_at_stake_usd": 2232246051,
+    "share_of_total_aum_pct": 31.1,
+    "of_which_unconfirmed_usd": 2232246051,
+    "total_aum_usd": 7166224367,
+    "unknown_funds": [
+     "buidl",
+     "benji",
+     "ousg",
+     "usdy",
+     "ustb"
+    ],
+    "unknown_aum_usd": 4933978316,
+    "unknown_reason": "no AUDITED_BY edge on record, so these funds may or may not depend on Cohen & Co"
+   }
+  ],
+  "NAV Fund Services (NAV calculation agent)": [
+   {
+    "node": "NAV Fund Services (NAV calculation agent)",
+    "kind": "Administrator",
+    "dependents": [
+     {
+      "fund": "ustb",
+      "aum_usd": 600571083,
+      "status": "confirmed",
+      "asOf": "2026-12-09",
+      "source": "https://www.superstate.com/ustb"
+     }
+    ],
+    "aum_at_stake_usd": 600571083,
+    "share_of_total_aum_pct": 8.4,
+    "of_which_unconfirmed_usd": 0,
+    "total_aum_usd": 7166224367,
+    "unknown_funds": [
+     "buidl",
+     "benji",
+     "ousg",
+     "usdy",
+     "usyc"
+    ],
+    "unknown_aum_usd": 6565653284,
+    "unknown_reason": "no ADMINISTERED_BY edge on record, so these funds may or may not depend on NAV Fund Services (NAV calculation agent)"
+   }
+  ],
+  "NAV Consulting": [
+   {
+    "node": "NAV Consulting",
+    "kind": "Administrator",
+    "dependents": [
+     {
+      "fund": "usyc",
+      "aum_usd": 2232246051,
+      "status": "unconfirmed",
+      "asOf": "2026-12-09",
+      "source": "https://docs.usual.money/resources-and-ecosystem/fact-sheets/collateral-assets/usyc-hashnote"
+     }
+    ],
+    "aum_at_stake_usd": 2232246051,
+    "share_of_total_aum_pct": 31.1,
+    "of_which_unconfirmed_usd": 2232246051,
+    "total_aum_usd": 7166224367,
+    "unknown_funds": [
+     "buidl",
+     "benji",
+     "ousg",
+     "usdy",
+     "ustb"
+    ],
+    "unknown_aum_usd": 4933978316,
+    "unknown_reason": "no ADMINISTERED_BY edge on record, so these funds may or may not depend on NAV Consulting"
+   }
+  ],
+  "Securitize": [
+   {
+    "node": "Securitize",
+    "kind": "TransferAgent",
+    "dependents": [
+     {
+      "fund": "buidl",
+      "aum_usd": 1943426346,
+      "status": "confirmed",
+      "asOf": "2026-12-09",
+      "source": "https://www.businesswire.com/news/home/20240320771318/en/BlackRock-Launches-Its-First-Tokenized-Fund-BUIDL-on-the-Ethereum-Network"
+     }
+    ],
+    "aum_at_stake_usd": 1943426346,
+    "share_of_total_aum_pct": 27.1,
+    "of_which_unconfirmed_usd": 0,
+    "total_aum_usd": 7166224367,
+    "unknown_funds": [
+     "benji",
+     "ousg",
+     "usdy",
+     "usyc",
+     "ustb"
+    ],
+    "unknown_aum_usd": 5222798021,
+    "unknown_reason": "no TRANSFER_AGENT_IS edge on record, so these funds may or may not depend on Securitize"
+   }
+  ],
+  "Superstate Services LLC": [
+   {
+    "node": "Superstate Services LLC",
+    "kind": "TransferAgent",
+    "dependents": [
+     {
+      "fund": "ustb",
+      "aum_usd": 600571083,
+      "status": "confirmed",
+      "asOf": "2026-12-09",
+      "source": "https://www.superstate.com/ustb"
+     }
+    ],
+    "aum_at_stake_usd": 600571083,
+    "share_of_total_aum_pct": 8.4,
+    "of_which_unconfirmed_usd": 0,
+    "total_aum_usd": 7166224367,
+    "unknown_funds": [
+     "buidl",
+     "benji",
+     "ousg",
+     "usdy",
+     "usyc"
+    ],
+    "unknown_aum_usd": 6565653284,
+    "unknown_reason": "no TRANSFER_AGENT_IS edge on record, so these funds may or may not depend on Superstate Services LLC"
+   }
+  ],
+  "Aptos": [
+   {
+    "node": "Aptos",
+    "kind": "Chain",
+    "dependents": [
+     {
+      "fund": "buidl",
+      "aum_usd": 1943426346,
+      "status": "confirmed",
+      "asOf": "2026-12-09",
+      "source": "https://securitize.io/blackrock/buidl"
+     }
+    ],
+    "aum_at_stake_usd": 1943426346,
+    "share_of_total_aum_pct": 27.1,
+    "of_which_unconfirmed_usd": 0,
+    "total_aum_usd": 7166224367,
+    "unknown_funds": [
+     "benji",
+     "ousg",
+     "usdy",
+     "usyc",
+     "ustb"
+    ],
+    "unknown_aum_usd": 5222798021,
+    "unknown_reason": "no ON_CHAIN edge on record, so these funds may or may not depend on Aptos"
+   }
+  ],
+  "Arbitrum": [
+   {
+    "node": "Arbitrum",
+    "kind": "Chain",
+    "dependents": [
+     {
+      "fund": "buidl",
+      "aum_usd": 1943426346,
+      "status": "confirmed",
+      "asOf": "2026-12-09",
+      "source": "https://securitize.io/blackrock/buidl"
+     }
+    ],
+    "aum_at_stake_usd": 1943426346,
+    "share_of_total_aum_pct": 27.1,
+    "of_which_unconfirmed_usd": 0,
+    "total_aum_usd": 7166224367,
+    "unknown_funds": [
+     "benji",
+     "ousg",
+     "usdy",
+     "usyc",
+     "ustb"
+    ],
+    "unknown_aum_usd": 5222798021,
+    "unknown_reason": "no ON_CHAIN edge on record, so these funds may or may not depend on Arbitrum"
+   }
+  ],
+  "Avalanche": [
+   {
+    "node": "Avalanche",
+    "kind": "Chain",
+    "dependents": [
+     {
+      "fund": "buidl",
+      "aum_usd": 1943426346,
+      "status": "confirmed",
+      "asOf": "2026-12-09",
+      "source": "https://securitize.io/blackrock/buidl"
+     }
+    ],
+    "aum_at_stake_usd": 1943426346,
+    "share_of_total_aum_pct": 27.1,
+    "of_which_unconfirmed_usd": 0,
+    "total_aum_usd": 7166224367,
+    "unknown_funds": [
+     "benji",
+     "ousg",
+     "usdy",
+     "usyc",
+     "ustb"
+    ],
+    "unknown_aum_usd": 5222798021,
+    "unknown_reason": "no ON_CHAIN edge on record, so these funds may or may not depend on Avalanche"
+   }
+  ],
+  "BNB Smart Chain": [
+   {
+    "node": "BNB Smart Chain",
+    "kind": "Chain",
+    "dependents": [
+     {
+      "fund": "buidl",
+      "aum_usd": 1943426346,
+      "status": "confirmed",
+      "asOf": "2026-12-09",
+      "source": "https://securitize.io/blackrock/buidl"
+     }
+    ],
+    "aum_at_stake_usd": 1943426346,
+    "share_of_total_aum_pct": 27.1,
+    "of_which_unconfirmed_usd": 0,
+    "total_aum_usd": 7166224367,
+    "unknown_funds": [
+     "benji",
+     "ousg",
+     "usdy",
+     "usyc",
+     "ustb"
+    ],
+    "unknown_aum_usd": 5222798021,
+    "unknown_reason": "no ON_CHAIN edge on record, so these funds may or may not depend on BNB Smart Chain"
+   }
+  ],
+  "Ethereum": [
+   {
+    "node": "Ethereum",
+    "kind": "Chain",
+    "dependents": [
+     {
+      "fund": "buidl",
+      "aum_usd": 1943426346,
+      "status": "confirmed",
+      "asOf": "2026-12-09",
+      "source": "https://securitize.io/blackrock/buidl"
+     }
+    ],
+    "aum_at_stake_usd": 1943426346,
+    "share_of_total_aum_pct": 27.1,
+    "of_which_unconfirmed_usd": 0,
+    "total_aum_usd": 7166224367,
+    "unknown_funds": [
+     "benji",
+     "ousg",
+     "usdy",
+     "usyc",
+     "ustb"
+    ],
+    "unknown_aum_usd": 5222798021,
+    "unknown_reason": "no ON_CHAIN edge on record, so these funds may or may not depend on Ethereum"
+   }
+  ],
+  "Optimism": [
+   {
+    "node": "Optimism",
+    "kind": "Chain",
+    "dependents": [
+     {
+      "fund": "buidl",
+      "aum_usd": 1943426346,
+      "status": "confirmed",
+      "asOf": "2026-12-09",
+      "source": "https://securitize.io/blackrock/buidl"
+     }
+    ],
+    "aum_at_stake_usd": 1943426346,
+    "share_of_total_aum_pct": 27.1,
+    "of_which_unconfirmed_usd": 0,
+    "total_aum_usd": 7166224367,
+    "unknown_funds": [
+     "benji",
+     "ousg",
+     "usdy",
+     "usyc",
+     "ustb"
+    ],
+    "unknown_aum_usd": 5222798021,
+    "unknown_reason": "no ON_CHAIN edge on record, so these funds may or may not depend on Optimism"
+   }
+  ],
+  "Polygon": [
+   {
+    "node": "Polygon",
+    "kind": "Chain",
+    "dependents": [
+     {
+      "fund": "buidl",
+      "aum_usd": 1943426346,
+      "status": "confirmed",
+      "asOf": "2026-12-09",
+      "source": "https://securitize.io/blackrock/buidl"
+     }
+    ],
+    "aum_at_stake_usd": 1943426346,
+    "share_of_total_aum_pct": 27.1,
+    "of_which_unconfirmed_usd": 0,
+    "total_aum_usd": 7166224367,
+    "unknown_funds": [
+     "benji",
+     "ousg",
+     "usdy",
+     "usyc",
+     "ustb"
+    ],
+    "unknown_aum_usd": 5222798021,
+    "unknown_reason": "no ON_CHAIN edge on record, so these funds may or may not depend on Polygon"
+   }
+  ],
+  "Solana": [
+   {
+    "node": "Solana",
+    "kind": "Chain",
+    "dependents": [
+     {
+      "fund": "buidl",
+      "aum_usd": 1943426346,
+      "status": "confirmed",
+      "asOf": "2026-12-09",
+      "source": "https://securitize.io/blackrock/buidl"
+     }
+    ],
+    "aum_at_stake_usd": 1943426346,
+    "share_of_total_aum_pct": 27.1,
+    "of_which_unconfirmed_usd": 0,
+    "total_aum_usd": 7166224367,
+    "unknown_funds": [
+     "benji",
+     "ousg",
+     "usdy",
+     "usyc",
+     "ustb"
+    ],
+    "unknown_aum_usd": 5222798021,
+    "unknown_reason": "no ON_CHAIN edge on record, so these funds may or may not depend on Solana"
+   }
+  ],
+  "Bank of America Corp.": [
+   {
+    "node": "Bank of America Corp.",
+    "kind": "Obligor",
+    "dependents": [
+     {
+      "fund": "benji",
+      "exposure_usd": 150000000,
+      "share_of_fund_holdings_pct": 10.84,
+      "asOf": "2026-11-30",
+      "source": "https://www.franklintempleton.com/forms-literature/download/Portfolio-Holdings-FranklinOnChainUSGovernmentMoneyFund113026-29386",
+      "status": "confirmed"
+     }
+    ],
+    "unknown_funds": [
+     "buidl",
+     "ousg",
+     "usdy",
+     "usyc",
+     "ustb"
+    ],
+    "unknown_reason": "no sourced positions for these funds",
+    "total_exposure_usd": 150000000
+   }
+  ],
+  "Bank of Montreal": [
+   {
+    "node": "Bank of Montreal",
+    "kind": "Obligor",
+    "dependents": [
+     {
+      "fund": "benji",
+      "exposure_usd": 150000000,
+      "share_of_fund_holdings_pct": 10.84,
+      "asOf": "2026-11-30",
+      "source": "https://www.franklintempleton.com/forms-literature/download/Portfolio-Holdings-FranklinOnChainUSGovernmentMoneyFund113026-29386",
+      "status": "confirmed"
+     }
+    ],
+    "unknown_funds": [
+     "buidl",
+     "ousg",
+     "usdy",
+     "usyc",
+     "ustb"
+    ],
+    "unknown_reason": "no sourced positions for these funds",
+    "total_exposure_usd": 150000000
+   }
+  ],
+  "Credit Agricole CIB SA": [
+   {
+    "node": "Credit Agricole CIB SA",
+    "kind": "Obligor",
+    "dependents": [
+     {
+      "fund": "benji",
+      "exposure_usd": 150000000,
+      "share_of_fund_holdings_pct": 10.84,
+      "asOf": "2026-11-30",
+      "source": "https://www.franklintempleton.com/forms-literature/download/Portfolio-Holdings-FranklinOnChainUSGovernmentMoneyFund113026-29386",
+      "status": "confirmed"
+     }
+    ],
+    "unknown_funds": [
+     "buidl",
+     "ousg",
+     "usdy",
+     "usyc",
+     "ustb"
+    ],
+    "unknown_reason": "no sourced positions for these funds",
+    "total_exposure_usd": 150000000
+   }
+  ],
+  "Federal Farm Credit Banks": [
+   {
+    "node": "Federal Farm Credit Banks",
+    "kind": "Obligor",
+    "dependents": [
+     {
+      "fund": "benji",
+      "exposure_usd": 96392322,
+      "share_of_fund_holdings_pct": 6.97,
+      "asOf": "2026-11-30",
+      "source": "https://www.franklintempleton.com/forms-literature/download/Portfolio-Holdings-FranklinOnChainUSGovernmentMoneyFund113026-29386",
+      "status": "confirmed"
+     }
+    ],
+    "unknown_funds": [
+     "buidl",
+     "ousg",
+     "usdy",
+     "usyc",
+     "ustb"
+    ],
+    "unknown_reason": "no sourced positions for these funds",
+    "total_exposure_usd": 96392322
+   }
+  ],
+  "Federal Home Loan Banks": [
+   {
+    "node": "Federal Home Loan Banks",
+    "kind": "Obligor",
+    "dependents": [
+     {
+      "fund": "benji",
+      "exposure_usd": 284250428,
+      "share_of_fund_holdings_pct": 20.55,
+      "asOf": "2026-11-30",
+      "source": "https://www.franklintempleton.com/forms-literature/download/Portfolio-Holdings-FranklinOnChainUSGovernmentMoneyFund113026-29386",
+      "status": "confirmed"
+     }
+    ],
+    "unknown_funds": [
+     "buidl",
+     "ousg",
+     "usdy",
+     "usyc",
+     "ustb"
+    ],
+    "unknown_reason": "no sourced positions for these funds",
+    "total_exposure_usd": 284250428
+   }
+  ],
+  "Federal Home Loan Mortgage Corp.": [
+   {
+    "node": "Federal Home Loan Mortgage Corp.",
+    "kind": "Obligor",
+    "dependents": [
+     {
+      "fund": "benji",
+      "exposure_usd": 13209827,
+      "share_of_fund_holdings_pct": 0.95,
+      "asOf": "2026-11-30",
+      "source": "https://www.franklintempleton.com/forms-literature/download/Portfolio-Holdings-FranklinOnChainUSGovernmentMoneyFund113026-29386",
+      "status": "confirmed"
+     }
+    ],
+    "unknown_funds": [
+     "buidl",
+     "ousg",
+     "usdy",
+     "usyc",
+     "ustb"
+    ],
+    "unknown_reason": "no sourced positions for these funds",
+    "total_exposure_usd": 13209827
+   }
+  ],
+  "Federal National Mortgage Assn.": [
+   {
+    "node": "Federal National Mortgage Assn.",
+    "kind": "Obligor",
+    "dependents": [
+     {
+      "fund": "benji",
+      "exposure_usd": 39499911,
+      "share_of_fund_holdings_pct": 2.86,
+      "asOf": "2026-11-30",
+      "source": "https://www.franklintempleton.com/forms-literature/download/Portfolio-Holdings-FranklinOnChainUSGovernmentMoneyFund113026-29386",
+      "status": "confirmed"
+     }
+    ],
+    "unknown_funds": [
+     "buidl",
+     "ousg",
+     "usdy",
+     "usyc",
+     "ustb"
+    ],
+    "unknown_reason": "no sourced positions for these funds",
+    "total_exposure_usd": 39499911
+   }
+  ],
+  "U.S. Treasury": [
+   {
+    "node": "U.S. Treasury",
+    "kind": "Obligor",
+    "dependents": [
+     {
+      "fund": "benji",
+      "exposure_usd": 499917825,
+      "share_of_fund_holdings_pct": 36.14,
+      "asOf": "2026-11-30",
+      "source": "https://www.franklintempleton.com/forms-literature/download/Portfolio-Holdings-FranklinOnChainUSGovernmentMoneyFund113026-29386",
+      "status": "confirmed"
+     }
+    ],
+    "unknown_funds": [
+     "buidl",
+     "ousg",
+     "usdy",
+     "usyc",
+     "ustb"
+    ],
+    "unknown_reason": "no sourced positions for these funds",
+    "total_exposure_usd": 499917825
+   }
+  ]
+ }
+}

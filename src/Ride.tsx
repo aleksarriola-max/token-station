@@ -3,13 +3,14 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'rea
 import { OUTCOME_LABEL, PERSONAS, hashFor, type Extras, type Persona, type ProductDto, type VerdictDto } from './api'
 import { STATUS_MARK, fieldLabel, host, show, type Fact, type FactStatus } from './xray'
 import { prefersReducedMotion, sectionProgress } from './motionMath'
+import { GraphCanvas, useGraph } from './GraphView'
 
 type Row = { product: ProductDto; verdict: VerdictDto }
-const clamp = (x: number) => Math.max(0, Math.min(1, x))
-const seg = (p: number, a: number, b: number) => clamp((p - a) / (b - a))
-const easeOut = (x: number) => 1 - (1 - x) ** 3
+export const clamp = (x: number) => Math.max(0, Math.min(1, x))
+export const seg = (p: number, a: number, b: number) => clamp((p - a) / (b - a))
+export const easeOut = (x: number) => 1 - (1 - x) ** 3
 
-function useProgress(ref: RefObject<HTMLElement | null>): number {
+export function useProgress(ref: RefObject<HTMLElement | null>): number {
   const [p, setP] = useState(prefersReducedMotion() ? 1 : 0)
   useEffect(() => {
     if (prefersReducedMotion()) return
@@ -71,6 +72,7 @@ function Rail() {
 const STOPS = [['R1', 'Allowed?'], ['R2', 'Minimum?'], ['R3', 'Cost, no benefit?'], ['R4', 'Institution benefit?'], ['R5', 'Registered fund?'], ['R6', 'No clear edge']]
 
 export function Ride({ persona, extras, embedded = false }: { persona: Persona; extras: Extras; embedded?: boolean }) {
+  const graph = useGraph()
   const [rows, setRows] = useState<Partial<Record<Persona, Row[]>> | null>(null)
   const [example, setExample] = useState<Row | null>(null)
   const [tags, setTags] = useState<(Fact & { product_id: string })[]>([])
@@ -97,6 +99,7 @@ export function Ride({ persona, extras, embedded = false }: { persona: Persona; 
         const k = easeOut(seg(p, 0, 0.8))
         return (
           <div className="portal" style={{ ['--k' as string]: k }}>
+            {graph && <div className="portal-graph" style={{ opacity: 1 - seg(p, 0.5, 0.9) }}><GraphCanvas data={graph} mode="ambient" /></div>}
             <div className="portal-frame" />
             <h1 className="ride-title" style={{ transform: `scale(${1 + k * 1.6})`, opacity: 1 - seg(p, 0.6, 0.95) }}>Token<br />Station</h1>
             <p className="ride-cue" style={{ opacity: 1 - seg(p, 0, 0.2) }}>Scroll to board<br /><a href="#board" onClick={e => { e.preventDefault(); document.getElementById('board')?.scrollIntoView() }}>Skip to the departures board</a></p>
