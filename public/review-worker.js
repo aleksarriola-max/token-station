@@ -15,11 +15,12 @@ function identifier(value) {
   if (!/^[A-Za-z_][A-Za-z_0-9]*$/.test(value)) throw new Error('Invalid graph identifier')
   return value
 }
+const replay = new URL(self.location.href).searchParams.get('example') === 'ousg'
 async function boot() {
   const [, python] = await Promise.all([init(), loadPyodide({indexURL:'/review-runtime/'})])
-  const db = await RelateDb.open('opfs://token-station-audits-v1')
+  const db = await RelateDb.open(replay ? 'opfs://token-station-ousg-example-v1' : 'opfs://token-station-audits-v1')
   if (!execute(db, 'MATCH (m:BrowserSeed) RETURN m.version AS version', {}).length) {
-    const { nodes, edges } = await (await resource('/review-seed.json')).json()
+    const { nodes, edges } = await (await resource(replay ? '/ousg-october.json' : '/review-seed.json')).json()
     db.begin()
     try {
       for (const { k, labels, props } of nodes) {
@@ -33,6 +34,8 @@ async function boot() {
     } catch (error) { db.rollback(); throw error }
   }
   self.reviewDb = db
+  self.ousgReplay = replay
+  if (replay) python.FS.writeFile("/home/pyodide/positions.json", await (await resource("/review-runtime/positions.json")).text())
   for (const name of ['queries','review','switch_audit','dependencies','fee_watch','candidates','browser_review']) {
     python.FS.writeFile('/home/pyodide/' + name + '.py', await (await resource('/review-runtime/' + name + '.py')).text())
   }

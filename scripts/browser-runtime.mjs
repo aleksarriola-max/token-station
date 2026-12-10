@@ -11,3 +11,5 @@ for (const name of ['pyodide.mjs','pyodide.asm.mjs','pyodide.asm.wasm','python_s
 for (const name of ['queries','review','switch_audit','dependencies','fee_watch','candidates','browser_review']) {
   await cp('graph/' + name + '.py', output + '/' + name + '.py')
 }
+
+await cp('data/curated/fund-links.json', output + '/positions.json')

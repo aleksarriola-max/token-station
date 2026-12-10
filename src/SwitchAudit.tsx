@@ -1,4 +1,4 @@
-import { browserReviews, reviewFetch } from './reviewFetch'
+import { replay, browserReviews, reviewFetch } from './reviewFetch'
 import { CandidateReview } from './CandidateReview'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { PERSONAS, type Persona } from './api'
@@ -159,6 +159,20 @@ async function reviewRequest<T>(path: string, options?: RequestInit): Promise<T>
   return payload
 }
 
+function Exposure({ audit }: { audit: Audit }) {
+  const position = audit.portfolio_positions.find(p => p.fund === audit.target && p.underlying === audit.origin)
+  const shared = audit.lookthrough.filter(provider => provider.status === 'retained')
+  return <section><h2>Exposure you retain</h2>
+    {position && <p>Switching to {audit.target.toUpperCase()} keeps indirect exposure to {audit.origin.toUpperCase()}.
+      {' '}{audit.target.toUpperCase()} held {(position.weight_bps / 100).toFixed(2)}% of its portfolio in {audit.origin.toUpperCase()} on <a href={position.source}>{position.date}</a>.</p>}
+    {shared.map(provider => <p key={provider.provider}>Shared custody dependency: {provider.provider}.{' '}
+      {provider.paths.filter(path => path.confidence === 'confirmed').map((path,i) => <span key={i}>
+        {path.funds.map(f => f.toUpperCase()).join(' → ')} → <a href={path.custody.source}>{provider.provider}</a>{' '}
+      </span>)}</p>)}
+    {!position && !shared.length && <p>Retained exposure is unresolved in the documented holdings and custody paths.</p>}
+  </section>
+}
+
 function PortfolioChanges({ before, after }: { before: Audit; after: Audit }) {
   const key = (p: Audit['portfolio_positions'][number]) => p.fund + '/' + p.underlying
   const old = new Map(before.portfolio_positions.map(p => [key(p), p]))
@@ -172,7 +186,7 @@ function PortfolioChanges({ before, after }: { before: Audit; after: Audit }) {
   </li>)}</ul>
 }
 
-const seenKey = 'token-station.reviewed-revisions'
+const seenKey = replay ? 'token-station.ousg-example.reviewed' : 'token-station.reviewed-revisions'
 
 function loadReviewed(): Record<string, number> {
   try {
@@ -204,6 +218,21 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
   // Refresh updates state after the network request settles.
   // oxlint-disable-next-line react/set-state-in-effect
   useEffect(() => { void refresh() }, [refresh])
+
+  const [busy, setBusy] = useState(false)
+  async function historical(apply: boolean) {
+    setBusy(true)
+    try {
+      const result = await reviewRequest<{ revisions: Revision[]; audits: SavedReview[]; change: {replayed: boolean; revised: string[]} | null }>(
+        apply ? '/example/apply' : '/example/open', { method: 'POST' })
+      setSaved(result.audits)
+      setRevisions(result.revisions)
+      setSelectedRevision(0)
+      setState(result.change ? (result.change.replayed ? 'Publication already applied. No new revisions.' :
+        `${result.change.revised.length} audit reopened by the OUSG publication.`) : '')
+    } catch (error) { setState(String(error)) }
+    finally { setBusy(false) }
+  }
 
   async function openReview(id: string) {
     setState('Loading revisions…')
@@ -254,7 +283,13 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
     <h1>Audit a fund switch</h1>
     <p>Check whether a proposed switch changes your custody exposure, then price the move.</p>
     {browserReviews && <p>Audits are saved in this browser on this device.</p>}
-      <CandidateReview onDecision={() => void refresh()} />
+    {replay ? <section><h2>Historical OUSG review</h2>
+      <p>This example has its own review history. Only portfolio holdings are replayed; other evidence uses the shipped snapshot.</p>
+      <button disabled={busy} onClick={() => void historical(false)}>Open example audits</button>{' '}
+      <button disabled={busy || !saved.length} onClick={() => void historical(true)}>Apply December 9 OUSG publication</button>{' '}
+      <a href="/#/switch">Return to personal audits</a>
+    </section> : <><a href="?example=ousg#/switch">Try the historical OUSG change</a>
+      <CandidateReview onDecision={() => void refresh()} /></>}
     <section><h2>Review queue</h2>
       <button type="button" onClick={() => void refresh()}>Refresh queue</button>
       {listError && <p role="alert">{listError}</p>}
@@ -266,16 +301,17 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
         </button>
       </li>)}</ul>
     </section>
-    <form onSubmit={run}>
+    {!replay && <form onSubmit={run}>
       <div className="audit-grid">
         <label>Origin<select name="origin" defaultValue="buidl">{funds.map(f => <option key={f} value={f}>{f.toUpperCase()}</option>)}</select></label>
         <label>Destination<select name="target" defaultValue="ustb">{funds.map(f => <option key={f} value={f}>{f.toUpperCase()}</option>)}</select></label>
         <label>Investor profile<select name="persona" defaultValue={persona}>{PERSONAS.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}</select></label>
       </div>
       <button type="submit" disabled={state === 'Checking the Relate graph…'}>Run audit</button>
-    </form>
+    </form>}
     <p role="status">{state}</p>
     {audit && revision && <>
+      <Exposure audit={audit} />
       <section><h2>Audit history</h2>
         <label>Revision<select value={selectedRevision} onChange={event => setSelectedRevision(Number(event.target.value))}>
           {revisions.map((item, index) => <option key={item.id} value={index}>

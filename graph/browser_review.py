@@ -1,7 +1,9 @@
 """Run the same review operations against Relate's browser connection."""
 import json
 import re
-from js import reviewDb
+from js import reviewDb, ousgReplay
+from pathlib import Path
+import review
 from review import history, list_audits, record
 from fee_watch import current_fees, watch_fee
 from candidates import pending, decide
@@ -27,6 +29,16 @@ class Connection:
 
 def dispatch(method, path, args):
     conn = Connection()
+    if ousgReplay and method == "POST" and path in ("/example/open", "/example/apply"):
+        key, _ = record(conn, "buidl", "ousg", "us_qualified_purchaser")
+        record(conn, "benji", "ustb", "us_qualified_purchaser")
+        change = None
+        if path == "/example/apply":
+            review.LINKS = Path("/home/pyodide/positions.json")
+            publication = next(p for p in review.curated_publications()
+                               if p["fund"] == "ousg" and p["as_of"] == "2026-12-09")
+            change = review.apply_on(conn, publication)
+        return {"revisions": history(conn, key), "change": change, "audits": list_audits(conn)}
     if path == "/api/reviews" and method == "GET":
         return {"audits": list_audits(conn)}
     if method == "GET" and re.fullmatch(r"/api/reviews/[0-9a-f]{64}", path):
