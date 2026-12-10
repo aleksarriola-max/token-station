@@ -24,7 +24,7 @@ export function describeBlast(b: Blast): string[] {
   } else if (b.total_exposure_usd !== undefined) {
     out.push(`The funds hold ${money(b.total_exposure_usd)} of what it issues or sits behind (${names}).`)
   }
-  if (b.unknown_funds.length) out.push(`Unknown, not safe: ${b.unknown_funds.map(f => f.toUpperCase()).join(', ')}. The graph has no ${roleWord(b.kind)} link for ${b.unknown_funds.length === 1 ? 'it' : 'them'}, so ${b.unknown_funds.length === 1 ? 'it' : 'they'} may or may not depend on this.`)
+  if (b.unknown_funds.length) out.push(`Unknown, not safe: ${b.unknown_funds.map(f => f.toUpperCase()).join(', ')}. ${b.kind === 'Obligor' ? 'The graph has no sourced holdings for' : `The graph has no ${roleWord(b.kind)} link for`} ${b.unknown_funds.length === 1 ? 'it' : 'them'}, so ${b.unknown_funds.length === 1 ? 'it' : 'they'} may or may not depend on this.`)
   return out
 }
 
