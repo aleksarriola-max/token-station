@@ -36,6 +36,8 @@ This is not a chatbot over a database. Two analyses only make sense on a graph, 
     python graph/xray.py record "The Bank of New York Mellon"
     python graph/xray.py recheck
 
+**In the web app:** `#/network` renders the same graph as an interactive page (click a node for its blast radius), and a slow-drifting copy of it sits behind the hero. Both read `public/graph.json`, exported from Relate by `python graph/export.py`; the numbers come from `graph/xray.py`, not from the browser. Motion stops under `prefers-reduced-motion`.
+
 ## How Relate is used
 
 - **Mode:** embedded, via the Python API (`relate.Database("data/tokenstation.rl")`), Cypher with parameters. The persistent store is the single file **`data/tokenstation.rl`**, committed to this repo.

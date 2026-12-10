@@ -8,6 +8,7 @@ import { Compare, Changes } from './Compare'
 import { Matrix } from './Matrix'
 import { Methodology } from './Methodology'
 import { Ride } from './Ride'
+import { Network } from './GraphView'
 import { Controls, CopyLink, Page, PersonaNav } from './Shell'
 import { INSTITUTION, fieldLabel, ruleNo } from './xray'
 import { SplitFlap } from './motion'
@@ -39,6 +40,7 @@ export default function App() {
   }, [])
   const extras: Extras = { budget: route.budget, collateral: route.collateral }
   useEffect(() => { if (route.view || route.id) { firstView = false; window.scrollTo(0, 0) } }, [route.view, route.id])
+  if (route.view === 'network') return <Page title="The network · Token Station"><Network /></Page>
   if (route.view === 'compare') return <Page title="Compare · Token Station"><Compare persona={route.persona} extras={extras} /></Page>
   if (route.view === 'ride') return <Page title="The ride · Token Station"><Ride persona={route.persona} extras={extras} /></Page>
   if (route.view === 'matrix') return <Page title="What changes my answer · Token Station"><Matrix persona={route.persona} extras={extras} /></Page>
@@ -75,7 +77,7 @@ function Overview({ persona, extras }: { persona: Persona; extras: Extras }) {
         <p className="sub">Six tokenized Treasury products, each checked against the plain Treasury ETF (SGOV). Pick who you are. Every number shows its source and date.</p>
         <PersonaNav persona={persona} make={p => hashFor(null, p, null, extras)} />
         <Controls persona={persona} id={null} extras={extras} institution={INSTITUTION.includes(persona)} />
-        <nav className="nav-links" aria-label="More views"><button className="linkbtn" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>Replay the ride</button><a href={viewHash('compare', persona, extras)}>Compare all six</a><a href={viewHash('matrix', persona, extras)}>What changes my answer</a><a href={viewHash('changes', persona, extras)}>What changed</a><a href={viewHash('methodology', persona, extras)}>How it works</a><CopyLink /></nav>
+        <nav className="nav-links" aria-label="More views"><button className="linkbtn" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>Replay the ride</button><a href={viewHash('network', persona, extras)}>The network</a><a href={viewHash('compare', persona, extras)}>Compare all six</a><a href={viewHash('matrix', persona, extras)}>What changes my answer</a><a href={viewHash('changes', persona, extras)}>What changed</a><a href={viewHash('methodology', persona, extras)}>How it works</a><CopyLink /></nav>
       </header>
 
       {error && <p className="err" role="alert">Could not load verdicts ({error}).</p>}

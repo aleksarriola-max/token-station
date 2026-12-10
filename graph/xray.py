@@ -25,9 +25,11 @@ def find_node(g, name):
     return None, None
 
 
-def blast(g, name):
-    """What depends on this node? Everything is recomputed here in code from raw rows."""
+def blast(g, name, role=None):
+    """What depends on this node? Everything is recomputed here in code from raw rows. `role` picks one label when a name has several."""
     label, key = find_node(g, name)
+    if role:
+        label, key = role, ("who" if role == "Eligibility" else "name")
     if not label:
         return {"error": f"no node named '{name}'"}
     allf = g.execute("MATCH (f:Fund) RETURN f.id AS id, f.aum_usd AS aum, f.aum_asOf AS asOf").data
