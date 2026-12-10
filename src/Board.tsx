@@ -64,6 +64,7 @@ function Slot({ item, row, persona, extras, max }: { item: Item; row: number; pe
         <p><span className="ruleno">{why ? ruleNo(why.rule) : ''}</span> {why?.text}</p>
         {verdict.flags.length > 0 && <ul className="flags">{verdict.flags.map(f => <li key={f.code}>{f.text}</li>)}</ul>}
         {unconfirmed.length > 0 && <p className="todo">Not yet verified: {unconfirmed.map(fieldLabel).join(', ')}.</p>}
+        <p className="anat-link"><a href={`#/anatomy?fund=${product.id}`}>See the anatomy →</a></p>
         {chips.length > 0 && (
           <ul className="chips" aria-label="What this fund depends on">
             {chips.map((c, i) => <li key={i}><a className={`chip ${c.status}`} href={`#/network?node=${encodeURIComponent(c.id)}`} title={c.status}>{c.text}</a></li>)}

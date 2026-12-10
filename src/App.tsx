@@ -9,6 +9,7 @@ import { Matrix } from './Matrix'
 import { Methodology } from './Methodology'
 import { Ride } from './Ride'
 import { Network } from './GraphView'
+import { Anatomy } from './Anatomy'
 import { Board } from './Board'
 import { Controls, CopyLink, Page, PersonaNav } from './Shell'
 import { INSTITUTION } from './xray'
@@ -40,6 +41,7 @@ export default function App() {
   }, [])
   const extras: Extras = { budget: route.budget, collateral: route.collateral }
   useEffect(() => { if (route.view || route.id) { firstView = false; window.scrollTo(0, 0) } }, [route.view, route.id])
+  if (route.view === 'anatomy') return <Page title="Anatomy · Token Station"><Anatomy /></Page>
   if (route.view === 'network') return <Page title="The network · Token Station"><Network /></Page>
   if (route.view === 'compare') return <Page title="Compare · Token Station"><Compare persona={route.persona} extras={extras} /></Page>
   if (route.view === 'ride') return <Page title="The ride · Token Station"><Ride persona={route.persona} extras={extras} /></Page>

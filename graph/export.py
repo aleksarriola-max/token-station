@@ -11,6 +11,45 @@ KINDS = ["Custodian", "Auditor", "Administrator", "TransferAgent", "Chain", "Obl
 REL = {"Custodian": "CUSTODIED_BY", "Auditor": "AUDITED_BY", "Administrator": "ADMINISTERED_BY", "TransferAgent": "TRANSFER_AGENT_IS", "Chain": "ON_CHAIN"}
 
 
+def triplets(props, skip=()):
+    """Group a node's flat properties into {field: {value, status, asOf, source}} using the seed's _status/_asOf/_source suffixes."""
+    out = {}
+    for k, v in props.items():
+        if k in skip or k.endswith(("_status", "_asOf", "_source")):
+            continue
+        if f"{k}_source" in props:
+            out[k] = {"value": v, "status": props.get(f"{k}_status", "confirmed"), "asOf": props.get(f"{k}_asOf"), "source": props.get(f"{k}_source")}
+    return out
+
+
+def fund_anatomy(g, fid):
+    """Everything the Anatomy page shows for one fund. Pure graph data; gaps stay None and render as fog."""
+    node = g.execute("MATCH (f:Fund {id:$f}) RETURN f", {"f": fid}).data[0]["f"].properties
+    def edges(rel, label):
+        return g.execute(f"MATCH (f:Fund {{id:$f}})-[r:{rel}]->(n:{label}) RETURN n.name AS name, r.status AS status, r.asOf AS asOf, r.source AS source", {"f": fid}).data
+    win = g.execute("MATCH (f:Fund {id:$f})-[:REDEEMS_VIA]->(w:RedemptionWindow) RETURN w", {"f": fid}).data
+    holdings = g.execute("MATCH (f:Fund {id:$f})-[h:HOLDS]->(a:Asset)-[:ISSUED_BY]->(o:Obligor) RETURN o.name AS obligor, a.category AS category, sum(h.marketValueUsd) AS usd, max(h.asOf) AS asOf, max(h.source) AS source", {"f": fid}).data
+    tot = sum(h["usd"] for h in holdings)
+    by = {}
+    for h in holdings:
+        d = by.setdefault(h["obligor"], {"obligor": h["obligor"], "usd": 0, "classes": [], "asOf": h["asOf"], "source": h["source"]})
+        d["usd"] += h["usd"]; d["classes"].append(h["category"])
+    hold = sorted(by.values(), key=lambda d: -d["usd"])
+    for d in hold:
+        d["share_pct"] = round(100 * d["usd"] / tot, 2)
+    apy = g.execute("MATCH (f:Fund {id:$f})-[:HAS_METRIC]->(m:Metric {name:'apy_defillama'}) RETURN m.value AS v, m.asOf AS asOf, m.source AS source", {"f": fid}).data
+    fees = g.execute("MATCH (f:Fund {id:$f})-[:CHARGES]->(t:FeeTier) RETURN t.kind AS kind, t.ratePct AS ratePct, t.appliesTo AS scope, t.status AS status, t.asOf AS asOf, t.source AS source", {"f": fid}).data
+    return {
+        "name": node.get("name"), "issuer": node.get("issuer_text"), "legal": node.get("legal_structure"), "aum": node.get("aum_usd"), "aumAsOf": node.get("aum_asOf"), "aumSource": node.get("aum_source"),
+        "underlying": node.get("underlying_text"), "apy": apy[0] if apy else None,
+        "chains": edges("ON_CHAIN", "Chain"), "agent": edges("TRANSFER_AGENT_IS", "TransferAgent"), "custodian": edges("CUSTODIED_BY", "Custodian"),
+        "administrator": edges("ADMINISTERED_BY", "Administrator"), "auditor": edges("AUDITED_BY", "Auditor"),
+        "eligibility": g.execute("MATCH (f:Fund {id:$f})-[r:REQUIRES]->(e:Eligibility) RETURN e.who AS who, r.status AS status, r.asOf AS asOf, r.source AS source", {"f": fid}).data,
+        "fees": fees, "redemption": triplets(win[0]["w"].properties, skip=("fundId",)) if win else {},
+        "facts": triplets(node, skip=()), "holdings": hold, "holdingsTotal": tot or None, "holdingsAsOf": node.get("holdings_asOf"), "wam": node.get("holdings_wam_days"),
+    }
+
+
 def main():
     g = Q.open_db()
     nodes, edges = [], []
@@ -35,7 +74,8 @@ def main():
     for name in blast:  # one blast radius per role, each computed by xray
         for role in seen[name]["roles"]:
             blast[name].append(xray.blast(g, name, role))
-    out = {"generatedAt": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "note": "Exported from data/tokenstation.rl. Blast numbers computed by graph/xray.py. A missing edge means unknown, not unaffected.", "nodes": nodes, "edges": edges, "blast": blast}
+    anatomy = {f["id"]: fund_anatomy(g, f["id"]) for f in funds}
+    out = {"anatomy": anatomy, "generatedAt": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), "note": "Exported from data/tokenstation.rl. Blast numbers computed by graph/xray.py. A missing edge means unknown, not unaffected.", "nodes": nodes, "edges": edges, "blast": blast}
     path = os.path.join(ROOT, "public", "graph.json")
     json.dump(out, open(path, "w"), indent=1, default=str)
     print(f"wrote public/graph.json: {len(nodes)} nodes, {len(edges)} edges, {len(blast)} blast radii")

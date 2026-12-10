@@ -5,9 +5,9 @@ import { prefersReducedMotion } from './motion'
 import { GraphCanvas, useGraph } from './GraphView'
 
 type Row = { product: ProductDto; verdict: VerdictDto }
-const clamp = (x: number) => Math.max(0, Math.min(1, x))
-const seg = (p: number, a: number, b: number) => clamp((p - a) / (b - a))
-const easeOut = (x: number) => 1 - (1 - x) ** 3
+export const clamp = (x: number) => Math.max(0, Math.min(1, x))
+export const seg = (p: number, a: number, b: number) => clamp((p - a) / (b - a))
+export const easeOut = (x: number) => 1 - (1 - x) ** 3
 
 /** 0 → 1 while a tall section scrolls past its sticky stage. Pure, for tests. */
 export function sectionProgress(top: number, height: number, viewport: number): number {
@@ -15,7 +15,7 @@ export function sectionProgress(top: number, height: number, viewport: number): 
   return run <= 0 ? 1 : clamp(-top / run)
 }
 
-function useProgress(ref: RefObject<HTMLElement | null>): number {
+export function useProgress(ref: RefObject<HTMLElement | null>): number {
   const [p, setP] = useState(prefersReducedMotion() ? 1 : 0)
   useEffect(() => {
     if (prefersReducedMotion()) return

@@ -46,3 +46,15 @@ describe('fundChips / tickerFacts', () => {
     expect(t).toContain('66.6%'); expect(t).toContain('not yet confirmed'); expect(t).toContain('unknown, not safe')
   })
 })
+
+import { feeDrag, pickFact } from './network'
+describe('feeDrag / pickFact', () => {
+  it('multiplies amount by each ongoing fee and ignores one-off fees', () => {
+    const r = feeDrag([{ kind: 'fee_pct', ratePct: 0.5, scope: 'Ethereum', status: 'confirmed' }, { kind: 'redemption_fee_pct', ratePct: 0.2, scope: null, status: 'confirmed' }], 10000)
+    expect(r).toHaveLength(1); expect(r[0].usdPerYear).toBe(50)
+  })
+  it('finds a fact by prefix', () => {
+    expect(pickFact({ fact_min_in_usd_3685: { value: '5000000', status: 'confirmed' } }, 'fact_min_in_usd')?.value).toBe('5000000')
+    expect(pickFact({}, 'fact_min_in_usd')).toBeNull()
+  })
+})

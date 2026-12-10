@@ -7,7 +7,29 @@ export interface Blast {
   node: string; kind: string; dependents: Dep[]; unknown_funds: string[]; unknown_reason: string
   aum_at_stake_usd?: number; share_of_total_aum_pct?: number | null; of_which_unconfirmed_usd?: number; total_aum_usd?: number; unknown_aum_usd?: number; total_exposure_usd?: number
 }
-export interface GraphData { generatedAt: string; nodes: GNode[]; edges: GEdge[]; blast: Record<string, Blast[]> }
+export interface Tri { value: unknown; status: string; asOf?: string | null; source?: string | null }
+export interface Prov { name: string; status: string; asOf?: string; source?: string }
+export interface Anatomy {
+  name: string; issuer: string | null; legal: string | null; aum: number | null; aumAsOf: string | null; aumSource: string | null; underlying: string | null
+  apy: { v: number; asOf: string; source: string } | null
+  chains: Prov[]; agent: Prov[]; custodian: Prov[]; administrator: Prov[]; auditor: Prov[]
+  eligibility: { who: string; status: string; asOf?: string; source?: string }[]
+  fees: { kind: string; ratePct: number; scope: string | null; status: string; asOf?: string; source?: string }[]
+  redemption: Record<string, Tri>; facts: Record<string, Tri>
+  holdings: { obligor: string; usd: number; share_pct: number; classes: string[]; asOf: string; source: string }[]
+  holdingsTotal: number | null; holdingsAsOf: string | null; wam: number | null
+}
+export interface GraphData { generatedAt: string; nodes: GNode[]; edges: GEdge[]; blast: Record<string, Blast[]>; anatomy?: Record<string, Anatomy> }
+
+/** Yearly cost in dollars of each ongoing percentage fee for a given holding. Straight multiplication, no assumptions. */
+export function feeDrag(fees: Anatomy['fees'], amount: number) {
+  return fees.filter(f => f.kind === 'fee_pct').map(f => ({ scope: f.scope, status: f.status, ratePct: f.ratePct, usdPerYear: Math.round(amount * f.ratePct) / 100, source: f.source }))
+}
+
+/** First fact whose field starts with the prefix (seed keys carry a hashed scope suffix). */
+export const pickFact = (facts: Record<string, Tri>, prefix: string): Tri | null => { const k = Object.keys(facts).find(x => x.startsWith(prefix)); return k ? facts[k] : null }
+
+export const WHO: Record<string, string> = { us_retail: 'US retail investors', us_accredited: 'US accredited investors', us_qualified_purchaser: 'US qualified purchasers', non_us_individual: 'Non-US individuals', non_us_institution: 'Non-US institutions' }
 
 export const money = (x: number) => (x >= 1e9 ? `$${(x / 1e9).toFixed(2)}B` : `$${Math.round(x / 1e6)}M`)
 
