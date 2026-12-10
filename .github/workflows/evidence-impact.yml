@@ -56,3 +56,12 @@ jobs:
           name: token-station-relate-benchmark
           path: reports/relate-benchmark/
           if-no-files-found: error
+      - name: Stop and resume an Auditor from its Relate checkpoint
+        run: python graph/crew/recovery.py demo --reports reports/crew-recovery
+      - uses: actions/upload-artifact@v4
+        with:
+          name: token-station-crew-recovery
+          path: |
+            reports/crew-recovery/recovery.json
+            reports/crew-recovery/recovery.rl
+          if-no-files-found: error

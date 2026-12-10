@@ -93,6 +93,10 @@ SEC filing, and the verifier rejecting that evidence for a different role.
 Explicit approval records the fiscal-period relationship on an isolated demo
 copy. The next audit resolves the original missing-edge Finding.
 
+The [Auditor recovery demo](docs/crew-recovery.md) stops a worker after a
+Finding commits and resumes in a fresh process. Relate preserves both attempts,
+one current Finding and one open research follow-up.
+
 ## How Relate is used
 
 - **Mode:** embedded, via the Python API (`relate.Database("data/tokenstation.rl")`), Cypher with parameters. The persistent store is the single file **`data/tokenstation.rl`**, committed to this repo.

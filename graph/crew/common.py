@@ -33,7 +33,7 @@ def start_run(g, agent: str, inputs: object = None, model: str = "offline") -> s
 
 
 def finish_run(g, run: str, outcome: str = "success") -> None:
-    if outcome not in {"success", "failed"}:
+    if outcome not in {"success", "failed", "interrupted"}:
         raise ValueError("invalid Run outcome")
     g.execute(
         "MATCH (r:Run {id:$id}) SET r.outcome=$outcome, r.finishedAt=$finished",
