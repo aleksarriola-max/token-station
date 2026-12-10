@@ -1,0 +1,47 @@
+name: OUSG issuer review
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      decision:
+        description: Action
+        type: choice
+        options: [scan, approve, reject]
+        default: scan
+      candidate:
+        description: Candidate fingerprint for a decision
+        type: string
+      rationale:
+        description: Reason for approval or rejection (public)
+        type: string
+permissions:
+  contents: write
+concurrency:
+  group: ousg-issuer-feed
+  cancel-in-progress: false
+jobs:
+  review:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || inputs.decision == 'scan' || github.actor == github.repository_owner)
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: issuer-feed
+          path: feed
+      - run: python scripts/ousg_monitor.py feed/ousg-feed.json
+        env:
+          DECISION: ${{ inputs.decision }}
+          CANDIDATE: ${{ inputs.candidate }}
+          RATIONALE: ${{ inputs.rationale }}
+      - working-directory: feed
+        run: |
+          git config user.name 'Token Station issuer monitor'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- ousg-feed.json
+          git diff --cached --quiet || git commit -m "Record OUSG issuer observation"
+          git push origin HEAD:refs/heads/issuer-feed

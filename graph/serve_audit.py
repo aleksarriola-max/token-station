@@ -59,7 +59,7 @@ class Handler(SimpleHTTPRequestHandler):
                     self.send_json({"revisions": items}, 200 if items else 404)
             return
         if url.path in {"/api/verdicts", "/api/product", "/api/compare", "/api/health",
-                        "/api/history", "/api/changes", "/api/products", "/api/facts", "/api/metrics"}:
+                        "/api/history", "/api/changes", "/api/products", "/api/facts", "/api/metrics", "/api/issuer/ousg"}:
             upstream = "https://token-station.aleksarriola.workers.dev" + url.path
             try:
                 request = Request(upstream + ("?" + url.query if url.query else ""),

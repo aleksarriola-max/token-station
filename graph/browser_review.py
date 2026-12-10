@@ -6,7 +6,7 @@ from pathlib import Path
 import review
 from review import history, list_audits, record
 from fee_watch import current_fees, watch_fee
-from candidates import pending, decide
+from candidates import pending, decide, stage
 
 
 class Row(dict):
@@ -30,7 +30,15 @@ class Connection:
 def dispatch(method, path, args):
     conn = Connection()
     if path == "/api/publications/check" and method == "POST":
-        return review.sync_publications(conn, review.curated_publications(args["positions"]))
+        return review.sync_publications(conn, review.curated_publications(args["positions"]) + args.get("approved", []))
+    if ousgReplay and method == "POST" and path == "/example/detect":
+        pub = review.validate(args)
+        if pub["fund"] != "ousg" or pub["source"] != "https://ondo.finance/ousg":
+            raise ValueError("Expected official OUSG publication.")
+        rows = ["fund,as_of,underlying,weight_percent"]
+        for fund, bps in sorted(pub["positions"].items()):
+            rows.append(f"ousg,{pub['as_of']},{fund},{bps // 100}.{bps % 100:02d}")
+        return stage(conn, "\n".join(rows), pub["source"])
     if ousgReplay and method == "POST" and path in ("/example/open", "/example/apply"):
         key, _ = record(conn, "buidl", "ousg", "us_qualified_purchaser")
         record(conn, "benji", "ustb", "us_qualified_purchaser")

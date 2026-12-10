@@ -84,6 +84,12 @@ export default {
   async scheduled(_e: ScheduledController, env: Env, ctx: ExecutionContext) { ctx.waitUntil(runIngest(env)); },
   async fetch(req: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(req.url);
+    if (pathname === '/api/issuer/ousg') {
+      const upstream = await fetch('https://raw.githubusercontent.com/aleksarriola-max/token-station/issuer-feed/ousg-feed.json',
+        { cf: { cacheTtl: 60 }, headers: { Accept: 'application/json' } });
+      if (!upstream.ok) return new Response('Issuer observation unavailable', { status: 503 });
+      return json(await upstream.json(), 60);
+    }
     if (pathname === '/api/verdicts') {
       const q = new URL(req.url).searchParams;
       const persona = q.get('persona') as Persona;

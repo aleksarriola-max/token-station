@@ -1,4 +1,5 @@
-import { replay, browserReviews, reviewFetch } from './reviewFetch'
+import { issuerExample, replay, browserReviews, reviewFetch } from './reviewFetch'
+import { IssuerMonitor } from './IssuerMonitor'
 import { CandidateReview } from './CandidateReview'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { PERSONAS, type Persona } from './api'
@@ -186,7 +187,7 @@ function PortfolioChanges({ before, after }: { before: Audit; after: Audit }) {
   </li>)}</ul>
 }
 
-const seenKey = replay ? 'token-station.ousg-example.reviewed' : 'token-station.reviewed-revisions'
+const seenKey = issuerExample ? 'token-station.issuer-reviewed' : replay ? 'token-station.ousg-example.reviewed' : 'token-station.reviewed-revisions'
 
 function loadReviewed(): Record<string, number> {
   try {
@@ -246,6 +247,16 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
     if (!replay) void checkPublications()
   }, [refresh, checkPublications])
 
+  const [candidateVersion, setCandidateVersion] = useState(0)
+  async function detectExample() {
+    setBusy(true)
+    try {
+      const result = await reviewRequest<{status:string}>('/example/detect', {method:'POST'})
+      setState('Issuer observation: ' + result.status)
+      setCandidateVersion(v => v + 1)
+    } catch (error) { setState(String(error)) }
+    finally { setBusy(false) }
+  }
   const [busy, setBusy] = useState(false)
   async function historical(apply: boolean) {
     setBusy(true)
@@ -312,16 +323,19 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
     <h1>Audit a fund switch</h1>
     <p>Check whether a proposed switch changes your custody exposure, then price the move.</p>
     {browserReviews && <p>Audits are saved in this browser on this device.</p>}
-    {replay ? <section><h2>Historical OUSG review</h2>
+    {replay ? <section><h2>{issuerExample ? 'Issuer approval example' : 'Historical OUSG review'}</h2>
       <p>This example has its own review history. Only portfolio holdings are replayed; other evidence uses the shipped snapshot.</p>
       <button disabled={busy} onClick={() => void historical(false)}>Open example audits</button>{' '}
-      <button disabled={busy || !saved.length} onClick={() => void historical(true)}>Apply December 9 OUSG publication</button>{' '}
+      {issuerExample ? <><button disabled={busy || !saved.length} onClick={() => void detectExample()}>Detect issuer publication</button>
+        <p>Decisions here affect only this example on your device.</p>
+        <CandidateReview expanded key={candidateVersion} onDecision={() => void refresh()} /></>
+        : <button disabled={busy || !saved.length} onClick={() => void historical(true)}>Apply December 9 OUSG publication</button>}{' '}
       <a href="/#/switch">Return to personal audits</a>
-    </section> : <><a href="?example=ousg#/switch">Try the historical OUSG change</a>
+    </section> : <><IssuerMonitor /><a href="?example=ousg#/switch">Try the historical OUSG change</a>
       <CandidateReview onDecision={() => void refresh()} /></>}
     <section><h2>Review queue</h2>
       <p>Checks Token Station’s reviewed portfolio publications when you open your personal audits.</p>
-      <button type="button" onClick={() => void checkPublications()} disabled={checking || busy || (replay && !saved.length)}>
+      <button type="button" onClick={() => void checkPublications()} disabled={issuerExample || checking || busy || (replay && !saved.length)}>
         {checking ? 'Checking publications…' : 'Check for new publications'}
       </button>
       {coverage.map(item => <p key={item.fund}>{item.fund.toUpperCase()} · Evidence incorporated through {item.date}</p>)}

@@ -14,7 +14,7 @@ interface Candidate extends Publication {
   prior: Publication | null
 }
 
-export function CandidateReview({ onDecision }: { onDecision: () => void }) {
+export function CandidateReview({ onDecision, expanded = false }: { onDecision: () => void; expanded?: boolean }) {
   const [items, setItems] = useState<Candidate[]>([])
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
@@ -41,13 +41,13 @@ export function CandidateReview({ onDecision }: { onDecision: () => void }) {
       })
       const body = await response.json()
       if (!response.ok) throw new Error(body.error)
-      setMessage('Decision recorded: ' + body.status)
+      setMessage('Decision recorded: ' + body.status + (body.result ? ' · Audits revised: ' + body.result.revised.length : ''))
       await refresh()
       onDecision()
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Decision failed.') }
     finally { setBusy(false) }
   }
-  return <details><summary>Publication review ({items.length} pending)</summary>
+  return <details open={expanded || undefined}><summary>Publication review ({items.length} pending)</summary>
     <button type="button" onClick={() => void refresh()}>Refresh publications</button>
     <p role="status">{message}</p>
     {items.map(item => <form key={item.id} onSubmit={event => void submit(event, item)}>

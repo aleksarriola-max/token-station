@@ -15,10 +15,11 @@ function identifier(value) {
   if (!/^[A-Za-z_][A-Za-z_0-9]*$/.test(value)) throw new Error('Invalid graph identifier')
   return value
 }
-const replay = new URL(self.location.href).searchParams.get('example') === 'ousg'
+const example = new URL(self.location.href).searchParams.get('example')
+const replay = ['ousg', 'issuer'].includes(example)
 async function boot() {
   const [, python] = await Promise.all([init(), loadPyodide({indexURL:'/review-runtime/'})])
-  const db = await RelateDb.open(replay ? 'opfs://token-station-ousg-example-v1' : 'opfs://token-station-audits-v1')
+  const db = await RelateDb.open(example === 'issuer' ? 'opfs://token-station-issuer-example-v1' : replay ? 'opfs://token-station-ousg-example-v1' : 'opfs://token-station-audits-v1')
   if (!execute(db, 'MATCH (m:BrowserSeed) RETURN m.version AS version', {}).length) {
     const { nodes, edges } = await (await resource(replay ? '/ousg-october.json' : '/review-seed.json')).json()
     db.begin()
@@ -55,6 +56,11 @@ self.onmessage = ({data}) => {
         if (!response.ok) throw new Error('Reviewed publications could not be downloaded.')
         args = await response.json()
         if (!Array.isArray(args.positions)) throw new Error('Invalid reviewed publication feed.')
+      }
+      if (data.path === '/example/detect' || (data.path === '/api/publications/check' && !replay)) {
+        const feed = await (await resource('/api/issuer/ousg')).json()
+        if (feed.schema !== 1 || !Array.isArray(feed.approved)) throw new Error('Invalid issuer review feed.')
+        args = data.path === '/example/detect' ? feed.observed.publication : { ...args, approved: feed.approved }
       }
       python.globals.set('request_json', JSON.stringify([data.method, data.path, args]))
       if (write) db.begin()

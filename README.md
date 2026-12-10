@@ -313,3 +313,21 @@ transactionally; only dependent audits with changed evidence receive revisions.
 Updates awaiting review stay in the device’s queue until acknowledged. The
 historical example uses manual checks so its October baseline stays inspectable.
 The feed comes from the curated fund-links file bundled at deployment.
+
+### OUSG issuer monitoring and owner review
+
+The public repository runs the OUSG issuer review workflow every six hours.
+It reads the Portfolio Overview on https://ondo.finance/ousg, records its
+effective date and the two tracked weights (BUIDL and BENJI), and timestamps
+the observation separately. An incomplete table fails the check. The issuer
+monitor shows the latest successful observation and pending candidates.
+Observation and decision history are stored on the issuer-feed branch.
+
+To publish a decision, the repository owner opens OUSG issuer review in
+GitHub Actions, chooses Run workflow on main, selects approve or reject,
+and supplies the displayed fingerprint and a public rationale. The job
+checks the issuer again before accepting the decision. On the next check
+each browser consumes approved publications and recomputes affected audits.
+A correction at the same cutoff identifies the publication it replaces.
+The private issuer example uses the live monitor observation against an
+October baseline and records decisions only in that browser's example store.
