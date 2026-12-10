@@ -1,0 +1,16 @@
+{
+  "_note": "Copied from the live Token Station API (/api/metrics) on 2026-12-09. Original source: DefiLlama yields API. Only one dated snapshot exists, so no temporal-change query is built.",
+  "api_url": "https://token-station.aleksarriola.workers.dev/api/metrics",
+  "rows": [
+    {"product_id":"usyc","metric":"aum_usd","value":2232246051,"source":"defillama","source_url":"https://yields.llama.fi/pools","fetched_at":"2026-12-09T11:00:28.629Z"},
+    {"product_id":"usyc","metric":"apy_defillama","value":3.67,"source":"defillama","source_url":"https://yields.llama.fi/pools","fetched_at":"2026-12-09T11:00:28.629Z"},
+    {"product_id":"usdy","metric":"aum_usd","value":2080937059,"source":"defillama","source_url":"https://yields.llama.fi/pools","fetched_at":"2026-12-09T11:00:28.629Z"},
+    {"product_id":"usdy","metric":"apy_defillama","value":3.78,"source":"defillama","source_url":"https://yields.llama.fi/pools","fetched_at":"2026-12-09T11:00:28.629Z"},
+    {"product_id":"buidl","metric":"aum_usd","value":1943426346,"source":"defillama","source_url":"https://yields.llama.fi/pools","fetched_at":"2026-12-09T11:00:28.629Z"},
+    {"product_id":"buidl","metric":"apy_defillama","value":3.86,"source":"defillama","source_url":"https://yields.llama.fi/pools","fetched_at":"2026-12-09T11:00:28.629Z"},
+    {"product_id":"ustb","metric":"aum_usd","value":600571083,"source":"defillama","source_url":"https://yields.llama.fi/pools","fetched_at":"2026-12-09T11:00:28.629Z"},
+    {"product_id":"ustb","metric":"apy_defillama","value":3.93,"source":"defillama","source_url":"https://yields.llama.fi/pools","fetched_at":"2026-12-09T11:00:28.629Z"},
+    {"product_id":"ousg","metric":"aum_usd","value":309043828,"source":"defillama","source_url":"https://yields.llama.fi/pools","fetched_at":"2026-12-09T11:00:28.629Z"},
+    {"product_id":"ousg","metric":"apy_defillama","value":3.92,"source":"defillama","source_url":"https://yields.llama.fi/pools","fetched_at":"2026-12-09T11:00:28.629Z"}
+  ]
+}
