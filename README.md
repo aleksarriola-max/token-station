@@ -1,6 +1,6 @@
 # Token Station × Relate: context, connected
 
-**Token Station** shows what is inside six tokenized Treasury funds (BUIDL, BENJI, OUSG, USDY, USYC, USTB), what they cost, and whether you can get your money out. The **True-Cost Switcher** prices what it costs to move between two instruments. This repo unites both into one graph in **[Relate](https://github.com/relate-db) (relate-db 1.6.0)**, so questions about exposure, concentration and eligibility are answered by walking edges, each carrying a date and a source.
+**Token Station** shows what is inside six tokenized Treasury funds (BUIDL, BENJI, OUSG, USDY, USYC, USTB), what they cost, and whether you can get your money out. The **True-Cost Switcher** prices what it costs to move between two instruments. This repo unites both into one graph in **Relate ([relate-db 1.6.0 on PyPI](https://pypi.org/project/relate-db/))**, so questions about exposure, concentration and eligibility are answered by walking edges, each carrying a date and a source.
 
 Educational tool. Not investment advice. Rule: no number without a source and a date; where the graph has no data, the agent says so.
 
@@ -40,6 +40,23 @@ Every amount carries `asOf`. Every curated fact points to a Source node. Status 
 4. **Writer** writes in first person from verified facts only. With an LLM key it is checked afterwards: any number not in the verified payload makes the system fall back to the deterministic writer.
 
 Queries built: trace and two-hop exposure (BENJI only, the only fund with sourced positions), custody concentration, concentration index, yield/fees, pairwise comparison, eligibility traversal, freshness and gaps. **Not built, on purpose:** temporal change (the live API holds a single dated snapshot, so there is nothing real to compare) and holdings for the other five funds (no sourced positions found).
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Sources
+    A[Token Station facts<br/>d1/migrations + seed.json]
+    B[Switcher curated data<br/>switcher/migrations]
+    C[DefiLlama snapshot<br/>AUM, APY]
+    D[BENJI holdings file<br/>2026-11-30]
+  end
+  A & B & C & D --> S[graph/seed.py]
+  S --> R[(Relate store<br/>data/tokenstation.rl)]
+  Q[Question] --> RT[Retriever<br/>Cypher on Relate]
+  R --> RT --> V[Verifier<br/>recompute in code] --> CR[Critic<br/>abstain, gaps] --> W[Writer<br/>first person + sources]
+  W --> ANS[Answer with path and sources]
+```
 
 ## Setup and run
 
