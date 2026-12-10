@@ -68,7 +68,7 @@ Time budget: ~42 hours to deadline. Reserve Fri 3pm to 9pm ET for submission, vi
 - [x] **T1.4 Scenario.** `graph/crew/scenario.py`: shock spec JSON `{node, kind, severity}`; code computes impact via blast + liquidity facts (redemption windows, WAM for BENJI). LLM only turns free text into the spec; spec validated against node list. Test: unknown node is rejected, not guessed.
 - [x] **T1.5 Briefer.** `graph/crew/briefer.py`: assemble open Findings + stale Claims + scenario results → markdown `reports/state-of-the-graph-YYYY-MM-DD.md`; offline mode is a deterministic template; LLM mode rewrites prose and the number-diff guard rejects any figure not in the payload.
 - [x] **T1.6 Orchestrator CLI.** `python graph/crew/run.py all` runs Ingestor → Auditor → Sweeper → Scenario(default shocks) → Briefer, prints a table of Runs. This is the demo's centerpiece.
-- [ ] **T1.7 Eval v2.** Extend `graph/eval.py` to 20+ cases covering the crew (expected values from raw files). Keep all-pass.
+- [x] **T1.7 Eval v2.** Extend `graph/eval.py` to 20+ cases covering the crew (expected values from raw files). Keep all-pass.
 
 ### Tier 2: the parts that make it special (Thu afternoon → Thu night)
 - [ ] **T2.1 Real second snapshot.** The cron runs at 11:00 UTC (6am ET). Thu morning: fetch `/api/metrics` (Chrome or `fetch`), save `data/snapshots/2026-12-10-metrics.json`, rerun `seed.py`. Then add `q_change` (AUM and APY deltas) and let `recheck` flip a claim to STALE on real data. Never fabricate a snapshot.

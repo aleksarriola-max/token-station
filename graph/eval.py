@@ -1,10 +1,14 @@
-"""Run the 10 golden questions offline and write eval/golden-questions.md with recorded answers and PASS/FAIL.
+"""Run the Q&A and crew golden questions offline and write eval/golden-questions.md with recorded answers and PASS/FAIL.
 Expected values are computed independently from the raw JSON files, not from the graph or the agent.
 Run: python graph/eval.py
 """
 import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import agent
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from graph.crew.golden import golden_cases
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 H = json.load(open(os.path.join(ROOT, "data/snapshots/benji-holdings-2026-11-30.json")))
@@ -32,7 +36,9 @@ CASES = [
     ("Which fund is the safest?", None, lambda r: r["abstained"], "abstain: advice/risk ranking"),
 ]
 
-out = ["# Golden questions (10)", "",
+crew = golden_cases(Path(ROOT))
+count = len(CASES) + len(crew)
+out = [f"# Golden questions ({count})", "",
        "Run offline (no LLM key) by `python graph/eval.py`; answers below are the recorded output. Expected values are computed from the raw JSON files, not from the graph, so the check is independent of the code under test.", "",
        "| # | Question | Expected | Result |", "|---|---|---|---|"]
 detail = []
@@ -43,7 +49,13 @@ for i, (q, tool, check, exp) in enumerate(CASES, 1):
     passed += ok
     out.append(f"| {i} | {q} | {exp} | {'PASS' if ok else 'FAIL'} |")
     detail.append(f"### {i}. {q}\n\nTool: `{r['plan']['tool']}` · Abstained: {r['abstained']} · Result: **{'PASS' if ok else 'FAIL'}**\n\n```\n{r['answer']}\n```\n")
-out += ["", f"**{passed}/{len(CASES)} passed.**", ""] + detail
+for question, expected, actual in crew:
+    ok = expected == actual
+    passed += ok
+    verdict = "PASS" if ok else "FAIL"
+    out.append(f"| {question} | {expected} | {verdict} |")
+    detail.append(f"### {question}\n\nExpected: `{expected}` · Actual: `{actual}` · **{verdict}**\n")
+out += ["", f"**{passed}/{count} passed.**", ""] + detail
 open(os.path.join(ROOT, "eval", "golden-questions.md"), "w").write("\n".join(out))
-print(f"{passed}/{len(CASES)} passed")
-sys.exit(0 if passed == len(CASES) else 1)
+print(f"{passed}/{count} passed")
+sys.exit(0 if passed == count else 1)
