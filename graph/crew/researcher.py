@@ -49,6 +49,21 @@ def task_for(g, fund: str, role: str) -> dict:
     return rows[0]
 
 
+def record_proposal(g, task: dict, run: str, candidate: dict) -> str:
+    if not isinstance(candidate, dict) or set(candidate) != set(FIELDS):
+        raise ValueError("proposal schema mismatch")
+    proposal = digest([task["id"], candidate])
+    g.execute(
+        "MATCH (t:Task {id:$task}), (r:Run {id:$run}) "
+        "MERGE (p:Proposal {id:$id}) "
+        "ON CREATE SET p.status='proposed', p.payload=$payload, p.retrievedAt=$now "
+        "MERGE (p)-[:FOR_TASK]->(t) MERGE (p)-[:PRODUCED_BY]->(r)",
+        {"id": proposal, "task": task["id"], "run": run,
+         "payload": json.dumps(candidate, sort_keys=True), "now": timestamp()},
+    )
+    return proposal
+
+
 def research(g, fund: str, role: str, evidence: list[dict], *, model: bool = False) -> str | None:
     task = task_for(g, fund, role)
     run = start_run(g, "Researcher", {"task": task, "evidence": evidence}, MODEL if model else "offline")
@@ -58,17 +73,7 @@ def research(g, fund: str, role: str, evidence: list[dict], *, model: bool = Fal
         if candidate is None:
             finish_run(g, run)
             return None
-        if not isinstance(candidate, dict) or set(candidate) != set(FIELDS):
-            raise ValueError("proposal schema mismatch")
-        proposal = digest([task["id"], candidate])
-        g.execute(
-            "MATCH (t:Task {id:$task}), (r:Run {id:$run}) "
-            "MERGE (p:Proposal {id:$id}) "
-            "ON CREATE SET p.status='proposed', p.payload=$payload, p.retrievedAt=$now "
-            "MERGE (p)-[:FOR_TASK]->(t) MERGE (p)-[:PRODUCED_BY]->(r)",
-            {"id": proposal, "task": task["id"], "run": run,
-             "payload": json.dumps(candidate, sort_keys=True), "now": timestamp()},
-        )
+        proposal = record_proposal(g, task, run, candidate)
         finish_run(g, run)
         return proposal
     except Exception:
@@ -107,7 +112,15 @@ def promote(g, proposal: str, evidence: list[dict], *, approved: bool) -> bool:
     if row["status"] != "proposed" or row["task"] != "open":
         raise ValueError("proposal no longer has an open task")
     candidate = json.loads(row["payload"])
-    verify_candidate(candidate, row["fund"], row["role"], evidence)
+    try:
+        verify_candidate(candidate, row["fund"], row["role"], evidence)
+    except ValueError as error:
+        g.execute(
+            "MATCH (p:Proposal {id:$id, status:'proposed'}) "
+            "SET p.status='rejected', p.reviewReason=$why, p.reviewedAt=$now",
+            {"id": proposal, "why": str(error), "now": timestamp()},
+        )
+        raise
     label, edge = ROLES[row["role"]]
     params = {**candidate, "id": proposal, "now": timestamp()}
     existing = g.execute(
@@ -123,7 +136,7 @@ def promote(g, proposal: str, evidence: list[dict], *, approved: bool) -> bool:
         f"MERGE (f)-[r:{edge}]->(n) SET r.status='confirmed', r.asOf=$as_of, r.source=$url, r.scope=$scope "
         "MERGE (f)-[h:HAS_FACT {field:$role}]->(s) SET h.status='confirmed', h.asOf=$as_of "
         "MERGE (p)-[:FROM]->(s) MERGE (p)-[:FOR]->(f) "
-        "SET p.status='promoted', p.promotedAt=$now, t.status='done', t.closedAt=$now",
+        "SET p.status='promoted', p.reviewReason='Exact reviewed fund and role; reviewer approved.', p.promotedAt=$now, t.status='done', t.closedAt=$now",
         params,
     )
     return True

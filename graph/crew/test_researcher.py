@@ -15,8 +15,7 @@ from graph.crew.test_common import DATA
 class ResearchTest(unittest.TestCase):
     def test_reviewed_role_closes_only_the_targeted_gap(self):
         evidence = read_evidence(DATA / "research")
-        source = evidence[0]
-        self.assertEqual(len(evidence), 1)
+        source = next(row for row in evidence if row["fund"] == "benji")
         with self.assertRaisesRegex(ValueError, "exact fund and provider role"):
             verify_candidate(source, "benji", "custodian", evidence)
         with self.assertRaisesRegex(ValueError, "differs from reviewed evidence"):

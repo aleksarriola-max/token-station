@@ -3,7 +3,7 @@ from pathlib import Path
 import json
 import unittest
 
-from graph.crew.live_evidence import fetch_report, parse_report
+from graph.crew.live_evidence import fetch_report, parse_ondo_adv, parse_report
 
 DATA = Path(__file__).resolve().parents[2] / "data/research"
 
@@ -22,6 +22,19 @@ class LiveEvidenceTest(unittest.TestCase):
                         "Franklin OnChain U.S. Government Money Fund"):
             with self.subTest(missing=missing), self.assertRaises(ValueError):
                 parse_report([text.replace(missing, ""), missing])
+
+    def test_ondo_report_uses_only_the_ondo_fund_and_auditor_field(self):
+        raw = json.loads((DATA / "ousg-auditor.json").read_text())
+        cover = "ONDO CAPITAL MANAGEMENT LLC CRD Number: 325197 5/13/2026 4:49:03 PM"
+        fund = "Name of the private fund: ONDO I LP (b)"
+        question = f"Auditors (b) Name of the auditing firm: {raw['value']} (c)"
+        found = parse_ondo_adv([cover, fund + " " + question])
+        for key in ("fund", "role", "as_of", "value", "url"):
+            self.assertEqual(found[key], raw[key])
+        with self.assertRaisesRegex(ValueError, "does not identify"):
+            parse_ondo_adv([cover, fund + " Custodian: " + raw["value"]])
+        with self.assertRaisesRegex(ValueError, "does not identify"):
+            parse_ondo_adv([cover, fund + " Name of the private fund: OTHER LP (b) " + question])
 
     def test_wrong_url_is_rejected_before_fetch(self):
         with self.assertRaisesRegex(ValueError, "outside the supported"):

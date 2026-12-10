@@ -1,0 +1,58 @@
+"""Render an inspectable HTML record of the crew's evidence decisions."""
+from html import escape
+import json
+from pathlib import Path
+from urllib.parse import urlsplit
+
+
+def evidence_view(g, fund: str, directory: Path) -> Path:
+    rows = g.execute(
+        "MATCH (t:Task)-[:RESOLVES]->(f:Finding {subjectId:$fund}) "
+        "OPTIONAL MATCH (p:Proposal)-[:FOR_TASK]->(t) "
+        "OPTIONAL MATCH (p)-[:PRODUCED_BY]->(r:Run) "
+        "OPTIONAL MATCH (p)-[:FROM]->(s:Source) "
+        "RETURN f.id AS finding, f.field AS role, f.status AS finding_status, t.id AS task, "
+        "t.status AS task_status, p.id AS proposal, p.status AS decision, p.payload AS payload, "
+        "p.reviewReason AS reason, r.id AS run, r.agent AS agent, s.url AS source, s.sha256 AS hash "
+        "ORDER BY f.field, p.status, p.id",
+        {"fund": fund},
+    ).data
+    if not rows:
+        raise ValueError(f"no evidence tasks on record for {fund}")
+    path = directory / "evidence.html"
+    directory.mkdir(parents=True, exist_ok=True)
+    cards = []
+    for row in rows:
+        candidate = json.loads(row["payload"]) if row["payload"] else {}
+        url = row["source"] or candidate.get("url", "")
+        source_link = ""
+        if urlsplit(url).scheme == "https" and urlsplit(url).hostname:
+            source_link = f'<a href="{escape(url, quote=True)}">Open source document</a>'
+        details = {
+            "Finding": f"{row['finding']} · {row['finding_status']}",
+            "Task": f"{row['task']} · {row['task_status']}",
+            "Proposal": row["proposal"] or "Unknown · no proposal on record",
+            "Source location": candidate.get("location"),
+            "Evidence date": candidate.get("as_of"),
+            "Run": f"{row['agent']} · {row['run']}" if row["run"] else None,
+            "Document SHA-256": row["hash"],
+        }
+        trail = "".join(f"<dt>{escape(k)}</dt><dd>{escape(v)}</dd>" for k, v in details.items() if v)
+        title = escape(f"{row['role'].title()} · {(row['decision'] or 'unknown').title()}")
+        reason = escape(row["reason"] or "No verified resolution is recorded.")
+        candidate_line = escape(f"{candidate['value']} · proposed as {candidate['role']}") if candidate else ""
+        cards.append(f"<section><h2>{title}</h2><p>{reason}</p><p>{candidate_line}</p>"
+                     f"<dl>{trail}</dl>{source_link}</section>")
+    path.write_text(
+        '<!doctype html><html lang="en"><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        f'<title>{escape(fund.upper())} evidence audit</title>'
+        '<style>body{background:#f0f4f3;color:#142822;font:16px/1.5 system-ui;margin:0}'
+        'main{max-width:850px;margin:auto;padding:40px 20px}section{background:white;border:1px solid #c9d7d2;'
+        'border-radius:12px;padding:20px;margin:16px 0}h2{margin:0;font-size:1.2rem}'
+        'dl{display:grid;grid-template-columns:minmax(100px,155px) minmax(0,1fr);gap:8px}'
+        'dt{font-weight:650}dd{margin:0;overflow-wrap:anywhere}a{color:#09614b}</style>'
+        f'<main><h1>{escape(fund.upper())} evidence audit</h1>{"".join(cards)}</main></html>',
+        encoding="utf-8",
+    )
+    return path

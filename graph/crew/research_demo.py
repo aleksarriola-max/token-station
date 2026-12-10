@@ -13,23 +13,34 @@ import relate
 
 from graph.crew.auditor import audit
 from graph.crew.briefer import brief
-from graph.crew.common import timestamp
-from graph.crew.live_evidence import ANNUAL_REPORT, discover_benji_report, verify_live_report
-from graph.crew.researcher import promote, read_evidence, research, task_for, verify_candidate
+from graph.crew.common import finish_run, start_run, timestamp
+from graph.crew.evidence_view import evidence_view
+from graph.crew.live_evidence import REPORTS, discover_report, verify_live_report
+from graph.crew.researcher import promote, read_evidence, record_proposal, research, task_for
 
 
-def demo(g, evidence: list[dict], reports: Path, day: date, *, model: bool = False) -> dict:
+def demo(g, evidence: list[dict], reports: Path, day: date, *, fund: str = "benji",
+         model: bool = False) -> dict:
     audit(g, day)
-    task = task_for(g, "benji", "auditor")
+    task = task_for(g, fund, "auditor")
+    candidate = next(row for row in evidence if row["fund"] == fund and row["role"] == "auditor")
     print(f"Auditor → Finding → Task {task['id']}")
     before = brief(g, reports / "before", day)
+    custody = task_for(g, fund, "custodian")
+    wrong_role_run = start_run(g, "Reviewer", {"task": custody["id"], "fixture": "wrong role"})
+    rejected = record_proposal(g, custody, wrong_role_run, candidate)
     try:
-        verify_candidate(evidence[0], "benji", "custodian", evidence)
+        promote(g, rejected, evidence, approved=True)
     except ValueError as error:
         print(f"Rejected wrong-role evidence: {error}")
+        finish_run(g, wrong_role_run)
     else:
+        finish_run(g, wrong_role_run, "failed")
         raise RuntimeError("wrong role passed verification")
-    proposal = research(g, "benji", "auditor", evidence, model=model)
+    if research(g, fund, "custodian", evidence) is not None:
+        raise RuntimeError("expected insufficient evidence for custody")
+    print("Custodian remains unknown after research.")
+    proposal = research(g, fund, "auditor", evidence, model=model)
     if proposal is None:
         raise ValueError("Researcher abstained; no proposal to promote")
     print(f"Researcher → Proposal {proposal}")
@@ -54,6 +65,7 @@ def demo(g, evidence: list[dict], reports: Path, day: date, *, model: bool = Fal
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reports", type=Path, required=True)
+    parser.add_argument("--fund", choices=REPORTS, default="benji")
     parser.add_argument("--model", action="store_true", help="Use Anthropic to propose from the evidence.")
     live = parser.add_mutually_exclusive_group()
     live.add_argument("--live-source", action="store_true", help="Fetch and verify the issuer report.")
@@ -64,7 +76,7 @@ def main() -> None:
     evidence = read_evidence(ROOT / "data/research")
     proof = None
     if args.live_source or args.discover:
-        url = discover_benji_report() if args.discover else ANNUAL_REPORT
+        url = discover_report(args.fund) if args.discover else REPORTS[args.fund]
         verified, proof = verify_live_report(url)
         evidence = [verified]
         print(f"Issuer report verified · {verified['location']} · SHA-256 {proof}")
@@ -73,13 +85,15 @@ def main() -> None:
         copyfile(ROOT / "data/tokenstation.rl", path)
         g = relate.Database(str(path))
         try:
-            row = demo(g, evidence, args.reports, date.today(), model=args.model or args.discover)
+            row = demo(g, evidence, args.reports, date.today(), fund=args.fund,
+                       model=args.model or args.discover)
             if proof:
                 g.execute(
                     "MATCH (s:Source {url:$url, date:$date}) "
                     "SET s.sha256=$hash, s.liveVerifiedAt=$now",
                     {"url": row["source"], "date": row["asOf"], "hash": proof, "now": timestamp()},
                 )
+            print(f"Evidence view {evidence_view(g, args.fund, args.reports)}")
         finally:
             g.close()
 

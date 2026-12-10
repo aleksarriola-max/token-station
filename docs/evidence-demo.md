@@ -34,10 +34,20 @@ choose a different fetch domain or promote a fact.
 
 For agent-led discovery, install `anthropic`, set `ANTHROPIC_API_KEY`, and use
 `--discover` instead of `--live-source`. Anthropic can search the SEC and
-Franklin Templeton domains. The demonstration can verify one supported issuer
-report and stops if search finds no supported result. `--model` instead uses
+Franklin Templeton domains. The demonstration can verify the BENJI annual report or the OUSG Form ADV and stops if search finds no supported result. `--model` instead uses
 Anthropic to propose from the supplied evidence. The no-key online verifier
 was tested. The keyed paths still need an end-to-end run.
+
+## Second investigation and evidence view
+
+    python graph/crew/research_demo.py --fund ousg --live-source --reports reports/ousg --approve
+
+The OUSG demo uses the adviser’s Form ADV for Ondo I LP. It reads the
+named auditor from Schedule D and keeps custody unknown because the auditor
+evidence cannot resolve the custody task. Both demo commands generate
+`evidence.html` in their reports directory. Open it to inspect the Finding,
+Task, Proposal, source, and Run, plus the reviewer’s approval or rejection
+reason. Live runs include the document hash with the promoted evidence.
 
 ## Two-minute recording
 

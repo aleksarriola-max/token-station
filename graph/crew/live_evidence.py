@@ -8,12 +8,18 @@ from urllib.parse import urldefrag
 from graph.agent import MODEL
 
 ANNUAL_REPORT = "https://www.franklintempleton.com/forms-literature/download-preview/29386-AFSOI"
+ONDO_ADV = "https://reports.adviserinfo.sec.gov/reports/ADV/325197/PDF/325197.pdf"
+REPORTS = {"benji": ANNUAL_REPORT, "ousg": ONDO_ADV}
+SEARCH_PROMPTS = {
+    "benji": "Find the issuer annual report PDF for BENJI's fiscal year ended March 31, 2026, with the signed audit opinion.",
+    "ousg": "Find the Form ADV PDF for Ondo Capital Management (CRD 325197) with Schedule D for the Ondo I LP auditor.",
+}
 MAX_BYTES = 4 * 1024 * 1024
 REPORT_HEADING = "Report of Independent Registered Public Accounting Firm"
 FUND_NAME = "Franklin OnChain U.S. Government Money Fund"
 
 
-def discover_benji_report() -> str:
+def discover_report(fund: str) -> str:
     """Use only URLs returned by the search tool, with no model-generated fetches."""
     import anthropic
 
@@ -21,23 +27,19 @@ def discover_benji_report() -> str:
         model=MODEL, max_tokens=600,
         tools=[{"type": "web_search_20250305", "name": "web_search", "max_uses": 3,
                 "allowed_domains": ["franklintempleton.com", "sec.gov"]}],
-        messages=[{"role": "user", "content": (
-            "Find the issuer-hosted complete annual report PDF for Franklin OnChain U.S. "
-            "Government Money Fund (BENJI/FOBXX) for the fiscal year ended March 31, 2026. "
-            "Find the report containing the signed independent auditor opinion."
-        )}],
+        messages=[{"role": "user", "content": SEARCH_PROMPTS[fund]}],
     )
     for block in response.content:
         if block.type != "web_search_tool_result" or not isinstance(block.content, list):
             continue
         for result in block.content:
-            if result.type == "web_search_result" and urldefrag(result.url).url == ANNUAL_REPORT:
-                return ANNUAL_REPORT
+            if result.type == "web_search_result" and urldefrag(result.url).url == REPORTS[fund]:
+                return REPORTS[fund]
     raise ValueError("search returned no issuer report supported by the live verifier")
 
 
 def fetch_report(url: str) -> bytes:
-    if url != ANNUAL_REPORT:
+    if url not in REPORTS.values():
         raise ValueError("source URL is outside the supported issuer-document adapter")
     try:
         content = subprocess.run(
@@ -75,10 +77,47 @@ def parse_report(pages) -> dict:
     }
 
 
+def parse_ondo_adv(pages: list[str]) -> dict:
+    """Check the private fund's named auditor in the dated regulatory filing."""
+    if not pages:
+        raise ValueError("Form ADV contains no pages")
+    cover = " ".join(pages[0].split())
+    if "ONDO CAPITAL MANAGEMENT LLC" not in cover or "CRD Number: 325197" not in cover:
+        raise ValueError("unexpected Form ADV adviser")
+    stamp = re.search(r"\b(\d{1,2})/(\d{1,2})/(\d{4})\s+\d{1,2}:\d{2}:\d{2} [AP]M", cover)
+    if not stamp:
+        raise ValueError("Form ADV filing date is missing")
+    from datetime import date
+
+    month, day, year = map(int, stamp.groups())
+    as_of = date(year, month, day).isoformat()
+    names = set()
+    for page in pages:
+        page = " ".join(page.split())
+        sections = re.split(r"Name of the private fund:\s*", page, flags=re.I)[1:]
+        for section in sections:
+            if not re.match(r"ONDO I LP\s+\(b\)", section, re.I):
+                continue
+            match = re.search(
+                r"\bAuditors\b.*?Name of the auditing firm:\s*(.+?)\s+\(c\)", section,
+            )
+            if match:
+                names.add(match.group(1))
+    if len(names) != 1:
+        raise ValueError("Form ADV does not identify one auditor in the Ondo I LP section")
+    return {
+        "fund": "ousg", "role": "auditor", "value": names.pop(), "as_of": as_of,
+        "published": as_of, "url": ONDO_ADV,
+        "location": "Schedule D, section 7.B.(1), Ondo I LP, question 23(b)",
+        "scope": f"Auditing firm listed in Ondo Capital Management's Form ADV dated {as_of} for Ondo I LP.",
+    }
+
+
 def verify_live_report(url: str) -> tuple[dict, str]:
     from pypdf import PdfReader
 
     content = fetch_report(url)
     reader = PdfReader(BytesIO(content))
-    evidence = parse_report(page.extract_text() for page in reader.pages)
+    pages = [page.extract_text() for page in reader.pages]
+    evidence = parse_report(pages) if url == ANNUAL_REPORT else parse_ondo_adv(pages)
     return evidence, sha256(content).hexdigest()
