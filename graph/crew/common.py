@@ -58,7 +58,7 @@ def upsert_finding(
     for url, as_of in sources:
         if not url.startswith(("https://", "http://")) or not as_of:
             raise ValueError("Finding sources require a URL and date")
-        if not g.execute("MATCH (s:Source {url:$url}) RETURN s LIMIT 1", {"url": url}).data:
+        if not g.execute("MATCH (s:Source {url:$url, date:$date}) RETURN s LIMIT 1", {"url": url, "date": as_of}).data:
             raise ValueError(f"unknown Finding source: {url}")
     result = g.execute(
         f"MATCH (n:{label} {{{key}:$subject}}), (r:Run {{id:$run, outcome:'running'}}) "
@@ -74,7 +74,7 @@ def upsert_finding(
         raise ValueError("Finding requires a known subject and an active Run")
     for url, as_of in set(sources):
         g.execute(
-            "MATCH (f:Finding {id:$id}), (s:Source {url:$url}) "
+            "MATCH (f:Finding {id:$id}), (s:Source {url:$url, date:$date}) "
             "MERGE (f)-[:USED {asOf:$date}]->(s)",
             {"id": finding, "url": url, "date": as_of},
         )
@@ -99,7 +99,7 @@ def write_claim(g, run: str, kind: str, subject: str, text: str, payload: dict,
     )
     for source in used:
         g.execute(
-            "MATCH (c:Claim {id:$id}), (s:Source {url:$url}) "
+            "MATCH (c:Claim {id:$id}), (s:Source {url:$url, date:$asOf}) "
             "MERGE (c)-[:USED {asOf:$asOf}]->(s)", {"id": claim, **source},
         )
     return claim

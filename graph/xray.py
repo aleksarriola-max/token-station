@@ -121,7 +121,7 @@ def record(g, name):
     for d in b["dependents"]:
         g.execute("MATCH (c:Claim {id:$id}), (f:Fund {id:$f}) MERGE (c)-[:ABOUT]->(f)", {"id": cid, "f": d["fund"]})
         if d.get("source"):
-            g.execute("MATCH (c:Claim {id:$id}), (s:Source {url:$u}) MERGE (c)-[:USED {asOf:$d}]->(s)", {"id": cid, "u": d["source"], "d": d["asOf"]})
+            g.execute("MATCH (c:Claim {id:$id}), (s:Source {url:$u, date:$d}) MERGE (c)-[:USED {asOf:$d}]->(s)", {"id": cid, "u": d["source"], "d": d["asOf"]})
     return b
 
 
@@ -136,7 +136,7 @@ def restore(g, saved):
         for f in json.loads(c["funds"] or "[]"):
             g.execute("MATCH (c:Claim {id:$id}), (f:Fund {id:$f}) MERGE (c)-[:ABOUT]->(f)", {"id": c["id"], "f": f})
         for u in json.loads(c["used"] or "[]"):
-            g.execute("MATCH (c:Claim {id:$id}), (s:Source {url:$u}) MERGE (c)-[:USED {asOf:$d}]->(s)", {"id": c["id"], "u": u["url"], "d": u["asOf"]})
+            g.execute("MATCH (c:Claim {id:$id}), (s:Source {url:$u, date:$d}) MERGE (c)-[:USED {asOf:$d}]->(s)", {"id": c["id"], "u": u["url"], "d": u["asOf"]})
 
 
 def saved_claims(g):

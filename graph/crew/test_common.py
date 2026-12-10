@@ -21,8 +21,10 @@ class FindingTest(unittest.TestCase):
             g = relate.Database(str(path))
             source = raw["source_url"]
             dates = []
+            runs = []
             for _ in range(2):
                 run = start_run(g, "test", raw)
+                runs.append(run)
                 finding = upsert_finding(
                     g, run, "single_source", ("Fund", "benji"), "Holdings extraction is unaudited.",
                     "low", [(source, raw["as_of"])], payload={"count": len(raw["rows"])},
@@ -34,10 +36,14 @@ class FindingTest(unittest.TestCase):
                 ).data)
             self.assertEqual(dates[0][0]["first"], dates[1][0]["first"])
             self.assertLess(dates[0][0]["last"], dates[1][0]["last"])
-            self.assertEqual(g.execute("MATCH (f:Finding) RETURN count(f) AS n").data, [{"n": 1}])
+            self.assertEqual(g.execute("MATCH (f:Finding {id:$id}) RETURN count(f) AS n",
+                                       {"id": finding}).data, [{"n": 1}])
             self.assertEqual(g.execute(
-                "MATCH (:Finding)-[:PRODUCED_BY]->(r:Run {outcome:'success'}) RETURN count(r) AS n"
+                "MATCH (:Finding {id:$id})-[:PRODUCED_BY]->(r:Run {outcome:'success'}) "
+                "WHERE r.id IN $runs RETURN count(r) AS n", {"id": finding, "runs": runs}
             ).data, [{"n": 2}])
             self.assertEqual(g.execute(
-                "MATCH (:Finding)-[:USED]->(s:Source) RETURN s.url AS url"
-            ).data, [{"url": source}])
+                "MATCH (:Finding {id:$id})-[u:USED]->(s:Source) "
+                "RETURN s.url AS url, s.date AS date, u.asOf AS asOf", {"id": finding}
+            ).data, [{"url": source, "date": raw["as_of"], "asOf": raw["as_of"]}])
+            g.close()

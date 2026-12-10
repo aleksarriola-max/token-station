@@ -70,11 +70,14 @@ def brief(g, directory: Path, day: date, *, offline: bool = True) -> Path:
                 lines.append(f"- **`{row['id']}`** " + row["text"].replace("\n", "\n  "))
                 entries.append(row["id"])
         report = "\n".join(lines) + "\n"
+        # Stale claims remain linked for historical inspection. Their sources
+        # are not evidence for the current brief.
+        current_entries = sorted(set(entries) - {row["id"] for row in stale})
         sources = set()
         for label in ("Finding", "Claim"):
             sources.update((r["url"], r["date"]) for r in g.execute(
-                f"MATCH (n:{label})-[u:USED]->(s:Source) WHERE n.id IN $ids "
-                "RETURN DISTINCT s.url AS url, u.asOf AS date", {"ids": entries},
+                f"MATCH (n:{label})-[u:USED]->(s:Source) WHERE n.id IN $ids AND s.date=u.asOf "
+                "RETURN DISTINCT s.url AS url, u.asOf AS date", {"ids": current_entries},
             ).data if r["url"] and r["date"])
         claim = write_claim(g, run, "brief", day.isoformat(), report, {"records": entries}, sorted(sources))
         for label in ("Finding", "Claim"):
