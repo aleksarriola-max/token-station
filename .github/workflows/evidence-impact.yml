@@ -19,6 +19,13 @@ jobs:
       - run: python graph/eval.py
       - run: python graph/crew/judge_packet.py --check
       - run: python -m unittest discover -s graph/crew
+      - name: Run crew tests on a store with existing history
+        run: |
+          used="$(mktemp -d)"
+          git archive HEAD | tar -x -C "$used"
+          cd "$used"
+          python graph/crew/run.py all --offline
+          python -m unittest discover -s graph/crew
       - run: python graph/test_xray.py
       - run: python graph/test_capture_metrics.py
       - run: python graph/test_change.py
@@ -35,3 +42,10 @@ jobs:
         with:
           name: token-station-evidence-audits
           path: reports/
+      - name: Build the BENJI evidence release
+        run: python graph/crew/benji_release.py reports/token-station-benji.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: token-station-benji-release
+          path: reports/token-station-benji.zip
+          if-no-files-found: error

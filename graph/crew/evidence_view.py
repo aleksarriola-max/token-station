@@ -57,6 +57,7 @@ def approval_relationships(g, fund: str, role: str, proposal: str) -> str:
         f'<ol>{items}</ol>{published}</details>'
     )
 
+
 def evidence_view(g, fund: str, directory: Path) -> Path:
     rows = g.execute(
         "MATCH (t:Task)-[:RESOLVES]->(f:Finding {subjectId:$fund}) "
@@ -76,7 +77,7 @@ def evidence_view(g, fund: str, directory: Path) -> Path:
     impacts = {r["impact"] for r in rows if r["impact"]}
     overview = []
     labels = {"auditor": "Auditor on record", "auditor_funds": "Funds linked to this auditor",
-              "auditor_effects": "Matching auditor edges",
+              "auditor_dates": "Evidence date", "auditor_effects": "Matching auditor edges",
               "auditor_finding": "Missing-auditor finding", "custodian": "Custodian on record",
               "custody_finding": "Missing-custodian finding", "bny_custody_claim": "Saved BNY Mellon custody claim"}
     for payload in sorted(impacts):
@@ -85,6 +86,9 @@ def evidence_view(g, fund: str, directory: Path) -> Path:
         retry = impact.get("after_retry")
         if retry:
             columns.append(retry)
+        withdrawal = impact.get("after_withdrawal")
+        if withdrawal:
+            columns.append(withdrawal)
         table_rows = []
         for key, label in labels.items():
             values = [", ".join(col[key]) or "None on record" if isinstance(col.get(key), list)
@@ -97,6 +101,7 @@ def evidence_view(g, fund: str, directory: Path) -> Path:
             '<th scope="col">Before</th><th scope="col">After rejection</th>'
             '<th scope="col">After approval</th>'
             + ('<th scope="col">After approval retry</th>' if retry else '')
+            + ('<th scope="col">After simulated withdrawal</th>' if withdrawal else '')
             + '</tr></thead>'
             f'<tbody>{"".join(table_rows)}</tbody></table></div></section>'
         )

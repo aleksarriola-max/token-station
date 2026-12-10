@@ -9,6 +9,9 @@ Token Station and fee and tax data from True-Cost Switcher.
 ## See what the evidence changes
 
 [Open the two-case judge walkthrough](JUDGE.md) to inspect the results in your browser.
+The [BENJI release guide](docs/evidence-demo.md#build-the-benji-release) builds
+one offline ZIP covering the rejected custody proposal, dated auditor approval,
+approval retry, and a simulated withdrawal with the reopened research task.
 
 Token Station shows the same Relate questions **before review, after rejection,
 and after approval**. The OUSG example starts with an auditor gap. A real filing

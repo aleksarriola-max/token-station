@@ -59,6 +59,25 @@ wrong-role proposal, the approved proposal, and the open custody task. The
 second command recreates the view directly from a copy of the saved database.
 It works without an API key or a network connection.
 
+## Build the BENJI release
+
+From a clean, committed checkout with Relate installed:
+
+    python graph/crew/benji_release.py reports/token-station-benji.zip
+
+Extract the ZIP and open `index.html`. The release contains the approved graph,
+a separate graph after a simulated withdrawal, both HTML decision views,
+before/after briefs, and the machine-readable impact comparison. The simulation
+removes the specific dated BENJI auditor binding on a copy and reopens the
+research task. The historical proposal stays in Relate. The issuer’s evidence
+has not been withdrawn.
+
+The build reopens both databases, checks the watched answers, and reproduces
+both HTML views byte for byte. `manifest.json` names the source revision and
+Relate version and lists the SHA-256 of each file. GitHub Actions builds the
+same package and runs the crew tests on a second checkout after the full crew
+has written to its store.
+
 ## Two-minute recording
 
 Open the [judge walkthrough](../JUDGE.md) in one tab and the terminal in
