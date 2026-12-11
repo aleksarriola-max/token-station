@@ -93,7 +93,11 @@ class ExposureTest(ReviewTest):
         with transaction(self.conn):
             for _ in range(2):
                 self.assertTrue(exposure_investigation(self.conn, self.related, save=True)["saved"])
-        self.assertEqual(exposure_investigation(self.conn, self.related)["status"], "unverified")
+        investigation = exposure_investigation(self.conn, self.related)
+        self.assertEqual(investigation["status"], "unverified")
+        holdings = next(row for row in investigation["findings"] if row["id"].startswith("superstate-ustb-holdings"))
+        self.assertEqual(holdings["reason"], "insufficient_disclosure")
+        self.assertIsNone(holdings["weight"])
         self.assertEqual(list_audits(self.conn), before)
 
     def test_submitted_disclosure_changes_comparison_only_after_approval(self):

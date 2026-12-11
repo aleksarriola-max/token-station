@@ -404,6 +404,9 @@ EVIDENCE = (
      "source": "https://docs.superstate.com/investors/tokenized-funds/ustb/income-fees-and-yield",
      "date": None, "weight": None,
      "summary": "Superstate's USTB fee and yield documentation covers fees and income."},
+    {"id": "superstate-ustb-holdings-2026-12-07", "fund": "ustb", "kind": "portfolio",
+     "source": "https://superstate.com/assets/ustb", "date": "2026-12-07", "weight": None,
+     "summary": "Superstate's dated USTB holdings table lists Treasury bills and does not report a BUIDL weight."},
 )
 
 

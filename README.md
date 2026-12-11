@@ -342,7 +342,7 @@ October baseline and records decisions only in that browser's example store.
 
 ### Investigate USTB exposure evidence
 
-In the issuer example, save a BUIDL exposure limit, compare destinations and select **Investigate USTB exposure**. Relate checks the local source summaries against the fund and evidence type. The linked Ondo portfolio concerns OUSG and the Superstate fee document does not establish a USTB position weight. The result is scoped to these checked sources.
+In the issuer example, save a BUIDL exposure limit, compare destinations and select **Investigate USTB exposure**. Relate checks the local source summaries against the fund and evidence type. The Ondo portfolio concerns OUSG. The Superstate fee document covers income and fees, and Superstate's December 7 USTB holdings table provides no explicit BUIDL weight. The result is scoped to these checked sources, and the USTB weight remains unknown.
 
 Run the native benchmark after installing the graph requirements:
 

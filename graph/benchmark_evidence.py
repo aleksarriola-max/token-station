@@ -21,7 +21,8 @@ def metadata_status(documents):
 
 
 def run(rounds, scale):
-    issuer, fees = EVIDENCE
+    documents = {document["id"]: document for document in EVIDENCE}
+    issuer, fees = documents["ondo-portfolio"], documents["superstate-fees"]
     position = dict(issuer, id="synthetic-ustb", fund="ustb", summary="USTB discloses the BUIDL position weight.")
     cases = [
         ("published corpus", EVIDENCE, "unverified"),
