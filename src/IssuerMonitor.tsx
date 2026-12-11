@@ -16,7 +16,7 @@ type ProviderCheck = {
     current: {evidence: {value: string; as_of: string; url: string}}}[]
 }
 type UstbCheck = { attempt: {at: string; status: string}; verified?: {checked_at: string; evidence: {
-  as_of: string; source: string; rows: number; buidl_weight_bps: number | null
+  as_of: string; source: string; rows: number; buidl_weight_bps: number | null; capture?: IssuerCapture
 }} }
 type Feed = { observed: { publication: Portfolio; checked_at: string; capture?: IssuerCapture }; candidates: Candidate[]; provider_documents?: Record<string, ProviderCheck>; ustb_holdings_discovery?: UstbCheck; benji_filing_discovery?: {
   status: string; last_success?: string; window_size?: number; checked_in_window?: number; documents?: Record<string, {as_of: string; accession: string; form?: string; sha256: string; url: string; reported_accountant?: {name: string; locator: string};
@@ -132,6 +132,8 @@ export function IssuerMonitor({ onAuditChange }: { onAuditChange?: () => void })
         <p><a href={ustb.verified.evidence.source}>Issuer holdings dated {ustb.verified.evidence.as_of}</a> · {ustb.verified.evidence.rows} reported rows.</p>
         <p>{ustb.verified.evidence.buidl_weight_bps == null ? 'BUIDL weight is unreported in this table.' : `The issuer table reports ${(ustb.verified.evidence.buidl_weight_bps / 100).toFixed(2)}% in BUIDL. Awaiting local evidence review.`}</p>
         <p>Last verified {displayUtc(ustb.verified.checked_at)}.</p>
+        {ustb.verified.evidence.capture && <IssuerCaptureDetails capture={ustb.verified.evidence.capture}
+          title="Latest Superstate source capture" />}
       </>}
     </details>}
     {feed?.provider_documents && <details><summary>Primary auditor documents</summary>

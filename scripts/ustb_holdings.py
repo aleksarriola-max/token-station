@@ -78,7 +78,10 @@ def fetch():
         data = response.read(8_000_001)
     if len(data) > 8_000_000:
         raise ValueError("USTB response exceeds the supported size.")
-    return extract(data.decode())
+    evidence = extract(data.decode())
+    evidence["capture"] = {"source": SOURCE, "locator": "Holdings",
+                           "body_sha256": sha256(data).hexdigest(), "body_bytes": len(data)}
+    return evidence
 
 
 def scan(state, now, observe=fetch):
@@ -87,7 +90,10 @@ def scan(state, now, observe=fetch):
         previous = state.get("verified")
         if previous and evidence["as_of"] < previous["evidence"]["as_of"]:
             raise ValueError("USTB holdings cutoff is older than the last verified observation.")
-        status = "checked" if not previous else ("unchanged" if evidence == previous["evidence"] else "changed")
+        status = "checked" if not previous else (
+            "unchanged" if evidence["table_sha256"] == previous["evidence"]["table_sha256"] else "changed")
+        if "capture" in evidence:
+            evidence = {**evidence, "capture": {**evidence["capture"], "captured_at": now}}
         state["verified"] = {"evidence": evidence, "checked_at": now}
         state["attempt"] = {"at": now, "status": status}
     except (OSError, ValueError) as error:

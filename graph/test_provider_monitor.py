@@ -15,11 +15,13 @@ class ProviderMonitorTest(unittest.TestCase):
         self.assertEqual(extract(table.replace("Treasury bill", "BlackRock BUIDL"))["buidl_weight_bps"], 250)
         state = {}
         scan_ustb(state, "first", lambda: extract(table))
-        scan_ustb(state, "repeated", lambda: extract(table))
+        capture = {"body_sha256": "a" * 64, "body_bytes": 999}
+        scan_ustb(state, "repeated", lambda: {**extract(table), "capture": capture})
         self.assertEqual(state["attempt"]["status"], "unchanged")
         scan_ustb(state, "failure", lambda: extract(table.replace("% of Fund", "Unknown column")))
         self.assertEqual(state["attempt"]["status"], "unavailable")
         self.assertEqual(state["verified"]["checked_at"], "repeated")
+        self.assertEqual(state["verified"]["evidence"]["capture"], {**capture, "captured_at": "repeated"})
 
     def test_partial_outage_and_returning_document_are_independent(self):
         state = {}
