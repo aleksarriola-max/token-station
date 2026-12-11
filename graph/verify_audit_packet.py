@@ -14,6 +14,27 @@ def verify(packet):
     revisions = payload["revisions"]
     if not revisions or audit["revisions"] != revisions[0]["sequence"]:
         raise ValueError("Audit header differs from revision history.")
+    sequences = list(range(audit["revisions"], 0, -1))
+    if [revision["sequence"] for revision in revisions] != sequences:
+        raise ValueError("Revision sequences must be complete and descending.")
+    for revision in revisions:
+        result = revision["result"]
+        if (revision["id"] != f"{audit['id']}:{revision['sequence']}" or
+                (result["origin"], result["target"], revision["persona"]) !=
+                (audit["origin"], audit["target"], audit["persona"])):
+            raise ValueError("Revision identity differs from the audit.")
+    alerts = audit.get("alerts", [])
+    if len({alert["publication"] for alert in alerts}) != len(alerts):
+        raise ValueError("Duplicate alert for a publication.")
+    for alert in alerts:
+        prior, maximum, weight = (alert[field] for field in ("prior", "maximum", "weight"))
+        if any(type(value) is not int for value in (prior, maximum, weight)) or not 0 <= prior <= maximum < weight <= 10000:
+            raise ValueError("Alert does not describe a valid exposure crossing.")
+        triggers = [revision["trigger"] for revision in revisions if revision["publication"] == alert["publication"]]
+        if not any(trigger and trigger["fund"] == audit["target"] and trigger["source"] == alert["source"]
+                   and trigger["as_of"] == alert["date"] and trigger["positions"].get(audit["origin"]) == weight
+                   for trigger in triggers):
+            raise ValueError("Alert does not match a recorded publication and its weight.")
     return {
         "pair": [audit["origin"], audit["target"]],
         "revision": revisions[0]["sequence"],

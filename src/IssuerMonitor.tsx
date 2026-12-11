@@ -79,10 +79,10 @@ export function IssuerMonitor() {
         </details>)}
       </li>)}</ul>
     </details>}
-    {feed?.benji_filing_discovery && <details><summary>BENJI regulatory filing discovery</summary>
+    {feed && <details><summary>BENJI regulatory filing discovery</summary>
       <p>{({checked: 'EDGAR index checked', unavailable: 'EDGAR check unavailable',
-        contact_not_configured: 'EDGAR contact configuration pending'} as Record<string, string>)[feed.benji_filing_discovery.status]}</p>
-      <ul>{Object.values(feed.benji_filing_discovery.documents ?? {}).sort((a, b) => b.as_of.localeCompare(a.as_of)).slice(0, 8)
+        contact_not_configured: 'EDGAR contact configuration pending'} as Record<string, string>)[feed.benji_filing_discovery?.status ?? ''] ?? 'The public feed has not reported an EDGAR discovery status.'}</p>
+      <ul>{Object.values(feed.benji_filing_discovery?.documents ?? {}).sort((a, b) => b.as_of.localeCompare(a.as_of)).slice(0, 8)
         .map(filing => <li key={filing.accession}><a href={filing.url}>Portfolio filing · {filing.as_of}</a> · Exact series verified</li>)}</ul>
     </details>}
     {browserReviews && feed?.provider_documents && <section>

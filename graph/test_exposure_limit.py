@@ -116,3 +116,8 @@ class ExposureTest(ReviewTest):
         packet["payload"]["audit"]["limitBps"] = 3500
         with self.assertRaisesRegex(ValueError, "checksum"):
             verify(packet)
+        from review import digest
+        packet["payload"]["audit"]["alerts"][0]["weight"] = 3400
+        packet["sha256"] = digest(packet["payload"])
+        with self.assertRaisesRegex(ValueError, "does not match a recorded publication"):
+            verify(packet)
