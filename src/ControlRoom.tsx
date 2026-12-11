@@ -167,6 +167,7 @@ type Investigation = {
   saved: boolean
   needs_save?: boolean
   monitor_status?: string
+  revisions?: {sequence: number; saved_at: string | null; result: {status: string; findings: {id: string}[]}}[]
   maximum: number
   submissions: {id: string; status: string; source: string; reason: string | null; locator?: string; excerpt?: string; reviewer?: string; decided_at?: string}[]
   findings: {id: string; fund: string; source: string; date: string | null; summary: string; reason: string}[]
@@ -205,6 +206,12 @@ function EvidenceInvestigation({ auditId, onEvidenceSubmitted }: { auditId: stri
       {result.monitor_status === 'unavailable' && <p>The latest USTB check is unavailable. Showing the evidence on record.</p>}
       <p>{result.needs_save ? 'Save these findings for follow-up.' : 'Investigation saved to this audit.'} Current audit limit: {result.maximum / 100}%.</p>
       {result.needs_save && <button type="button" disabled={busy} onClick={() => void investigate(true)}>Save investigation</button>}
+      {!!result.revisions?.length && <details><summary>Saved investigation history</summary>
+        <ol>{result.revisions.map(revision => <li key={revision.sequence}>
+          Revision {revision.sequence} · {revision.result.status} · {revision.result.findings.length} sources checked
+          {revision.saved_at && <> · <time dateTime={revision.saved_at}>{revision.saved_at.slice(0, 10)}</time></>}
+        </li>)}</ol>
+      </details>}
       {result.saved && <form onSubmit={async event => {
         event.preventDefault()
         const fields = Object.fromEntries(new FormData(event.currentTarget))

@@ -94,13 +94,20 @@ def verify(packet):
                     raise ValueError("Auditor withdrawal is missing its decision record.")
                 if revision["sequence"] == revisions[0]["sequence"]:
                     raise ValueError("The latest revision still uses withdrawn auditor evidence.")
+    investigation = payload["investigation"] or {}
+    evidence_revisions = investigation.get("revisions", [])
+    for sequence, revision in enumerate(evidence_revisions, 1):
+        if revision["sequence"] != sequence or digest(revision["result"]) != revision["sha256"]:
+            raise ValueError("Investigation revision sequence or fingerprint does not match.")
+    if evidence_revisions and evidence_revisions[-1]["result"] != {key: investigation[key] for key in ("status", "findings")}:
+        raise ValueError("The investigation does not match its latest saved revision.")
     return {
         "pair": [audit["origin"], audit["target"]],
         "revision": revisions[0]["sequence"],
         "alerts": len(audit.get("alerts", [])),
         "provider_findings": len(payload.get("provider_findings", [])),
         "regulatory_filings": len(schedules),
-        "evidence_reviews": len((payload["investigation"] or {}).get("submissions", [])),
+        "evidence_reviews": len(investigation.get("submissions", [])),
     }
 
 

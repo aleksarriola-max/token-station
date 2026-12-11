@@ -101,7 +101,7 @@ class ExposureTest(ReviewTest):
         self.assertEqual(list_audits(self.conn), before)
 
     def test_live_monitor_evidence_requires_explicit_save_and_preserves_approved_weights(self):
-        from review import audit_packet, compare_destinations, exposure_investigation
+        from review import audit_packet, compare_destinations, digest, exposure_investigation
 
         monitor = {"verified": {"evidence": {"fund": "ustb", "as_of": "2026-12-10",
                     "source": "https://superstate.com/assets/ustb", "buidl_weight_bps": 1250,
@@ -118,6 +118,15 @@ class ExposureTest(ReviewTest):
             outage = exposure_investigation(self.conn, self.related, save=True, monitor={"attempt": {"status": "unavailable"}})
         self.assertEqual(outage["status"], "supported")
         self.assertEqual(outage["monitor_status"], "unavailable")
+        self.assertEqual([(row["sequence"], row["result"]["status"]) for row in outage["revisions"]],
+                         [(1, "unverified"), (2, "supported")])
+        from verify_audit_packet import verify
+        packet = audit_packet(self.conn, self.related)
+        verify(packet)
+        packet["payload"]["investigation"]["revisions"][0]["result"]["status"] = "supported"
+        packet["sha256"] = digest(packet["payload"])
+        with self.assertRaisesRegex(ValueError, "Investigation revision sequence or fingerprint"):
+            verify(packet)
         ustb = next(row for row in compare_destinations(self.conn, self.related)["rows"] if row["target"] == "ustb")
         self.assertIsNone(ustb["position"])
 
