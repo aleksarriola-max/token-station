@@ -1,5 +1,7 @@
 """Compare keyword-only acceptance with Relate evidence checks on labeled cases."""
 import argparse
+import json
+import platform
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from statistics import median, quantiles
@@ -33,6 +35,7 @@ def run(rounds, scale):
     with relate.connect(":memory:") as conn:
         conn.execute("CREATE (:Fund {id:'ustb'}), (:Fund {id:'ousg'}), (:Fund {id:'buidl'})")
         timings = []
+        outcomes = []
         keyword_correct = metadata_correct = relate_correct = 0
         for label, corpus, expected in cases:
             docs = list(corpus) + distractors
@@ -46,12 +49,15 @@ def run(rounds, scale):
             metadata = metadata_status(docs)
             metadata_correct += metadata == expected
             relate_correct += actual == expected
+            outcomes.append({"case": label, "expected": expected, "keyword": keyword, "metadata": metadata, "relate": actual})
             print(f"{label}: expected={expected}, keyword={keyword}, metadata={metadata}, relate={actual}")
         print(f"Keyword {keyword_correct}/{len(cases)}; metadata {metadata_correct}/{len(cases)}; Relate {relate_correct}/{len(cases)}")
         print(f"Relate native query and evidence assembly: median {median(timings):.2f} ms, "
               f"p95 {quantiles(timings, n=20, method='inclusive')[18]:.2f} ms, {len(timings)} samples.")
         if relate_correct != len(cases) or metadata_correct != len(cases):
             raise SystemExit(1)
+        return {"cases": outcomes, "distractors": scale, "samples": len(timings),
+                "median_ms": median(timings), "p95_ms": quantiles(timings, n=20, method="inclusive")[18]}
 
 
 def benchmark_correction():
@@ -84,14 +90,23 @@ def benchmark_correction():
             print(f"Selective ingestion and revisions: {selective_ms:.2f} ms; exhaustive read-only check: {exhaustive_ms:.2f} ms.")
             if false_positives or missed or replay["revised"] or not replay["replayed"]:
                 raise SystemExit(1)
+            return {"audits": len(audits), "evaluated": len(result["evaluated"]), "revised": len(actual),
+                    "extra": false_positives, "missed": missed, "replayed": replay["replayed"],
+                    "ingest_and_revision_ms": selective_ms, "exhaustive_read_ms": exhaustive_ms}
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rounds", type=int, default=20)
     parser.add_argument("--distractors", type=int, default=1000)
+    parser.add_argument("--report", type=Path)
     args = parser.parse_args()
     if args.rounds < 1 or args.distractors < 0:
         parser.error("Use positive rounds and a nonnegative distractor count.")
-    run(args.rounds, args.distractors)
-    benchmark_correction()
+    evidence = run(args.rounds, args.distractors)
+    correction = benchmark_correction()
+    if args.report:
+        args.report.write_text(json.dumps({"engine": relate.__version__, "python": platform.python_version(),
+                                           "platform": platform.system(), "architecture": platform.machine(),
+                                           "evidence": evidence, "correction": correction}, indent=2) + "\n",
+                               encoding="utf-8")
