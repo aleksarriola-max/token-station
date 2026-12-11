@@ -20,9 +20,11 @@ export function IssuerMonitor() {
     return () => controller.abort()
   }, [])
   const pending = feed?.candidates.filter(c => c.status === 'pending') ?? []
+  const age = feed ? Date.now() - Date.parse(feed.observed.checked_at) : null
   return <section><h2>OUSG issuer monitor</h2>
     {error && <p role="alert">{error}</p>}
-    {feed && <><p>Latest successful check: {feed.observed.checked_at.slice(0,16).replace('T',' ')} UTC.
+    <p>Scheduled every 6 hours. This status tracks the Ondo portfolio separately from market data.</p>
+    {feed && <><p>{age != null && age > 8 * 3_600_000 ? 'Check overdue. ' : ''}Latest successful Ondo check: {feed.observed.checked_at.slice(0,16).replace('T',' ')} UTC.
       {' '}<a href={feed.observed.publication.source}>Issuer portfolio dated {feed.observed.publication.as_of}</a>.</p>
       <p>{pending.length} pending issuer {pending.length === 1 ? 'publication' : 'publications'}</p>
       {pending.map(candidate => <article key={candidate.id}><h3>Portfolio dated {candidate.publication.as_of}</h3>

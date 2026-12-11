@@ -1,4 +1,4 @@
-import { issuerExample, replay, browserReviews, reviewRequest } from './reviewFetch'
+import { demoRun, issuerExample, replay, browserReviews, reviewRequest } from './reviewFetch'
 import { ControlRoom, EvidenceList, type Evidence } from './ControlRoom'
 import { SharedVault } from './SharedVault'
 import { pickAudit } from './controlRoom'
@@ -190,7 +190,7 @@ const seenKey = issuerExample ? 'token-station.issuer-reviewed' : replay ? 'toke
 
 function loadReviewed(): Record<string, number> {
   try {
-    const value = JSON.parse(localStorage.getItem(seenKey) ?? '{}')
+    const value = JSON.parse(localStorage.getItem(replay && demoRun ? seenKey + demoRun : seenKey) ?? '{}')
     return value && typeof value === 'object' && !Array.isArray(value) ? value : {}
   } catch {
     return {}
@@ -317,7 +317,7 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
     const id = latest.id.split(':')[0]
     const next = { ...reviewed, [id]: latest.sequence }
     setReviewed(next)
-    try { localStorage.setItem(seenKey, JSON.stringify(next)) } catch { /* session state still works */ }
+    try { localStorage.setItem(replay && demoRun ? seenKey + demoRun : seenKey, JSON.stringify(next)) } catch { /* session state still works */ }
   }
   const selected = pickAudit(saved, activeId)
   const T = audit?.target.toUpperCase() ?? '', O = audit?.origin.toUpperCase() ?? ''
@@ -339,10 +339,15 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
       <p className="cr-muted">Check whether a proposed switch changes your custody exposure, watch it against each approved publication, then price the move.
         {browserReviews && ' Audits are saved in this browser on this device.'}</p>
     </header>
-    {replay ? <section className="audit-bar"><h2>{issuerExample ? 'Issuer approval example' : 'Historical OUSG review'}</h2>
+    {replay ? <section className="audit-bar"><h2>{issuerExample ? 'Historical issuer approval example' : 'Historical OUSG review'}</h2>
       <p className="cr-muted">This example has its own review history. Only portfolio holdings are replayed; other evidence uses the shipped snapshot.{issuerExample && ' Decisions here affect only this example on your device.'}</p>
-      <div className="audit-actions"><button disabled={busy} onClick={() => void historical(false)}>Open example audits</button>
-      {issuerExample ? <button disabled={busy || !saved.length} onClick={() => void detectExample()}>Detect issuer publication</button>
+      <div className="audit-actions"><button type="button" className="quiet" disabled={busy} onClick={() => {
+        const url = new URL(location.href)
+        url.searchParams.set('demoRun', crypto.randomUUID())
+        location.assign(url.href)
+      }}>Restart example</button>
+      <button disabled={busy} onClick={() => void historical(false)}>Open example audits</button>
+      {issuerExample ? <button disabled={busy || !saved.length} onClick={() => void detectExample()}>Detect December 9 issuer publication</button>
         : <button disabled={busy || !saved.length} onClick={() => void historical(true)}>Apply December 9 OUSG publication</button>}
       <a href="/#/switch">Return to personal audits</a></div>
     </section> : <div className="audit-bar"><IssuerMonitor /><a href="?example=ousg#/switch">Try the historical OUSG change</a></div>}

@@ -127,6 +127,7 @@ function Destinations({ item }: { item: ControlAudit }) {
             {row.position && <> · <a href={row.position.source}>{row.position.date}</a></>}</span>
           <span className={row.access.status === 'matched' ? 'cr-ok' : 'cr-gap'}>
             {row.access.status === 'matched' ? 'Documented profile match' : 'Needs issuer eligibility terms for this profile'}</span>
+          {row.target === 'ustb' && w == null && <EvidenceInvestigation />}
           <details><summary>Evidence</summary>
             <h4>Investor eligibility</h4><EvidenceList rows={row.access.evidence} />
             <h4>Entry minimum</h4><EvidenceList rows={row.minimums} />
@@ -137,3 +138,46 @@ function Destinations({ item }: { item: ControlAudit }) {
     </>}
   </details>
 }
+
+type Investigation = {
+  status: string
+  findings: {id: string; fund: string; source: string; date: string | null; summary: string; reason: string}[]
+}
+
+/** Main's USTB evidence investigation, unchanged, shown in the USTB row when its weight is unverified. */
+function EvidenceInvestigation() {
+  const [result, setResult] = useState<Investigation>()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function investigate() {
+    setBusy(true)
+    setError('')
+    try {
+      setResult(await reviewRequest<Investigation>('/api/investigate'))
+    } catch (err) { setError(String(err)) }
+    finally { setBusy(false) }
+  }
+  const reasons: Record<string, string> = {
+    different_fund: 'Different fund',
+    wrong_document_type: 'Document does not disclose portfolio holdings',
+    insufficient_disclosure: 'Missing a dated position weight',
+    supports_weight: 'Supports the position weight',
+  }
+  return <div>
+    <button type="button" disabled={busy} onClick={() => void investigate()}>
+      {busy ? 'Checking local evidence…' : 'Investigate USTB exposure'}
+    </button>
+    {error && <p role="alert">{error}</p>}
+    {result && <section><h5>USTB / BUIDL evidence investigation</h5>
+      <p role="status">{result.status === 'conflict'
+        ? 'Sources disagree about the BUIDL weight at the same portfolio cutoff.'
+        : result.status === 'supported' ? 'A dated USTB disclosure supports the BUIDL weight.'
+        : 'Exposure remains unverified in the checked sources. A dated USTB portfolio disclosure reporting BUIDL weight is needed.'}</p>
+      <ul>{result.findings.map(doc => <li key={doc.id}>
+        <strong>{doc.fund.toUpperCase()} · {reasons[doc.reason]}</strong>
+        <p>{doc.summary} <a href={doc.source}>{doc.date ?? 'View issuer document'}</a></p>
+      </li>)}</ul>
+    </section>}
+  </div>
+}
+

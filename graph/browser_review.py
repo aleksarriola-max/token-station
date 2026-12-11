@@ -32,7 +32,9 @@ def dispatch(method, path, args):
     if path == "/api/publications/check" and method == "POST":
         return review.sync_publications(conn, review.curated_publications(args["positions"]) + args.get("approved", []))
     if ousgReplay and method == "POST" and path == "/example/detect":
-        pub = review.validate(args)
+        review.LINKS = Path("/home/pyodide/positions.json")
+        pub = next(p for p in review.curated_publications()
+                   if p["fund"] == "ousg" and p["as_of"] == "2026-12-09")
         if pub["fund"] != "ousg" or pub["source"] != "https://ondo.finance/ousg":
             raise ValueError("Expected official OUSG publication.")
         rows = ["fund,as_of,underlying,weight_percent"]
@@ -58,6 +60,8 @@ def dispatch(method, path, args):
         return {"id": key, "revisions": history(conn, key)}
     if path == "/api/exposure-limit" and method == "POST":
         return review.set_limit(conn, args["audit"], args["bps"])
+    if path == "/api/investigate" and method == "GET":
+        return review.investigate_exposure(conn, "ustb")
     if path == "/api/destinations" and method == "GET":
         return review.compare_destinations(conn, args["audit"])
     if path == "/api/fees" and method == "GET":

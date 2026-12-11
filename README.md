@@ -11,8 +11,8 @@ Token Station and fee and tax data from True-Cost Switcher.
 [Open the integrated app](https://token-station.aleksarriola.workers.dev/#/switch) or [try issuer approval in a private example](https://token-station.aleksarriola.workers.dev/?example=issuer#/switch). Relate saves audits on this device. No account or API key is required.
 
 1. Open the example audits. For BUIDL → OUSG, enter **32** for maximum exposure and save.
-2. Select **Detect issuer publication**. Enter a reviewer and rationale, accept the publication and record the decision.
-3. Inspect the review queue. The October baseline of 31.70% crossed the limit at 33.41% in the December 9 observation. BENJI → USTB keeps its original revision. The example reads the latest issuer observation, so later weights may differ.
+2. Select **Detect December 9 issuer publication**. Enter a reviewer and rationale, accept the publication and record the decision.
+3. Inspect the review queue. The October baseline of 31.70% crossed the limit at 33.41% in the December 9 observation. BENJI → USTB keeps its original revision. Use **Restart example** to start a fresh historical replay. The personal audit screen shows the separately scheduled Ondo monitor.
 
 ## See what the evidence changes
 
@@ -339,3 +339,13 @@ each browser consumes approved publications and recomputes affected audits.
 A correction at the same cutoff identifies the publication it replaces.
 The private issuer example uses the live monitor observation against an
 October baseline and records decisions only in that browser's example store.
+
+### Investigate USTB exposure evidence
+
+In the issuer example, save a BUIDL exposure limit, compare destinations and select **Investigate USTB exposure**. Relate checks the local source summaries against the fund and evidence type. The linked Ondo portfolio concerns OUSG and the Superstate fee document does not establish a USTB position weight. The result is scoped to these checked sources.
+
+Run the native benchmark after installing the graph requirements:
+
+    python graph/benchmark_evidence.py --rounds 20 --distractors 1000
+
+It compares a simple BUIDL keyword match with the same Relate classification query used in the app. The six labeled cases combine the shipped corpus with synthetic controls. Timings cover query execution and evidence assembly in native Python, and depend on the machine.

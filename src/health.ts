@@ -15,6 +15,8 @@ export function freshness(h: Health, now: Date): Freshness {
   const facts = h.latestFactAt ? ` Facts last checked ${day(h.latestFactAt)}.` : ''
   if (h.lastRun && h.lastRun.ok === 0)
     return { level: 'warn', text: `The last daily refresh (${day(h.lastRun.ran_at)}) failed, so sizes, yields and holder counts may be out of date.${facts}` }
+  if (h.lastRun?.error && /^(?:partial: )?(?:Error: )?Blockscout [\s\S]*429/.test(h.lastRun.error) && !h.lastRun.error.split(';').some(part => !/Blockscout .*429/.test(part)))
+    return { level: 'warn', text: `Market refresh ${day(h.lastRun.ran_at)}: Blockscout rate-limited holder counts. See each source for its last successful update.${facts}` }
   if (h.lastRun && h.lastRun.ok === 1 && h.lastRun.error)
     return { level: 'warn', text: `The ${day(h.lastRun.ran_at)} refresh was partial: ${h.lastRun.error.replace(/^partial: /, '').replace(/Error: /g, '')}.${facts}` }
   if (!h.latestMetricAt)
