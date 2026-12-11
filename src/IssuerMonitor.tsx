@@ -19,6 +19,11 @@ type Feed = { observed: { publication: Portfolio; checked_at: string }; candidat
     portfolio_schedule?: {rows: number; incomplete_rows: number; categories: {name: string; rows: number; reported_value_usd: string}[]}} >
 }; attempts?: {at: string; status: string; cutoff: string | null}[] }
 
+function displayUtc(value: string) {
+  const instant = Date.parse(value)
+  return Number.isFinite(instant) ? `${new Date(instant).toISOString().slice(0, 16).replace('T', ' ')} UTC` : 'Time unavailable'
+}
+
 export function IssuerMonitor({ onAuditChange }: { onAuditChange?: () => void }) {
   const [feed, setFeed] = useState<Feed>()
   const [error, setError] = useState('')
@@ -75,11 +80,11 @@ export function IssuerMonitor({ onAuditChange }: { onAuditChange?: () => void })
   return <section><h2>OUSG issuer monitor</h2>
     {error && <p role="alert">{error}</p>}
     <p>Scheduled every 6 hours. This status tracks the Ondo portfolio separately from market data.</p>
-    {feed && <><p>{age != null && age > 8 * 3_600_000 ? 'Check overdue. ' : ''}Latest successful Ondo check: {feed.observed.checked_at.slice(0,16).replace('T',' ')} UTC.
+    {feed && <><p>{age != null && age > 8 * 3_600_000 ? 'Check overdue. ' : ''}Latest successful Ondo check: {displayUtc(feed.observed.checked_at)}.
       {' '}<a href={feed.observed.publication.source}>Issuer portfolio dated {feed.observed.publication.as_of}</a>.</p>
       {feed.attempts?.length ? <details><summary>Recent Ondo checks</summary>
         <ul>{feed.attempts.slice(-8).reverse().map(attempt => <li key={attempt.at}>
-          {attempt.at.slice(0, 16).replace('T', ' ')} UTC · {({
+          {displayUtc(attempt.at)} · {({
             source_failed: 'Source check failed', new_pending: 'New publication pending', pending_review: 'Awaiting review',
             no_change: 'No new publication', approve: 'Publication approved', reject: 'Publication rejected',
           } as Record<string, string>)[attempt.status] ?? attempt.status}
@@ -106,10 +111,10 @@ export function IssuerMonitor({ onAuditChange }: { onAuditChange?: () => void })
         {source.attempts.at(-1)?.status === 'verification_failed' && <p>Latest check failed.</p>}
         {source.verified && <p>{source.verified.evidence.value} · {source.verified.evidence.as_of} ·
           {' '}<a href={source.verified.evidence.url}>{source.verified.evidence.location}</a>
-          {' '}· Verified {source.verified.checked_at.slice(0,16).replace('T',' ')} UTC
+          {' '}· Verified {displayUtc(source.verified.checked_at)}
           {source.attempts.at(-1)?.status === 'document_changed' && ' · Document fingerprint changed'}</p>}
         {source.changes?.map(change => <details key={change.id}>
-          <summary>Auditor evidence change pending review · {change.at.slice(0, 10)}</summary>
+          <summary>Auditor evidence change pending review · {displayUtc(change.at)}</summary>
           <p>{change.previous.evidence.value} ({change.previous.evidence.as_of}) → {change.current.evidence.value} ({change.current.evidence.as_of})</p>
           <p>Fields changed · {change.changed.join(', ')}. <a href={change.current.evidence.url}>Check issuer document</a></p>
         </details>)}
@@ -118,6 +123,7 @@ export function IssuerMonitor({ onAuditChange }: { onAuditChange?: () => void })
     {feed && <details><summary>BENJI regulatory filing discovery</summary>
       <p>{({checked: 'EDGAR index checked', partial: 'EDGAR check incomplete', unavailable: 'EDGAR check unavailable',
         contact_not_configured: 'EDGAR contact configuration pending'} as Record<string, string>)[feed.benji_filing_discovery?.status ?? ''] ?? 'The public feed has not reported an EDGAR discovery status.'}</p>
+      {feed.benji_filing_discovery?.last_success && <p>Last successful EDGAR check: {displayUtc(feed.benji_filing_discovery.last_success)}.</p>}
       {feed.benji_filing_discovery?.window_size != null && <p>
         Reviewed {feed.benji_filing_discovery.checked_in_window ?? 0} of {feed.benji_filing_discovery.window_size} recent filings.
       </p>}
