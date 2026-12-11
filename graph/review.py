@@ -459,12 +459,25 @@ def sync_provider_findings(conn, documents):
     """Keep issuer corrections as local findings, separate from accepted fund facts."""
     hosts = {"benji": "www.franklintempleton.com", "ousg": "reports.adviserinfo.sec.gov"}
     for fund, host in hosts.items():
-        for item in documents.get(fund, {}).get("changes", []):
+        source = documents.get(fund, {})
+        candidates = list(source.get("changes", []))
+        verified = source.get("verified")
+        if verified:
+            evidence = verified["evidence"]
+            known = read(conn, """
+                MATCH (:Fund {id:$fund})-[r:AUDITED_BY]->(a:Auditor)
+                WHERE r.status='confirmed' AND a.name=$name AND r.asOf=$date
+                RETURN a.name AS name
+                """, fund=fund, name=evidence["value"], date=evidence["as_of"])
+            if not known and not any(item["id"] == verified["sha256"] for item in candidates):
+                candidates.append({"id": verified["sha256"], "previous": None, "current": verified,
+                                   "changed": ["audit_evidence_gap"], "at": verified["checked_at"]})
+        for item in candidates:
             evidence = item["current"]["evidence"]
-            previous = item["previous"]["evidence"]
+            previous = item["previous"]
             if any(row["fund"] != fund or row["role"] != "auditor" or
                    urlsplit(row["url"]).scheme != "https" or urlsplit(row["url"]).netloc != host
-                   for row in (evidence, previous)):
+                   for row in ([evidence, previous["evidence"]] if previous else [evidence])):
                 raise ValueError("Provider change does not match the expected issuer, fund and role.")
             key = digest([fund, item["id"]])
             read(conn, """

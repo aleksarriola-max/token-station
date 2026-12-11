@@ -67,3 +67,21 @@ class ProviderMonitorTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "expected issuer, fund and role"):
             with transaction(conn):
                 sync_provider_findings(conn, docs)
+
+    def test_verified_report_creates_one_gap_finding_without_claiming_approval(self):
+        from test_review import ReviewTest
+        from review import provider_findings, sync_provider_findings, transaction
+        case = ReviewTest()
+        self.addCleanup(case.doCleanups)
+        case.setUp()
+        conn = case.conn
+        docs = {"benji": {"verified": {"sha256": "fixture-report", "checked_at": "2026-12-11",
+                "evidence": {"fund": "benji", "role": "auditor", "url": REPORTS["benji"],
+                             "value": "Fixture auditor", "as_of": "2026-03-31"}}}}
+        with transaction(conn):
+            sync_provider_findings(conn, docs)
+            sync_provider_findings(conn, docs)
+        finding, = provider_findings(conn)
+        self.assertEqual(finding["status"], "pending")
+        self.assertIsNone(finding["evidence"]["previous"])
+        self.assertEqual(finding["evidence"]["changed"], ["audit_evidence_gap"])
