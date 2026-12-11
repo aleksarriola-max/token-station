@@ -29,6 +29,11 @@ class Connection:
 
 def dispatch(method, path, args):
     conn = Connection()
+    if path == "/api/issuer-impact" and method == "GET" and not ousgReplay:
+        publication = review.validate(args["publication"])
+        if publication["fund"] != "ousg":
+            raise ValueError("Expected an OUSG issuer publication.")
+        return {"audits": review.publication_impact(conn, publication)}
     if path == "/api/regulatory-schedule/approve" and method == "POST":
         return review.approve_regulatory_schedule(conn, args["filing"], args["reviewer"], args["reason"], args.get("checked"), args.get("replaces"))
     if path == "/api/provider-findings/sync" and method == "POST":

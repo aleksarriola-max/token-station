@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import { browserReviews, reviewRequest } from './reviewFetch'
+import { PERSONAS, type Persona } from './api'
 
 type Finding = {id: string; fund: string; status: string; reason: string | null; reviewed_at: string | null; approved_by?: string; approval_reason?: string; withdrawn_by?: string; withdrawal_reason?: string;
   evidence: {previous: {evidence: {value: string}} | null; current: {evidence: {value: string; url: string; as_of?: string}}}}
 
 type Portfolio = { as_of: string; source: string; positions: Record<string, number> }
 type Candidate = { id: string; publication: Portfolio; prior: Portfolio; status: string }
+type AffectedAudit = { id: string; origin: string; target: string; persona: Persona }
 type ProviderCheck = {
   verified?: {evidence: {value: string; url: string; location: string; as_of: string}; checked_at: string; sha256: string}
   attempts: {at: string; status: string}[]
@@ -22,6 +24,16 @@ export function IssuerMonitor({ onAuditChange }: { onAuditChange?: () => void })
   const [error, setError] = useState('')
   const [findings, setFindings] = useState<Finding[]>()
   const [scheduleMessages, setScheduleMessages] = useState<Record<string, string>>({})
+  const [impacts, setImpacts] = useState<Record<string, {audits: AffectedAudit[]} | {message: string}>>({})
+  async function previewImpact(id: string) {
+    setImpacts(previous => ({...previous, [id]: {message: 'Checking saved audits…'}}))
+    try {
+      const impact = await reviewRequest<{audits: AffectedAudit[]}>('/api/issuer-impact?id=' + encodeURIComponent(id))
+      setImpacts(previous => ({...previous, [id]: impact}))
+    } catch (error) {
+      setImpacts(previous => ({...previous, [id]: {message: String(error)}}))
+    }
+  }
   async function approveSchedule(accession: string, checksum: string, fields: FormData) {
     try {
       const result = await reviewRequest<{revised: string[]; replayed: boolean}>('/api/regulatory-schedule/approve', {
@@ -75,12 +87,19 @@ export function IssuerMonitor({ onAuditChange }: { onAuditChange?: () => void })
         </li>)}</ul>
       </details> : null}
       <p>{pending.length} pending issuer {pending.length === 1 ? 'publication' : 'publications'}</p>
-      {pending.map(candidate => <article key={candidate.id}><h3>Portfolio dated {candidate.publication.as_of}</h3>
+      {pending.map(candidate => {
+        const impact = impacts[candidate.id]
+        return <article key={candidate.id}><h3>Portfolio dated {candidate.publication.as_of}</h3>
         <ul>{Object.entries(candidate.publication.positions).map(([fund,bps]) =>
           <li key={fund}>{fund.toUpperCase()}: {candidate.prior.positions[fund] === undefined ? 'Unknown' : (candidate.prior.positions[fund]/100).toFixed(2)+'%'} → {(bps/100).toFixed(2)}%</li>)}</ul>
         <p>Candidate fingerprint: <code>{candidate.id}</code></p>
+        {browserReviews && <button type="button" onClick={() => void previewImpact(candidate.id)}>Preview impact on my audits</button>}
+        {impact && ('message' in impact ? <p role="status">{impact.message}</p> : <>
+          <p role="status">{impact.audits.length ? 'Audits Relate would recheck on approval' : 'No saved audits would be rechecked.'}</p>
+          <ul>{impact.audits.map(audit => <li key={audit.id}>{audit.origin.toUpperCase()} → {audit.target.toUpperCase()} · {PERSONAS.find(persona => persona.id === audit.persona)?.label ?? audit.persona}</li>)}</ul>
+        </>)}
         <a href="https://github.com/aleksarriola-max/token-station/actions/workflows/ousg-monitor.yml">Owner review: run workflow on main with the fingerprint and rationale</a>
-      </article>)}</>}
+      </article>})}</>}
     {feed?.provider_documents && <details><summary>Primary auditor documents</summary>
       <ul>{Object.entries(feed.provider_documents).map(([fund, source]) => <li key={fund}>
         <strong>{fund.toUpperCase()} auditor disclosure</strong>

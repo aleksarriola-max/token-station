@@ -55,6 +55,12 @@ self.onmessage = ({data}) => {
       const write = data.method === 'POST'
       let args = data.args
       let issuerFeedUnavailable = false
+      if (data.path === '/api/issuer-impact' && !replay) {
+        const feed = await (await resource('/api/issuer/ousg')).json()
+        const candidate = feed.schema === 1 && feed.candidates?.find(item => item.id === args.id && item.status === 'pending')
+        if (!candidate) throw new Error('This publication is no longer pending. Refresh the issuer view.')
+        args = { publication: candidate.publication }
+      }
       if (data.path === '/api/publications/check') {
         const response = await fetch('/review-runtime/positions.json', { cache: 'no-store' })
         if (!response.ok) throw new Error('Reviewed publications could not be downloaded.')
