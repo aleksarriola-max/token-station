@@ -127,6 +127,60 @@ def benchmark_correction():
                     "exhaustive_read_ms": exhaustive_ms, "read_samples_per_mode": len(samples["selected"])}
 
 
+def benchmark_correction_writes():
+    """Apply the same correction to identical stores, varying only audit selection."""
+    from itertools import permutations, product
+    from shutil import copyfile
+    from unittest.mock import patch
+
+    from review import digest, list_audits
+    from switch_audit import FUNDS, PERSONAS
+
+    with TemporaryDirectory() as directory:
+        seed = Path(directory) / "seed.rl"
+        initialize(seed, bootstrap_latest=False)
+        with relate.connect(str(seed)) as conn:
+            with transaction(conn):
+                for pair, persona in product(permutations(FUNDS, 2), PERSONAS):
+                    record(conn, *pair, persona)
+                latest = next(p for p in curated_publications()
+                              if p["fund"] == "ousg" and p["as_of"] == "2026-12-09")
+                first = apply_on(conn, latest)
+                all_audits = list_audits(conn)
+            conn.flush()
+
+        correction = {**latest, "supersedes": first["publication"],
+                      "positions": {**latest["positions"], "buidl": 3300}}
+        samples = {"selected": [], "exhaustive": []}
+        expected = None
+        for iteration in range(6):
+            modes = ("selected", "exhaustive") if iteration % 2 == 0 else ("exhaustive", "selected")
+            for mode in modes:
+                path = Path(directory) / f"{iteration}-{mode}.rl"
+                copyfile(seed, path)
+                with relate.connect(str(path)) as conn:
+                    started = perf_counter()
+                    with transaction(conn):
+                        if mode == "exhaustive":
+                            with patch("review.publication_impact", return_value=all_audits):
+                                result = apply_on(conn, correction)
+                        else:
+                            result = apply_on(conn, correction)
+                    conn.flush()
+                    samples[mode].append((perf_counter() - started) * 1000)
+                    saved = {audit["id"]: history(conn, audit["id"])[0]["result"] for audit in all_audits}
+                outcome = (sorted(result["revised"]), digest(saved))
+                if expected is None:
+                    expected = outcome
+                elif outcome != expected:
+                    raise ValueError("Selected and exhaustive writes produced different audit outcomes")
+        print(f"Correction with commit and flush: selected {median(samples['selected']):.2f} ms, "
+              f"exhaustive {median(samples['exhaustive']):.2f} ms (6 runs each).")
+        return {"selected_median_ms": median(samples["selected"]),
+                "exhaustive_median_ms": median(samples["exhaustive"]),
+                "samples_ms": samples, "revised": len(expected[0]), "final_state_sha256": expected[1]}
+
+
 def benchmark_provider_lifecycle():
     from itertools import permutations, product
     from switch_audit import FUNDS, PERSONAS
@@ -183,9 +237,11 @@ if __name__ == "__main__":
         parser.error("Use positive rounds and a nonnegative distractor count.")
     evidence = run(args.rounds, args.distractors)
     correction = benchmark_correction()
+    correction_writes = benchmark_correction_writes()
     lifecycle = benchmark_provider_lifecycle()
     if args.report:
         args.report.write_text(json.dumps({"engine": relate.__version__, "python": platform.python_version(),
                                            "platform": platform.system(), "architecture": platform.machine(),
-                                           "evidence": evidence, "correction": correction, "provider_lifecycle": lifecycle}, indent=2) + "\n",
+                                           "evidence": evidence, "correction": correction, "correction_writes": correction_writes,
+                                           "provider_lifecycle": lifecycle}, indent=2) + "\n",
                                encoding="utf-8")
