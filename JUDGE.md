@@ -41,7 +41,7 @@ These are recorded outputs from isolated copies of the committed Relate database
 ## Reproduce either investigation
 
 ```sh
-git clone --branch relate-cypher --single-branch https://github.com/aleksarriola-max/token-station.git
+git clone --branch main --single-branch https://github.com/aleksarriola-max/token-station.git
 cd token-station
 python3 -m venv .venv
 . .venv/bin/activate
