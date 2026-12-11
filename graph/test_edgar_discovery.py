@@ -103,3 +103,16 @@ class EdgarDiscoveryTest(unittest.TestCase):
         self.assertEqual(verify_document(observed)["reported_accountant"]["name"], "Example LLP")
         ambiguous = observed.replace(b"</indpPubAccountant>", b"<name>Another LLP</name></indpPubAccountant>")
         self.assertNotIn("reported_accountant", verify_document(ambiguous))
+
+    def test_schedule_keeps_missing_values_out_of_reported_totals(self):
+        def row(category, value):
+            return (f"<scheduleOfPortfolioSecuritiesInfo><investmentCategory>{category}</investmentCategory>"
+                    f"<includingValueOfAnySponsorSupport>{value}</includingValueOfAnySponsorSupport>"
+                    "</scheduleOfPortfolioSecuritiesInfo>").encode()
+
+        rows = row("Treasury", "1.25") + row("Treasury", "2.75") + row("Repo", "")
+        filing = document().replace(b"</formData>", rows + b"</formData>")
+        schedule = verify_document(filing)["portfolio_schedule"]
+        self.assertEqual(schedule["rows"], 3)
+        self.assertEqual(schedule["incomplete_rows"], 1)
+        self.assertEqual(schedule["categories"], [{"name": "Treasury", "rows": 2, "reported_value_usd": "4.00"}])

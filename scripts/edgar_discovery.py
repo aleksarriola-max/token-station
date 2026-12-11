@@ -5,6 +5,7 @@ import json
 import re
 import xml.etree.ElementTree as ET
 from datetime import date
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from time import sleep
 from urllib.error import HTTPError
@@ -12,7 +13,7 @@ from urllib.request import Request, urlopen
 
 INDEX = "https://data.sec.gov/submissions/CIK0001786958.json"
 SERIES = "S000067043"
-EXTRACTION_VERSION = 2
+EXTRACTION_VERSION = 3
 FUND_NAME = "Franklin OnChain U.S. Government Money Fund"
 
 
@@ -44,6 +45,29 @@ def verify_document(content):
     if len(accountants) == 1 and (accountants[0].text or "").strip():
         record["reported_accountant"] = {"name": accountants[0].text.strip(),
                                          "locator": "formData/seriesLevelInfo/indpPubAccountant/name"}
+    schedule = root.findall("./{*}formData/{*}scheduleOfPortfolioSecuritiesInfo")
+    if schedule:
+        categories = {}
+        incomplete = 0
+        for row in schedule:
+            category = row.findtext("./{*}investmentCategory", "").strip()
+            raw_value = row.findtext("./{*}includingValueOfAnySponsorSupport", "").strip()
+            try:
+                value = Decimal(raw_value)
+            except InvalidOperation:
+                incomplete += 1
+                continue
+            if not category or not value.is_finite() or value < 0 or value > Decimal("1000000000000000"):
+                incomplete += 1
+                continue
+            count, total = categories.get(category, (0, Decimal(0)))
+            categories[category] = (count + 1, total + value)
+        record["portfolio_schedule"] = {
+            "rows": len(schedule), "incomplete_rows": incomplete,
+            "value_field": "includingValueOfAnySponsorSupport",
+            "categories": [{"name": name, "rows": count, "reported_value_usd": format(total, "f")}
+                           for name, (count, total) in sorted(categories.items())],
+        }
     return record
 
 

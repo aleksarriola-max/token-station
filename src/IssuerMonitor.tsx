@@ -13,7 +13,8 @@ type ProviderCheck = {
     current: {evidence: {value: string; as_of: string; url: string}}}[]
 }
 type Feed = { observed: { publication: Portfolio; checked_at: string }; candidates: Candidate[]; provider_documents?: Record<string, ProviderCheck>; benji_filing_discovery?: {
-  status: string; last_success?: string; window_size?: number; checked_in_window?: number; documents?: Record<string, {as_of: string; accession: string; url: string; reported_accountant?: {name: string; locator: string}}>
+  status: string; last_success?: string; window_size?: number; checked_in_window?: number; documents?: Record<string, {as_of: string; accession: string; url: string; reported_accountant?: {name: string; locator: string};
+    portfolio_schedule?: {rows: number; incomplete_rows: number; categories: {name: string; rows: number; reported_value_usd: string}[]}} >
 }; attempts?: {at: string; status: string; cutoff: string | null}[] }
 
 export function IssuerMonitor({ onAuditChange }: { onAuditChange?: () => void }) {
@@ -91,6 +92,13 @@ export function IssuerMonitor({ onAuditChange }: { onAuditChange?: () => void })
         .map(filing => <li key={filing.accession}><a href={filing.url}>Portfolio filing · {filing.as_of}</a> · Exact series verified
           {filing.reported_accountant && <p>Reported public accountant · {filing.reported_accountant.name}
             {' '}· <code>{filing.reported_accountant.locator}</code></p>}
+          {filing.portfolio_schedule && <details>
+            <summary>Reported portfolio schedule · {filing.portfolio_schedule.rows} rows</summary>
+            <p>Reported values in USD, including sponsor support.</p>
+            {filing.portfolio_schedule.incomplete_rows > 0 && <p>{filing.portfolio_schedule.incomplete_rows} incomplete rows excluded.</p>}
+            <ul>{filing.portfolio_schedule.categories.map(category => <li key={category.name}>{category.name} · {category.rows} rows ·
+              {' '}{new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD'}).format(Number(category.reported_value_usd))}</li>)}</ul>
+          </details>}
         </li>)}</ul>
     </details>}
     {browserReviews && feed?.provider_documents && <section>
