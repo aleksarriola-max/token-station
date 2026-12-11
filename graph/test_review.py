@@ -7,7 +7,7 @@ from unittest.mock import patch
 import relate
 
 from dependencies import LINKS
-from review import apply_on, history, initialize, read, record, transaction
+from review import apply_on, curated_publications, history, initialize, list_audits, read, record, set_limit, sync_publications, transaction
 
 PERSONA = "us_qualified_purchaser"
 
@@ -31,6 +31,32 @@ class ReviewTest(unittest.TestCase):
     def accept(self, pub):
         with transaction(self.conn):
             return apply_on(self.conn, pub)
+
+    def test_issuer_feed_sync_only_applies_approved_publications(self):
+        from scripts.ousg_monitor import fingerprint, update
+
+        feed = {"approved": [], "candidates": []}
+        candidate = {**publication("2026-12-09"), "as_of": "2026-12-10", "positions": {"buidl": 3344}}
+        with transaction(self.conn):
+            set_limit(self.conn, self.related, 3200)
+            sync_publications(self.conn, curated_publications())
+        baseline = list_audits(self.conn)
+        update(feed, candidate, "scan")
+        with transaction(self.conn):
+            pending = sync_publications(self.conn, curated_publications() + feed["approved"])
+        self.assertEqual(pending["changes"], [])
+        self.assertEqual(pending["audits"], baseline)
+        update(feed, candidate, "private test approval", "approve", fingerprint(candidate), "QA", "Test feed synchronization")
+        with transaction(self.conn):
+            approved = sync_publications(self.conn, curated_publications() + feed["approved"])
+            repeated = sync_publications(self.conn, curated_publications() + feed["approved"])
+        self.assertEqual([change["revised"] for change in approved["changes"]], [[self.related]])
+        self.assertEqual(repeated["changes"], [])
+        self.assertEqual(repeated["audits"], approved["audits"])
+        self.assertEqual(len(history(self.conn, self.unrelated)), 1)
+        audited = next(audit for audit in approved["audits"] if audit["id"] == self.related)
+        self.assertEqual(audited["weight"], 3344)
+        self.assertEqual(len(audited["alerts"]), 1)
 
     def test_selective_reaudit_replays_real_snapshots(self):
         self.assertEqual(self.accept(publication("2026-10-05"))["replayed"], True)
