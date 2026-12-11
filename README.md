@@ -360,3 +360,10 @@ For a local check, install the PDF reader and run the provider monitor against a
 
     python -m pip install pypdf==6.7.0
     python scripts/provider_monitor.py path/to/copied-issuer-feed.json
+
+Optional BENJI filing discovery uses EDGAR's registrant index and verifies the exact
+fund series in each N-MFP3 or amendment. Set the GitHub Actions repository variable
+SEC_CONTACT_EMAIL to an authorized contact address for the SEC request user agent.
+The monitor reports missing configuration or access failures and retains previous
+discoveries. An identified filing is evidence for investigation. Portfolio weights
+still require extraction and review.

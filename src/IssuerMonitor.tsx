@@ -11,7 +11,9 @@ type ProviderCheck = {
   changes?: {id: string; at: string; changed: string[]; previous: {evidence: {value: string; as_of: string}};
     current: {evidence: {value: string; as_of: string; url: string}}}[]
 }
-type Feed = { observed: { publication: Portfolio; checked_at: string }; candidates: Candidate[]; provider_documents?: Record<string, ProviderCheck>; attempts?: {at: string; status: string; cutoff: string | null}[] }
+type Feed = { observed: { publication: Portfolio; checked_at: string }; candidates: Candidate[]; provider_documents?: Record<string, ProviderCheck>; benji_filing_discovery?: {
+  status: string; last_success?: string; documents?: Record<string, {as_of: string; accession: string; url: string}>
+}; attempts?: {at: string; status: string; cutoff: string | null}[] }
 
 export function IssuerMonitor() {
   const [feed, setFeed] = useState<Feed>()
@@ -76,6 +78,12 @@ export function IssuerMonitor() {
           <p>Fields changed · {change.changed.join(', ')}. <a href={change.current.evidence.url}>Check issuer document</a></p>
         </details>)}
       </li>)}</ul>
+    </details>}
+    {feed?.benji_filing_discovery && <details><summary>BENJI regulatory filing discovery</summary>
+      <p>{({checked: 'EDGAR index checked', unavailable: 'EDGAR check unavailable',
+        contact_not_configured: 'EDGAR contact configuration pending'} as Record<string, string>)[feed.benji_filing_discovery.status]}</p>
+      <ul>{Object.values(feed.benji_filing_discovery.documents ?? {}).sort((a, b) => b.as_of.localeCompare(a.as_of)).slice(0, 8)
+        .map(filing => <li key={filing.accession}><a href={filing.url}>Portfolio filing · {filing.as_of}</a> · Exact series verified</li>)}</ul>
     </details>}
     {browserReviews && feed?.provider_documents && <section>
       <h3>Local provider evidence reviews</h3>

@@ -1,11 +1,14 @@
 """Monitor the primary-source documents checked by the provider evidence adapters."""
 from datetime import UTC, datetime
 import json
+import os
+from functools import partial
 from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from graph.crew.live_evidence import REPORTS, verify_live_report
+from scripts.edgar_discovery import discover, fetch_sec
 
 
 def scan(state, now, verify=verify_live_report):
@@ -39,5 +42,12 @@ def scan(state, now, verify=verify_live_report):
 if __name__ == "__main__":
     path = Path(sys.argv[1])
     feed = json.loads(path.read_text(encoding="utf-8"))
-    scan(feed.setdefault("provider_documents", {}), datetime.now(UTC).isoformat())
+    now = datetime.now(UTC).isoformat()
+    scan(feed.setdefault("provider_documents", {}), now)
+    discovery = feed.setdefault("benji_filing_discovery", {})
+    contact = os.getenv("SEC_CONTACT_EMAIL", "").strip()
+    if contact:
+        discover(discovery, now, partial(fetch_sec, contact=contact))
+    else:
+        discovery["status"] = "contact_not_configured"
     path.write_text(json.dumps(feed, indent=2) + "\n", encoding="utf-8")
