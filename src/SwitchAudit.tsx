@@ -455,7 +455,7 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
             setState('Exposure limit saved.')
           } catch (error) { setState(String(error)) }
         }}>
-          <label>Maximum {active.origin.toUpperCase()} exposure in OUSG (%)<input name="limit" type="number" min="0" max="100" step="0.01" required defaultValue={active.limitBps == null ? '' : active.limitBps/100}/></label>
+          <label>Maximum {active.origin.toUpperCase()} exposure in {active.target.toUpperCase()} (%)<input name="limit" type="number" min="0" max="100" step="0.01" required defaultValue={active.limitBps == null ? '' : active.limitBps/100}/></label>
           <button>Save exposure limit</button>
           {active.limitBps != null && <p>Watching {active.limitBps/100}% · {active.weight == null ? 'Insufficient evidence' : 'Latest weight: '+(active.weight/100).toFixed(2)+'%'}</p>}
         </form>}
