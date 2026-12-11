@@ -206,18 +206,29 @@ def publication_impact(conn, pub):
         """, fund=fund, discovery=bool(fresh), changed=sorted(changed), legacy=bool(changed))
 
 
+def validate_issuer_capture(capture, publication):
+    if capture is None:
+        return
+    if (not isinstance(capture, dict) or not publication or publication["fund"] != "ousg"
+        or capture.get("source") != publication["source"]
+        or not isinstance(capture.get("body_sha256"), str)
+        or not re.fullmatch(r"[0-9a-f]{64}", capture["body_sha256"])
+        or type(capture.get("body_bytes")) is not int or capture["body_bytes"] <= 0
+        or capture.get("locator") != "Portfolio Overview"):
+        raise ValueError("Invalid issuer capture metadata.")
+    try:
+        captured_at = datetime.fromisoformat(capture["captured_at"])
+    except (KeyError, TypeError, ValueError) as error:
+        raise ValueError("Invalid issuer capture time.") from error
+    if captured_at.utcoffset() is None or captured_at.astimezone(UTC).date().isoformat() < publication["as_of"]:
+        raise ValueError("Issuer capture time must include an offset and cover the publication cutoff.")
+
+
 def apply_on(conn, publication):
     pub = validate(publication)
     fund, as_of = pub["fund"], pub["as_of"]
     capture = publication.get("issuer_capture")
-    if capture is not None and (
-        not isinstance(capture, dict) or fund != "ousg" or capture.get("source") != pub["source"]
-        or not re.fullmatch(r"[0-9a-f]{64}", str(capture.get("body_sha256", "")))
-        or type(capture.get("body_bytes")) is not int or capture["body_bytes"] <= 0
-        or capture.get("locator") != "Portfolio Overview"
-        or not isinstance(capture.get("captured_at"), str)
-    ):
-        raise ValueError("Invalid issuer capture metadata.")
+    validate_issuer_capture(capture, pub)
     supersedes = publication.get("supersedes")
     identifier = digest([pub, supersedes]) if supersedes else digest(pub)
     if read(conn, "MATCH (p:PortfolioPublication {id:$id}) RETURN p.id", id=identifier):

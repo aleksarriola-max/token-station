@@ -75,7 +75,7 @@ def observe():
         if len(body) > MAX_SOURCE_BYTES:
             raise ValueError("Issuer response exceeds the capture limit")
         return extract(body.decode()), {
-            "source": r.geturl(),
+            "source": SOURCE,
             "body_sha256": hashlib.sha256(body).hexdigest(),
             "body_bytes": len(body),
             "locator": "Portfolio Overview",

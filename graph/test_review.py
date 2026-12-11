@@ -87,7 +87,7 @@ class ReviewTest(unittest.TestCase):
             pending = sync_publications(self.conn, curated_publications() + feed["approved"])
         self.assertEqual(pending["changes"], [])
         self.assertEqual(pending["audits"], baseline)
-        update(feed, candidate, "private test approval", "approve", fingerprint(candidate), "QA", "Test feed synchronization",
+        update(feed, candidate, "2026-12-11T00:00:00+00:00", "approve", fingerprint(candidate), "QA", "Test feed synchronization",
                capture={**detection, "body_sha256": "b" * 64})
         self.assertEqual(feed["candidates"][0]["decision_capture"]["body_sha256"], "b" * 64)
         self.assertEqual(feed["candidates"][0]["id"], fingerprint(candidate))
@@ -103,6 +103,18 @@ class ReviewTest(unittest.TestCase):
         capture = history(self.conn, self.related)[0]["issuer_capture"]
         self.assertEqual(capture["body_sha256"], "b" * 64)
         self.assertEqual(capture["source"], candidate["source"])
+        packet = audit_packet(self.conn, self.related)
+        self.assertEqual(verify(packet)["revision"], 3)
+        packet["payload"]["revisions"][0]["issuer_capture"]["source"] = "https://example.com/"
+        packet["sha256"] = digest(packet["payload"])
+        with self.assertRaisesRegex(ValueError, "Invalid issuer capture"):
+            verify(packet)
+        modified = packet["payload"]["revisions"][0]["issuer_capture"]
+        modified["source"] = capture["source"]
+        modified["captured_at"] = "2026-12-09T00:00:00+00:00"
+        packet["sha256"] = digest(packet["payload"])
+        with self.assertRaisesRegex(ValueError, "cover the publication cutoff"):
+            verify(packet)
         self.assertEqual(len(audited["alerts"]), 1)
 
     def test_selective_reaudit_replays_real_snapshots(self):

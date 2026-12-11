@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import re
 
-from review import audit_id, digest, evidence_fingerprints, validate
+from review import audit_id, digest, evidence_fingerprints, validate, validate_issuer_capture
 
 
 def verify_schedule(record):
@@ -70,6 +70,7 @@ def verify(packet):
         rules = revision.get("rules_sha256")
         if rules is not None and (not isinstance(rules, str) or not re.fullmatch(r"[0-9a-f]{64}", rules)):
             raise ValueError("Invalid audit rules fingerprint.")
+        validate_issuer_capture(revision.get("issuer_capture"), revision["trigger"])
         result = revision["result"]
         evidence = revision.get("evidence_sha256")
         if evidence is not None and evidence != evidence_fingerprints(result):
