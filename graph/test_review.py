@@ -77,6 +77,12 @@ class ReviewTest(unittest.TestCase):
                      "locator": "Portfolio Overview"}
         update(feed, candidate, "scan", capture=detection)
         self.assertEqual(feed["candidates"][0]["detection_capture"]["captured_at"], "scan")
+        before = json.dumps(feed, sort_keys=True)
+        with self.assertRaisesRegex(ValueError, "predates"):
+            update(feed, publication("2026-10-05"), "stale")
+        with self.assertRaisesRegex(ValueError, "current pending fingerprint"):
+            update(feed, candidate, "invalid", "approve", "wrong-id", "QA", "Review")
+        self.assertEqual(json.dumps(feed, sort_keys=True), before)
         with transaction(self.conn):
             pending = sync_publications(self.conn, curated_publications() + feed["approved"])
         self.assertEqual(pending["changes"], [])

@@ -93,12 +93,17 @@ def baseline():
 def update(state, pub, now, action="scan", candidate="", reviewer="", reason="", *, capture=None):
     current = state["approved"][-1] if state["approved"] else baseline()
     identity = fingerprint(pub)
+    if pub["as_of"] < current["as_of"]:
+        raise ValueError("Issuer cutoff predates the approved portfolio")
+    found = next((item for item in state["candidates"] if item["id"] == identity), None)
+    if action != "scan" and (
+        action not in ("approve", "reject") or not found or found["status"] != "pending"
+        or candidate != identity or not reviewer.strip() or not reason.strip()
+    ):
+        raise ValueError("Decision requires a current pending fingerprint, reviewer and rationale")
     state["observed"] = {"publication":pub, "checked_at":now, "id":identity}
     if capture:
         state["observed"]["capture"] = {**capture, "captured_at": now}
-    found = next((item for item in state["candidates"] if item["id"] == identity), None)
-    if pub["as_of"] < current["as_of"]:
-        raise ValueError("Issuer cutoff predates the approved portfolio")
     if (pub["as_of"], pub["positions"]) != (current["as_of"], current["positions"]) and not found:
         found = {"id":identity, "publication":pub,"prior":current,"status":"pending","detected_at":now}
         if capture:
@@ -109,8 +114,6 @@ def update(state, pub, now, action="scan", candidate="", reviewer="", reason="",
             item["status"] = "superseded"
     if action == "scan":
         return
-    if action not in ("approve", "reject") or not found or found["status"] != "pending" or candidate != identity or not reviewer or not reason.strip():
-        raise ValueError("Decision requires a current pending fingerprint, reviewer and rationale")
     found.update(status="approved" if action == "approve" else "rejected", reviewer=reviewer, reason=reason, decided_at=now)
     if capture:
         found["decision_capture"] = state["observed"]["capture"]
@@ -141,8 +144,13 @@ if __name__ == "__main__":
         args.file.write_text(json.dumps(state, indent=2)+"\n")
         raise SystemExit("Issuer source check failed: " + type(exc).__name__) from exc
     previous_pending = {item["id"] for item in state["candidates"] if item["status"] == "pending"}
-    update(state, pub, now, action,
-           os.getenv("CANDIDATE",""), os.getenv("GITHUB_ACTOR",""), os.getenv("RATIONALE",""), capture=capture)
+    try:
+        update(state, pub, now, action,
+               os.getenv("CANDIDATE",""), os.getenv("GITHUB_ACTOR",""), os.getenv("RATIONALE",""), capture=capture)
+    except ValueError as exc:
+        record_attempt(state, now, "observation_rejected" if action == "scan" else "decision_blocked", pub["as_of"])
+        args.file.write_text(json.dumps(state, indent=2)+"\n")
+        raise SystemExit(str(exc)) from exc
     pending_ids = {item["id"] for item in state["candidates"] if item["status"] == "pending"}
     status = "new_pending" if pending_ids - previous_pending else "pending_review" if pending_ids else "no_change"
     record_attempt(state, now, status if action == "scan" else action, pub["as_of"])

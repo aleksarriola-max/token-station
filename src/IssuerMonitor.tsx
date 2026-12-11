@@ -80,6 +80,7 @@ export function IssuerMonitor({ onAuditChange }: { onAuditChange?: () => void })
     return () => controller.abort()
   }, [])
   const pending = feed?.candidates.filter(c => c.status === 'pending') ?? []
+  const lastAttempt = feed?.attempts?.at(-1)?.status
   const ustb = feed?.ustb_holdings_discovery
   const age = feed ? Date.now() - Date.parse(feed.observed.checked_at) : null
   return <section><h2>OUSG issuer monitor</h2>
@@ -87,6 +88,8 @@ export function IssuerMonitor({ onAuditChange }: { onAuditChange?: () => void })
     <p>Scheduled every 6 hours. This status tracks the Ondo portfolio separately from market data.</p>
     {feed && <><p>{age != null && age > 8 * 3_600_000 ? 'Check overdue. ' : ''}Latest successful Ondo check: {displayUtc(feed.observed.checked_at)}.
       {' '}<a href={feed.observed.publication.source}>Issuer portfolio dated {feed.observed.publication.as_of}</a>.</p>
+      {(lastAttempt === 'source_failed' || lastAttempt === 'observation_rejected') &&
+        <p role="status">Latest Ondo check could not verify the portfolio. Showing the last verified observation.</p>}
       {feed.observed.capture && <details>
         <summary>Latest Ondo source capture</summary>
         <dl>
@@ -99,7 +102,7 @@ export function IssuerMonitor({ onAuditChange }: { onAuditChange?: () => void })
       {feed.attempts?.length ? <details><summary>Recent Ondo checks</summary>
         <ul>{feed.attempts.slice(-8).reverse().map(attempt => <li key={attempt.at}>
           {displayUtc(attempt.at)} · {({
-            source_failed: 'Source check failed', new_pending: 'New publication pending', pending_review: 'Awaiting review',
+            source_failed: 'Source check failed', observation_rejected: 'Observation rejected', decision_blocked: 'Decision blocked', new_pending: 'New publication pending', pending_review: 'Awaiting review',
             no_change: 'No new publication', approve: 'Publication approved', reject: 'Publication rejected',
           } as Record<string, string>)[attempt.status] ?? attempt.status}
           {attempt.cutoff && ' · Portfolio ' + attempt.cutoff}
