@@ -3,7 +3,7 @@ import { PERSONAS, type Persona } from './api'
 import { EvidenceList, type Evidence } from './ControlRoom'
 import { pct } from './controlRoomModel'
 import { reviewRequest } from './reviewFetch'
-import { inputCents } from './researchPortfolio'
+import { inputCents, portfolioExposure } from './researchPortfolio'
 
 const funds = ['buidl', 'benji', 'ousg', 'usdy', 'usyc', 'ustb']
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 })
@@ -66,15 +66,15 @@ export function PolicyResearch({ persona }: { persona: Persona }) {
   const budgetCents = inputCents(budget)
   const allocated = legs.reduce((total, leg) => total + (leg.cents ?? 0), 0)
   const valid = budgetCents != null && budgetCents > 0 && allocated <= budgetCents && legs.every(leg => leg.cents != null)
-  const unknown = legs.filter(leg => leg.fund !== comparison?.origin && leg.row?.position?.weight == null)
-    .reduce((total, leg) => total + leg.amount, 0)
-  const knownExposure = legs.reduce((total, leg) =>
-    total + leg.amount * (leg.fund === comparison?.origin ? 1 : (leg.row?.position?.weight ?? 0) / 10000), 0)
-  const upper = knownExposure + unknown
-  const portfolioLimit = (budgetCents ?? 0) / 100 * (comparison?.maximum ?? 0) / 10000
-  const portfolioStatus = knownExposure > portfolioLimit ? 'Known exposure exceeds the limit'
-    : upper <= portfolioLimit ? 'Within the limit across this exposure range'
-    : 'Missing holdings could change the result'
+  const exposure = valid && comparison && budgetCents != null ? portfolioExposure(legs.map(leg => ({
+    cents: leg.cents ?? 0,
+    weightBps: leg.fund === comparison.origin ? 10_000 : leg.row?.position?.weight ?? null,
+  })), budgetCents, comparison.maximum) : null
+  const portfolioStatus = {
+    above: 'Known exposure exceeds the limit',
+    within: 'Within the limit across this exposure range',
+    uncertain: 'Missing holdings could change the result',
+  }
 
   return <section className="market-scenario" id="policy-research" aria-labelledby="policy-title">
     <h3 id="policy-title">Compare destinations and model a portfolio</h3>
@@ -112,10 +112,10 @@ export function PolicyResearch({ persona }: { persona: Persona }) {
         </label>)}
         <label>Hypothetical decline in {comparison.origin.toUpperCase()} (%)<input type="number" min="0" max="100" step=".01" value={shock} onChange={e => setShock(Number(e.target.value))} /></label>
       </div>
-      {valid ? <div aria-live="polite">
-        <p>{usd.format(((budgetCents ?? 0) - allocated) / 100)} unallocated · {usd.format(unknown)} allocated to destinations with unknown direct holding weights.</p>
-        <p><strong>{portfolioStatus}.</strong> Direct exposure on this budget: {usd.format(knownExposure)} to {usd.format(upper)}.</p>
-        {shock >= 0 && shock <= 100 && <p>Isolated loss under your hypothetical shock: {usd.format(knownExposure * shock / 100)} to {usd.format(upper * shock / 100)}. This range excludes indirect holdings and other market moves.</p>}
+      {exposure ? <div aria-live="polite">
+        <p>{usd.format(((budgetCents ?? 0) - allocated) / 100)} unallocated · {usd.format(exposure.unreportedDollars)} allocated to destinations with unknown direct holding weights.</p>
+        <p><strong>{portfolioStatus[exposure.status]}.</strong> Direct exposure on this budget: {usd.format(exposure.knownDollars)} to {usd.format(exposure.maximumDollars)}.</p>
+        {shock >= 0 && shock <= 100 && <p>Isolated loss under your hypothetical shock: {usd.format(exposure.knownDollars * shock / 100)} to {usd.format(exposure.maximumDollars * shock / 100)}. This range excludes indirect holdings and other market moves.</p>}
         <ul>{legs.filter(leg => leg.amount > 0 && leg.row).map(leg => {
           const minimum = leg.row?.minimums.find(item => item.status === 'confirmed' && typeof item.value === 'number')
           return <li key={leg.fund}>{leg.fund.toUpperCase()} · {leg.row?.access.status === 'matched' ? 'profile matched' : 'profile access unverified'}
