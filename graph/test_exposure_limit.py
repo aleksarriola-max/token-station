@@ -100,6 +100,23 @@ class ExposureTest(ReviewTest):
         self.assertIsNone(holdings["weight"])
         self.assertEqual(list_audits(self.conn), before)
 
+    def test_legacy_investigation_can_be_versioned_without_new_evidence(self):
+        from review import canonical, digest, exposure_investigation
+
+        legacy = {"status": "unverified", "findings": []}
+        with transaction(self.conn):
+            set_limit(self.conn, self.related, 3200)
+            self.conn.execute("""
+                MATCH (a:SwitchAudit {id:$audit})
+                CREATE (a)-[:HAS_INVESTIGATION]->(:ExposureInvestigation {id:$key, result:$result})
+                """, {"audit": self.related, "key": digest([self.related, "ustb", "buidl"]), "result": canonical(legacy)})
+            self.assertTrue(exposure_investigation(self.conn, self.related)["needs_save"])
+            current = exposure_investigation(self.conn, self.related, save=True)
+            retry = exposure_investigation(self.conn, self.related, save=True)
+        self.assertFalse(current["needs_save"])
+        self.assertEqual(current["revisions"], [{"sequence": 1, "saved_at": None, "sha256": digest(legacy), "result": legacy}])
+        self.assertEqual(retry["revisions"], current["revisions"])
+
     def test_live_monitor_evidence_requires_explicit_save_and_preserves_approved_weights(self):
         from review import audit_packet, compare_destinations, digest, exposure_investigation
 

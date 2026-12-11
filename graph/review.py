@@ -472,7 +472,9 @@ def exposure_investigation(conn, audit_id, *, save=False, monitor=None):
         RETURN i.result AS result, coalesce(i.revision, 0) AS revision
         """, audit=audit_id, id=key)
     saved_result = json.loads(saved[0]["result"]) if saved else None
-    if save and (observed or saved_result is None):
+    version = saved[0]["revision"] if saved else 0
+    current = result if observed or saved_result is None else saved_result
+    if save and (current != saved_result or version == 0):
         read(conn, """
             MATCH (a:SwitchAudit {id:$audit}), (f:Fund {id:'ustb'}), (u:Fund {id:'buidl'})
             MERGE (i:ExposureInvestigation {id:$id})
@@ -480,12 +482,11 @@ def exposure_investigation(conn, audit_id, *, save=False, monitor=None):
             MERGE (i)-[:INVESTIGATES_DESTINATION]->(f)
             MERGE (i)-[:INVESTIGATES_HOLDING]->(u)
             """, audit=audit_id, id=key)
-        version = saved[0]["revision"] if saved else 0
         versions = []
         if saved_result is not None and version == 0:
             versions.append((saved_result, None))
-        if result != saved_result:
-            versions.append((result, datetime.now(UTC).isoformat()))
+        if current != saved_result:
+            versions.append((current, datetime.now(UTC).isoformat()))
         for offset, (snapshot, saved_at) in enumerate(versions, 1):
             sequence = version + offset
             read(conn, """
@@ -494,21 +495,20 @@ def exposure_investigation(conn, audit_id, *, save=False, monitor=None):
                     sequence:$sequence, payload:$payload, fingerprint:$fingerprint, savedAt:$at})
                 SET i.revision=$sequence, i.result=$payload
                 """, id=key, sequence=sequence, payload=canonical(snapshot), fingerprint=digest(snapshot), at=saved_at)
-        saved_result = result
+        saved_result = current
     submissions = read(conn, """
         MATCH (:SwitchAudit {id:$audit})-[:HAS_INVESTIGATION]->(:ExposureInvestigation {id:$id})
               -[:SUBMITTED_EVIDENCE]->(c:Candidate)
         RETURN c.id AS id, c.status AS status, c.source AS source, c.reason AS reason, c.locator AS locator, c.excerpt AS excerpt,
                c.reviewer AS reviewer, c.decidedAt AS decided_at, c.sourceChecked AS source_checked ORDER BY id
         """, audit=audit_id, id=key)
-    current = result if observed or saved_result is None else saved_result
     versions = read(conn, """
         MATCH (:ExposureInvestigation {id:$id})-[:HAS_INVESTIGATION_REVISION]->(v:InvestigationRevision)
         RETURN v.sequence AS sequence, v.savedAt AS saved_at, v.fingerprint AS sha256, v.payload AS result
         ORDER BY sequence
         """, id=key)
     return {**current, "submissions": submissions, "saved": saved_result is not None,
-            "needs_save": current != saved_result, "maximum": audits[0]["maximum"],
+            "needs_save": current != saved_result or not versions, "maximum": audits[0]["maximum"],
             "revisions": [{**version, "result": json.loads(version["result"])} for version in versions],
             **({"monitor_status": monitor.get("attempt", {}).get("status")} if monitor else {})}
 
