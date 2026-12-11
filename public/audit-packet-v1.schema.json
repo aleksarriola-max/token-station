@@ -74,6 +74,7 @@
         "publication": { "$ref": "#/$defs/publicationId" },
         "trigger": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/publication" }] },
         "recorded_at": { "type": ["string", "null"] },
+        "rules_sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
         "result": {
           "type": "object",
           "required": ["origin", "target", "portfolio_positions"],

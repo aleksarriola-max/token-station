@@ -41,12 +41,17 @@ def verify_against_rebuilt_audit(packet):
     supplied = packet["payload"]
 
     def states(revisions):
-        return [{field: value for field, value in revision.items() if field != "recorded_at"}
+        return [{field: value for field, value in revision.items() if field not in {"recorded_at", "rules_sha256"}}
                 for revision in revisions]
 
     if (supplied["audit"] != expected["audit"] or supplied["exposure_events"] != expected["exposure_events"] or
             states(supplied["revisions"]) != states(expected["revisions"])):
         raise ValueError("Export differs from a fresh Relate replay of the committed OUSG observations.")
+    expected_rules = {revision["sequence"]: revision["rules_sha256"] for revision in expected["revisions"]}
+    for revision in supplied["revisions"]:
+        rules = revision.get("rules_sha256")
+        if rules is not None and rules != expected_rules[revision["sequence"]]:
+            raise ValueError("Rules fingerprint differs. Replay using the checkout that produced the audit.")
     return summary
 
 

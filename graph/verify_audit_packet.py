@@ -57,6 +57,9 @@ def verify(packet):
         raise ValueError("Revision sequences must be complete and descending.")
     schedules = set()
     for revision in revisions:
+        rules = revision.get("rules_sha256")
+        if rules is not None and (not isinstance(rules, str) or not re.fullmatch(r"[0-9a-f]{64}", rules)):
+            raise ValueError("Invalid audit rules fingerprint.")
         result = revision["result"]
         if (revision["id"] != f"{audit['id']}:{revision['sequence']}" or
                 (result["origin"], result["target"], revision["persona"]) !=

@@ -1,6 +1,7 @@
 """Versioned audit workspace and transactional publication intake."""
 from contextlib import contextmanager
 from datetime import UTC, date, datetime
+from functools import lru_cache
 from hashlib import sha256
 import json
 import os
@@ -24,6 +25,12 @@ def canonical(value):
 
 def digest(value):
     return sha256(canonical(value).encode()).hexdigest()
+
+
+@lru_cache(maxsize=1)
+def rules_fingerprint():
+    names = ("review.py", "switch_audit.py", "dependencies.py")
+    return digest({name: Path(__file__).with_name(name).read_text(encoding="utf-8") for name in names})
 
 
 def read(conn, query, **params):
@@ -106,10 +113,10 @@ def record(conn, origin, target, persona, publication=None):
         SET a.origin=$origin, a.target=$target, a.persona=$persona,
             a.head=$version, a.state=$state, a.sequence=$sequence
         CREATE (a)-[:HAS_REVISION]->(:AuditRevision {id:$version, sequence:$sequence,
-            result:$result, publication:$publication, recordedAt:$recorded})
+            result:$result, publication:$publication, recordedAt:$recorded, rulesSha256:$rules})
         """, id=key, origin=origin, target=target, persona=persona, version=version,
         state=state, sequence=revision, result=canonical(result), publication=publication,
-        recorded=datetime.now(UTC).isoformat())
+        recorded=datetime.now(UTC).isoformat(), rules=rules_fingerprint())
     if previous:
         read(conn, """
             MATCH (new:AuditRevision {id:$new}), (old:AuditRevision {id:$old})
@@ -303,7 +310,7 @@ def history(conn, key):
         MATCH (a:SwitchAudit {id:$id})-[:HAS_REVISION]->(v:AuditRevision)
         OPTIONAL MATCH (p:PortfolioPublication {id:v.publication})
         RETURN a.persona AS persona, v.id AS id, v.sequence AS sequence,
-               v.publication AS publication, v.recordedAt AS recorded_at, p.payload AS trigger, v.result AS result ORDER BY sequence DESC
+               v.publication AS publication, v.recordedAt AS recorded_at, v.rulesSha256 AS rules_sha256, p.payload AS trigger, v.result AS result ORDER BY sequence DESC
         """, id=key)
     return [{**row, "result": json.loads(row["result"]),
              "trigger": json.loads(row["trigger"]) if row["trigger"] else None} for row in rows]
