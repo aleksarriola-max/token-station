@@ -1,19 +1,45 @@
 {
   "schema": 1,
-  "candidates": [],
+  "candidates": [
+    {
+      "id": "6aa3323cb4c2298eba006fbf12dea20cd18b7ac4b019795e74764e8287fe8a51",
+      "publication": {
+        "fund": "ousg",
+        "as_of": "2026-12-10",
+        "source": "https://ondo.finance/ousg",
+        "coverage": "partial",
+        "positions": {
+          "buidl": 3344,
+          "benji": 881
+        }
+      },
+      "prior": {
+        "fund": "ousg",
+        "as_of": "2026-12-09",
+        "source": "https://ondo.finance/ousg",
+        "coverage": "partial",
+        "positions": {
+          "buidl": 3341,
+          "benji": 880
+        }
+      },
+      "status": "pending",
+      "detected_at": "2026-12-11T04:57:55.192364+00:00"
+    }
+  ],
   "approved": [],
   "observed": {
     "publication": {
       "fund": "ousg",
-      "as_of": "2026-12-09",
+      "as_of": "2026-12-10",
       "source": "https://ondo.finance/ousg",
       "coverage": "partial",
       "positions": {
-        "buidl": 3341,
-        "benji": 880
+        "buidl": 3344,
+        "benji": 881
       }
     },
-    "checked_at": "2026-12-10T20:13:51.052975+00:00",
-    "id": "dc532b3633ae715c2009a5c6e95e5634d8d3ece76e9db57c96b5edc7f52795ba"
+    "checked_at": "2026-12-11T04:57:55.192364+00:00",
+    "id": "6aa3323cb4c2298eba006fbf12dea20cd18b7ac4b019795e74764e8287fe8a51"
   }
 }
