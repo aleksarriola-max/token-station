@@ -1,5 +1,28 @@
 from test_review import ReviewTest, publication
 from review import list_audits, set_limit, transaction
+from unittest import TestCase
+
+
+class HistoricalExportTest(TestCase):
+    def test_fresh_replay_rejects_a_consistently_altered_baseline(self):
+        from replay_switch_audit import run, verify_against_rebuilt_audit
+        from review import digest
+        from verify_audit_packet import replay_crossings, replay_exposure_events
+
+        packet = run()
+        self.assertEqual(verify_against_rebuilt_audit(packet)["alerts"], 1)
+        payload = packet["payload"]
+        payload["audit"]["alerts"][0]["prior"] = 3100
+        baseline, approved = payload["exposure_events"]
+        baseline["weight"] = baseline["disclosure"]["positions"]["buidl"] = approved["prior"] = 3100
+        holdings = payload["revisions"][-1]["result"]["portfolio_positions"]
+        holding = next(item for item in holdings if (item["fund"], item["underlying"]) == ("ousg", "buidl"))
+        holding["weight_bps"] = 3100
+        packet["sha256"] = digest(payload)
+        self.assertEqual(replay_crossings(packet)[0]["previous_bps"], 3100)
+        self.assertEqual(replay_exposure_events(packet)["crossings"], 1)
+        with self.assertRaisesRegex(ValueError, "differs from a fresh Relate replay"):
+            verify_against_rebuilt_audit(packet)
 
 
 class ExposureTest(ReviewTest):
