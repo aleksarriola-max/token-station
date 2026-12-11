@@ -41,3 +41,29 @@ class EdgarDiscoveryTest(unittest.TestCase):
         self.assertEqual(state["status"], "unavailable")
         self.assertEqual(state["last_success"], "amendment")
         self.assertEqual(set(state["documents"]), {target, amendment})
+
+    def test_invalid_document_does_not_hide_other_filings_and_retries(self):
+        stale = "0002071691-26-025490"
+        good = "0002071691-26-025491"
+        state = {}
+        repaired = False
+
+        def fetch(url):
+            if url == INDEX:
+                return json.dumps({"filings": {"recent": {
+                    "form": ["N-MFP3", "N-MFP3"], "accessionNumber": [stale, good]}}}).encode()
+            if stale.replace("-", "") in url and not repaired:
+                return b"<html/>"
+            return (f"<filing><seriesId>{SERIES}</seriesId><nameOfSeries>{FUND_NAME}</nameOfSeries>"
+                    "<reportDate>2026-10-31</reportDate></filing>").encode()
+
+        discover(state, "partial", fetch)
+        self.assertEqual(state["status"], "partial")
+        self.assertEqual(state["checked_in_window"], 1)
+        self.assertEqual(list(state["documents"]), [good])
+        repaired = True
+        discover(state, "recovered", fetch)
+        self.assertEqual(state["status"], "checked")
+        self.assertEqual(state["checked_in_window"], 2)
+        self.assertEqual(state["last_success"], "recovered")
+        self.assertEqual(set(state["documents"]), {stale, good})

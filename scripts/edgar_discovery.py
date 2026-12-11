@@ -5,6 +5,7 @@ import re
 import xml.etree.ElementTree as ET
 from datetime import date
 from time import sleep
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 INDEX = "https://data.sec.gov/submissions/CIK0001786958.json"
@@ -37,29 +38,44 @@ def verify_document(content):
 
 def discover(state, now, fetch):
     """Keep the last successful evidence if the index or any filing is unavailable."""
+    state["last_attempt"] = now
+    state.pop("error_type", None)
+    state["failures"] = []
+    state["checked_in_window"] = 0
     try:
         accessions = list(dict.fromkeys(filings(json.loads(fetch(INDEX)))))[:12]
-        known = state.setdefault("examined", {})
-        hits = state.setdefault("documents", {})
-        for accession in accessions:
-            if accession in known:
-                continue
-            base = "https://www.sec.gov/Archives/edgar/data/1786958/" + accession.replace("-", "")
-            record = verify_document(fetch(base + "/primary_doc.xml"))
-            known[accession] = bool(record)
-            if record:
-                hits[accession] = {**record, "accession": accession, "url": base + "/" + accession + "-index.htm"}
-        state["last_success"] = now
-        state["status"] = "checked"
-    except (OSError, ValueError, KeyError, ET.ParseError) as error:
+    except (OSError, ValueError, KeyError, TypeError) as error:
         state["status"] = "unavailable"
         state["error_type"] = type(error).__name__
-    state["last_attempt"] = now
+        return
+
+    known = state.setdefault("examined", {})
+    hits = state.setdefault("documents", {})
+    for accession in accessions:
+        if accession in known:
+            state["checked_in_window"] += 1
+            continue
+        base = "https://www.sec.gov/Archives/edgar/data/1786958/" + accession.replace("-", "")
+        try:
+            record = verify_document(fetch(base + "/primary_doc.xml"))
+        except (OSError, ValueError, KeyError, ET.ParseError) as error:
+            state["failures"].append({"accession": accession, "kind": type(error).__name__})
+            if isinstance(error, HTTPError) and error.code in (403, 429):
+                break
+            continue
+        known[accession] = bool(record)
+        state["checked_in_window"] += 1
+        if record:
+            hits[accession] = {**record, "accession": accession, "url": base + "/" + accession + "-index.htm"}
+    state["window_size"] = len(accessions)
+    state["status"] = "partial" if state["failures"] else "checked"
+    if not state["failures"]:
+        state["last_success"] = now
 
 
 def fetch_sec(url, contact):
     sleep(0.3)
-    with urlopen(Request(url, headers={"User-Agent": f"Token Station Research ({contact})"}), timeout=12) as response:
+    with urlopen(Request(url, headers={"User-Agent": f"Token Station Research ({contact})"}), timeout=8) as response:
         content = response.read(3_000_001)
     if len(content) > 3_000_000:
         raise ValueError("EDGAR response exceeds the supported size.")
