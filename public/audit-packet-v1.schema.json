@@ -101,7 +101,7 @@
             "source": { "type": "string" },
             "body_sha256": { "$ref": "#/$defs/hash" },
             "body_bytes": { "type": "integer", "minimum": 1 },
-            "locator": { "const": "Portfolio Overview" },
+            "locator": { "enum": ["Portfolio Overview", "Holdings"] },
             "captured_at": { "type": "string" }
           }
         },

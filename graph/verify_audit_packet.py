@@ -116,6 +116,11 @@ def verify(packet):
     for sequence, revision in enumerate(evidence_revisions, 1):
         if revision["sequence"] != sequence or digest(revision["result"]) != revision["sha256"]:
             raise ValueError("Investigation revision sequence or fingerprint does not match.")
+    for item in [investigation, *(revision["result"] for revision in evidence_revisions)]:
+        for finding in item.get("findings", []):
+            capture = finding.get("issuer_capture")
+            if capture is not None:
+                validate_issuer_capture(capture, {**finding, "as_of": finding["date"]})
     if evidence_revisions and evidence_revisions[-1]["result"] != {key: investigation[key] for key in ("status", "findings")}:
         raise ValueError("The investigation does not match its latest saved revision.")
     return {

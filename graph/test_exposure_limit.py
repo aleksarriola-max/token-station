@@ -147,7 +147,9 @@ class ExposureTest(ReviewTest):
 
         monitor = {"verified": {"evidence": {"fund": "ustb", "as_of": "2026-12-10",
                     "source": "https://superstate.com/assets/ustb", "buidl_weight_bps": 1250,
-                    "table_sha256": "a" * 64}}, "attempt": {"status": "checked"}}
+                    "table_sha256": "a" * 64, "capture": {"source": "https://superstate.com/assets/ustb",
+                    "body_sha256": "b" * 64, "body_bytes": 1000, "locator": "Holdings",
+                    "captured_at": "2026-12-11T00:00:00Z"}}}, "attempt": {"status": "checked"}}
         with transaction(self.conn):
             set_limit(self.conn, self.related, 3200)
             exposure_investigation(self.conn, self.related, save=True)
@@ -157,6 +159,11 @@ class ExposureTest(ReviewTest):
             self.assertEqual(audit_packet(self.conn, self.related)["payload"]["investigation"]["status"], "unverified")
             saved = exposure_investigation(self.conn, self.related, save=True, monitor=monitor)
             self.assertFalse(saved["needs_save"])
+            monitor["verified"]["evidence"]["capture"]["body_sha256"] = "c" * 64
+            refreshed = exposure_investigation(self.conn, self.related, save=True, monitor=monitor)
+            observed = next(item for item in refreshed["findings"] if item.get("table_sha256"))
+            self.assertEqual(observed["issuer_capture"]["body_sha256"], "b" * 64)
+            self.assertEqual(len(refreshed["revisions"]), 2)
             outage = exposure_investigation(self.conn, self.related, save=True, monitor={"attempt": {"status": "unavailable"}})
         self.assertEqual(outage["status"], "supported")
         self.assertEqual(outage["monitor_status"], "unavailable")

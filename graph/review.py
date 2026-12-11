@@ -209,12 +209,13 @@ def publication_impact(conn, pub):
 def validate_issuer_capture(capture, publication):
     if capture is None:
         return
-    if (not isinstance(capture, dict) or not publication or publication["fund"] != "ousg"
+    locator = {"ousg": "Portfolio Overview", "ustb": "Holdings"}.get(publication["fund"]) if publication else None
+    if (not isinstance(capture, dict) or locator is None
         or capture.get("source") != publication["source"]
         or not isinstance(capture.get("body_sha256"), str)
         or not re.fullmatch(r"[0-9a-f]{64}", capture["body_sha256"])
         or type(capture.get("body_bytes")) is not int or capture["body_bytes"] <= 0
-        or capture.get("locator") != "Portfolio Overview"):
+        or capture.get("locator") != locator):
         raise ValueError("Invalid issuer capture metadata.")
     try:
         captured_at = datetime.fromisoformat(capture["captured_at"])
@@ -498,10 +499,12 @@ def monitored_ustb_evidence(monitor):
         raise ValueError("Invalid monitored USTB evidence.")
     summary = ("Superstate's monitored holdings table does not report a BUIDL weight." if weight is None else
                f"Superstate's monitored holdings table reports {weight // 100}.{weight % 100:02d}% in BUIDL. Review is required to update the comparison.")
+    capture = observation.get("capture")
+    validate_issuer_capture(capture, observation)
     return {"id": "superstate-ustb-monitor-" + fingerprint, "fund": "ustb", "kind": "portfolio",
             "source": source, "date": cutoff, "underlying": "buidl" if weight is not None else None,
             "weight": weight, "summary": summary,
-            "table_sha256": fingerprint}
+            "table_sha256": fingerprint, **({"issuer_capture": capture} if capture else {})}
 
 
 def exposure_investigation(conn, audit_id, *, save=False, monitor=None):
@@ -515,14 +518,19 @@ def exposure_investigation(conn, audit_id, *, save=False, monitor=None):
         raise ValueError("Save a BUIDL exposure limit before opening an investigation.")
 
     observed = monitored_ustb_evidence(monitor)
-    sources = EVIDENCE if not observed else (*EVIDENCE, observed)
-    result = investigate_exposure(conn, "ustb", sources)
     key = digest([audit_id, "ustb", "buidl"])
     saved = read(conn, """
         MATCH (:SwitchAudit {id:$audit})-[:HAS_INVESTIGATION]->(i:ExposureInvestigation {id:$id})
         RETURN i.result AS result, coalesce(i.revision, 0) AS revision
         """, audit=audit_id, id=key)
     saved_result = json.loads(saved[0]["result"]) if saved else None
+    if observed and saved_result:
+        prior = next((item for item in saved_result["findings"]
+                      if item.get("table_sha256") == observed["table_sha256"] and item.get("issuer_capture")), None)
+        if prior:
+            observed["issuer_capture"] = prior["issuer_capture"]
+    sources = EVIDENCE if not observed else (*EVIDENCE, observed)
+    result = investigate_exposure(conn, "ustb", sources)
     version = saved[0]["revision"] if saved else 0
     current = result if observed or saved_result is None else saved_result
     if save and (current != saved_result or version == 0):
