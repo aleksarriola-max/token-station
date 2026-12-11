@@ -393,3 +393,11 @@ It completed the historical approval, opened the destination comparison and save
 a USTB investigation. The document width stayed at 375 pixels with the excerpt
 form visible. This check validates narrow layout behavior on desktop browser
 automation and does not measure performance on a physical phone.
+
+For an operator-supplied N-MFP3 XML copy, run:
+
+    python scripts/edgar_discovery.py primary_doc.xml 0002071691-26-025490
+
+The command checks the BENJI series and filer in the XML, prints the cutoff and
+file checksum, and labels the accession as supplied by the operator. Automatic
+discovery is tracked separately.

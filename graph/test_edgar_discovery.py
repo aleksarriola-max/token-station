@@ -1,10 +1,11 @@
 import json
 import unittest
+from tempfile import TemporaryDirectory
 from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from scripts.edgar_discovery import FUND_NAME, INDEX, SERIES, discover, verify_document
+from scripts.edgar_discovery import FUND_NAME, INDEX, SERIES, discover, inspect_local_filing, verify_document
 
 
 def document(series=SERIES, related_series="S000000999", cik="0001786958"):
@@ -79,3 +80,17 @@ class EdgarDiscoveryTest(unittest.TestCase):
         self.assertIsNone(verify_document(document(cik="0001000000")))
         with self.assertRaisesRegex(ValueError, "generalInfo"):
             verify_document(b"<edgarSubmission/>")
+
+    def test_local_copy_is_labeled_without_claiming_online_provenance(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "primary_doc.xml"
+            path.write_bytes(document())
+            output = inspect_local_filing(path, "0002071691-26-025490")
+            self.assertEqual(output["capture"], "operator_supplied")
+            self.assertFalse(output["accession_verified_online"])
+            self.assertEqual(output["as_of"], "2026-10-31")
+            with self.assertRaises(ValueError):
+                inspect_local_filing(path, "wrong-id")
+            path.write_bytes(document(series="S000000001", related_series=SERIES))
+            with self.assertRaisesRegex(ValueError, "does not identify"):
+                inspect_local_filing(path, "0002071691-26-025490")

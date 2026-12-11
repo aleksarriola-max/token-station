@@ -1,9 +1,11 @@
 """Discover BENJI filings from EDGAR and verify the exact series in each filing."""
+import argparse
 import hashlib
 import json
 import re
 import xml.etree.ElementTree as ET
 from datetime import date
+from pathlib import Path
 from time import sleep
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
@@ -82,3 +84,28 @@ def fetch_sec(url, contact):
     if len(content) > 3_000_000:
         raise ValueError("EDGAR response exceeds the supported size.")
     return content
+
+
+def inspect_local_filing(path, accession):
+    if not re.fullmatch(r"\d{10}-\d{2}-\d{6}", accession):
+        raise ValueError("Provide an EDGAR accession in its standard hyphenated form.")
+    with path.open("rb") as handle:
+        content = handle.read(3_000_001)
+    if len(content) > 3_000_000:
+        raise ValueError("Filing exceeds the supported size.")
+    document = verify_document(content)
+    if document is None:
+        raise ValueError("The XML does not identify the BENJI series and registrant.")
+    return {**document, "accession": accession, "capture": "operator_supplied",
+            "status": "identity_checked", "accession_verified_online": False}
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Inspect identity in a local BENJI N-MFP3 XML copy.")
+    parser.add_argument("xml", type=Path)
+    parser.add_argument("accession")
+    args = parser.parse_args()
+    try:
+        print(json.dumps(inspect_local_filing(args.xml, args.accession), indent=2))
+    except (OSError, ValueError, ET.ParseError) as error:
+        parser.exit(1, f"Unable to verify filing identity: {error}\n")
