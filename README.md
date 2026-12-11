@@ -372,3 +372,18 @@ To test provider verifiers against real primary documents, run
 `python scripts/eval_provider_documents.py` with pypdf installed. The evaluation
 checks two supported auditor documents and four mismatched fund or document
 cases. It reports unavailable sources separately from parser errors.
+
+### Native and browser-engine parity
+
+The application-quality job compares the canonical custody results from Python
+native and Relate WASM with Pyodide on the same synthetic graph of 5,001 funds.
+The Windows local run measured medians of 196 ms native and 237 ms WASM.
+The Linux CI run measured 300 ms native and 407 ms WASM. Both produced the same
+result checksum. Timing depends on the host and excludes the app startup;
+WASM is run under Node.js for this reproducible engine comparison.
+
+A separate desktop browser check of the deployed historical walkthrough measured
+five fresh example workspaces with assets already loaded. Time from clicking
+Prepare judge walkthrough until the pending publication appeared had a median
+of 1.84 s and a range of 1.80–1.94 s, including browser automation overhead.
+This is a desktop smoke measurement; cold asset loading and mobile are separate.
