@@ -100,6 +100,27 @@ class ExposureTest(ReviewTest):
         self.assertIsNone(holdings["weight"])
         self.assertEqual(list_audits(self.conn), before)
 
+    def test_live_monitor_evidence_requires_explicit_save_and_preserves_approved_weights(self):
+        from review import audit_packet, compare_destinations, exposure_investigation
+
+        monitor = {"verified": {"evidence": {"fund": "ustb", "as_of": "2026-12-10",
+                    "source": "https://superstate.com/assets/ustb", "buidl_weight_bps": 1250,
+                    "table_sha256": "a" * 64}}, "attempt": {"status": "checked"}}
+        with transaction(self.conn):
+            set_limit(self.conn, self.related, 3200)
+            exposure_investigation(self.conn, self.related, save=True)
+            preview = exposure_investigation(self.conn, self.related, monitor=monitor)
+            self.assertEqual(preview["status"], "supported")
+            self.assertTrue(preview["needs_save"])
+            self.assertEqual(audit_packet(self.conn, self.related)["payload"]["investigation"]["status"], "unverified")
+            saved = exposure_investigation(self.conn, self.related, save=True, monitor=monitor)
+            self.assertFalse(saved["needs_save"])
+            outage = exposure_investigation(self.conn, self.related, save=True, monitor={"attempt": {"status": "unavailable"}})
+        self.assertEqual(outage["status"], "supported")
+        self.assertEqual(outage["monitor_status"], "unavailable")
+        ustb = next(row for row in compare_destinations(self.conn, self.related)["rows"] if row["target"] == "ustb")
+        self.assertIsNone(ustb["position"])
+
     def test_submitted_disclosure_changes_comparison_only_after_approval(self):
         from candidates import decide, stage_ustb_evidence
         from review import compare_destinations, exposure_investigation

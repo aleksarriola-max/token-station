@@ -106,7 +106,7 @@ def dispatch(method, path, args):
     if path == "/api/investigate/evidence" and method == "POST":
         return stage_ustb_evidence(conn, **args)
     if path == "/api/investigate" and method in ("GET", "POST"):
-        return review.exposure_investigation(conn, args["audit"], save=method == "POST")
+        return review.exposure_investigation(conn, args["audit"], save=method == "POST", monitor=args.get("monitor"))
     if path == "/api/destinations" and method == "GET":
         return review.compare_destinations(conn, args["audit"])
     if path == "/api/fees" and method == "GET":

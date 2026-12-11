@@ -165,12 +165,13 @@ function Destinations({ item, onEvidenceSubmitted }: { item: ControlAudit; onEvi
 type Investigation = {
   status: string
   saved: boolean
+  needs_save?: boolean
+  monitor_status?: string
   maximum: number
   submissions: {id: string; status: string; source: string; reason: string | null; locator?: string; excerpt?: string; reviewer?: string; decided_at?: string}[]
   findings: {id: string; fund: string; source: string; date: string | null; summary: string; reason: string}[]
 }
 
-/** Main's USTB evidence investigation, unchanged, shown in the USTB row when its weight is unverified. */
 function EvidenceInvestigation({ auditId, onEvidenceSubmitted }: { auditId: string; onEvidenceSubmitted: () => void }) {
   const [result, setResult] = useState<Investigation>()
   const [busy, setBusy] = useState(false)
@@ -193,16 +194,17 @@ function EvidenceInvestigation({ auditId, onEvidenceSubmitted }: { auditId: stri
   }
   return <div>
     <button type="button" disabled={busy} onClick={() => void investigate()}>
-      {busy ? 'Checking local evidence…' : 'Investigate USTB exposure'}
+      {busy ? 'Checking evidence…' : 'Investigate USTB exposure'}
     </button>
     {error && <p role="alert">{error}</p>}
     {result && <section><h5>USTB / BUIDL evidence investigation</h5>
       <p role="status">{result.submissions.some(submission => submission.status === "accepted") ? "An approved disclosure is available. Check the comparison for the current weight." : result.status === 'conflict'
         ? 'Sources disagree about the BUIDL weight at the same portfolio cutoff.'
-        : result.status === 'supported' ? 'A dated USTB disclosure supports the BUIDL weight.'
+        : result.status === 'supported' ? 'A dated USTB disclosure reports a weight. Review and approve the disclosure before using it in the comparison.'
         : 'Exposure remains unverified in the checked sources. A dated USTB portfolio disclosure reporting BUIDL weight is needed.'}</p>
-      <p>{result.saved ? 'Investigation saved to this audit.' : 'Save this evidence gap for follow-up.'} Current audit limit: {result.maximum / 100}%.</p>
-      {!result.saved && <button type="button" disabled={busy} onClick={() => void investigate(true)}>Save investigation</button>}
+      {result.monitor_status === 'unavailable' && <p>The latest USTB check is unavailable. Showing the evidence on record.</p>}
+      <p>{result.needs_save ? 'Save these findings for follow-up.' : 'Investigation saved to this audit.'} Current audit limit: {result.maximum / 100}%.</p>
+      {result.needs_save && <button type="button" disabled={busy} onClick={() => void investigate(true)}>Save investigation</button>}
       {result.saved && <form onSubmit={async event => {
         event.preventDefault()
         const fields = Object.fromEntries(new FormData(event.currentTarget))

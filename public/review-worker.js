@@ -55,6 +55,15 @@ self.onmessage = ({data}) => {
       const write = data.method === 'POST'
       let args = data.args
       let issuerFeedUnavailable = false
+      if (data.path === '/api/investigate' && !replay) {
+        try {
+          const feed = await (await resource('/api/issuer/ousg')).json()
+          if (feed.schema !== 1) throw new Error('Invalid issuer review feed.')
+          args = { ...args, monitor: feed.ustb_holdings_discovery ?? null }
+        } catch {
+          args = { ...args, monitor: { attempt: { status: 'unavailable' } } }
+        }
+      }
       if (data.path === '/api/market-change' && !replay) {
         const observations = await (await resource('/review-runtime/market-history.json')).json()
         if (!Array.isArray(observations)) throw new Error('Invalid market observation history.')

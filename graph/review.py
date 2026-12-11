@@ -435,7 +435,25 @@ def investigate_exposure(conn, target, documents=EVIDENCE):
             "supported" if supported else "unverified"}
 
 
-def exposure_investigation(conn, audit_id, *, save=False):
+def monitored_ustb_evidence(monitor):
+    state = monitor.get("verified") if monitor else None
+    if not state:
+        return None
+    observation = state["evidence"]
+    source, cutoff, weight, fingerprint = (observation[key] for key in ("source", "as_of", "buidl_weight_bps", "table_sha256"))
+    if (observation["fund"] != "ustb" or source != "https://superstate.com/assets/ustb" or
+            date.fromisoformat(cutoff).isoformat() != cutoff or len(fingerprint) != 64 or
+            any(character not in "0123456789abcdef" for character in fingerprint) or
+            (weight is not None and (type(weight) is not int or not 0 <= weight <= 10000))):
+        raise ValueError("Invalid monitored USTB evidence.")
+    summary = ("Superstate's monitored holdings table does not report a BUIDL weight." if weight is None else
+               f"Superstate's monitored holdings table reports {weight // 100}.{weight % 100:02d}% in BUIDL. Review is required to update the comparison.")
+    return {"id": "superstate-ustb-monitor-" + fingerprint, "fund": "ustb", "kind": "portfolio",
+            "source": source, "date": cutoff, "weight": weight, "summary": summary,
+            "table_sha256": fingerprint}
+
+
+def exposure_investigation(conn, audit_id, *, save=False, monitor=None):
     """Review the same evidence gap across sessions using the audit as its owner."""
     audits = read(conn, """
         MATCH (a:SwitchAudit {id:$audit})
@@ -445,9 +463,16 @@ def exposure_investigation(conn, audit_id, *, save=False):
     if not audits:
         raise ValueError("Save a BUIDL exposure limit before opening an investigation.")
 
-    result = investigate_exposure(conn, "ustb")
+    observed = monitored_ustb_evidence(monitor)
+    sources = EVIDENCE if not observed else (*EVIDENCE, observed)
+    result = investigate_exposure(conn, "ustb", sources)
     key = digest([audit_id, "ustb", "buidl"])
-    if save:
+    saved = read(conn, """
+        MATCH (:SwitchAudit {id:$audit})-[:HAS_INVESTIGATION]->(i:ExposureInvestigation {id:$id})
+        RETURN i.result AS result
+        """, audit=audit_id, id=key)
+    saved_result = json.loads(saved[0]["result"]) if saved else None
+    if save and (observed or saved_result is None):
         read(conn, """
             MATCH (a:SwitchAudit {id:$audit}), (f:Fund {id:'ustb'}), (u:Fund {id:'buidl'})
             MERGE (i:ExposureInvestigation {id:$id})
@@ -456,18 +481,17 @@ def exposure_investigation(conn, audit_id, *, save=False):
             MERGE (i)-[:INVESTIGATES_DESTINATION]->(f)
             MERGE (i)-[:INVESTIGATES_HOLDING]->(u)
             """, audit=audit_id, id=key, result=canonical(result))
-    saved = read(conn, """
-        MATCH (:SwitchAudit {id:$audit})-[:HAS_INVESTIGATION]->(i:ExposureInvestigation {id:$id})
-        RETURN i.result AS result
-        """, audit=audit_id, id=key)
+        saved_result = result
     submissions = read(conn, """
         MATCH (:SwitchAudit {id:$audit})-[:HAS_INVESTIGATION]->(:ExposureInvestigation {id:$id})
               -[:SUBMITTED_EVIDENCE]->(c:Candidate)
         RETURN c.id AS id, c.status AS status, c.source AS source, c.reason AS reason, c.locator AS locator, c.excerpt AS excerpt,
                c.reviewer AS reviewer, c.decidedAt AS decided_at, c.sourceChecked AS source_checked ORDER BY id
         """, audit=audit_id, id=key)
-    return {**(json.loads(saved[0]["result"]) if saved else result), "submissions": submissions,
-            "saved": bool(saved), "maximum": audits[0]["maximum"]}
+    current = result if observed or saved_result is None else saved_result
+    return {**current, "submissions": submissions, "saved": saved_result is not None,
+            "needs_save": current != saved_result, "maximum": audits[0]["maximum"],
+            **({"monitor_status": monitor.get("attempt", {}).get("status")} if monitor else {})}
 
 
 def audit_packet(conn, key):

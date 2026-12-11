@@ -130,7 +130,8 @@ def stage_ustb_evidence(conn, audit, date, percent, source, locator="", excerpt=
     weights = {Decimal(value) for value in re.findall(r"(?<![\d.\-])(\d+(?:\.\d+)?)\s*%", excerpt)}
     if not re.search(r"\bBUIDL\b", excerpt, re.I) or Decimal(percent) not in weights:
         raise ValueError("The excerpt must identify BUIDL and contain the reported weight.")
-    exposure_investigation(conn, audit, save=True)
+    if not exposure_investigation(conn, audit)["saved"]:
+        exposure_investigation(conn, audit, save=True)
     candidate = stage(conn, f"fund,as_of,underlying,weight_percent\nustb,{date},buidl,{Decimal(percent):.2f}", source, locator=locator, excerpt=excerpt)
     read(conn, """
         MATCH (:SwitchAudit {id:$audit})-[:HAS_INVESTIGATION]->(i:ExposureInvestigation),
