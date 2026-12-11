@@ -111,6 +111,7 @@ jobs:
         run: |
           python graph/replay_switch_audit.py reports/switch-audit.json
           python graph/replay_switch_audit.py reports/switch-audit.json --verify
+          python graph/verify_audit_packet.py reports/switch-audit.json --explain > reports/switch-audit-explanation.json
           python graph/package_switch_replay.py reports/switch-audit.json reports/switch-audit-replay.zip
       - name: Validate the published audit packet schema
         shell: pwsh

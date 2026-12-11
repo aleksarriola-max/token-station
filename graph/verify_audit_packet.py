@@ -214,15 +214,49 @@ def replay_exposure_events(packet):
             "events": len(events), "crossings": crossing_count}
 
 
+def explain(packet):
+    summary = verify(packet)
+    payload = packet["payload"]
+    audit, latest = payload["audit"], payload["revisions"][0]
+    investigation = payload["investigation"]
+    return {
+        **summary,
+        "persona": audit["persona"],
+        "exposure": {
+            "status": "unknown" if audit.get("weight") is None else "recorded",
+            "weight_bps": audit.get("weight"),
+            "limit_bps": audit.get("limitBps"),
+            "history": replay_exposure_events(packet),
+            "crossings": replay_crossings(packet),
+        },
+        "latest_revision": {
+            "trigger": latest["trigger"],
+            "rules_sha256": latest.get("rules_sha256"),
+            "issuer_capture": latest.get("issuer_capture"),
+            "access": latest["result"].get("access"),
+            "custody": latest["result"].get("custody"),
+        },
+        "publication_approvals": payload.get("publication_approvals", []),
+        "investigation": (
+            {"status": investigation["status"], "findings": investigation["findings"]}
+            if investigation else {"status": "not_recorded", "findings": []}
+        ),
+    }
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("packet", type=Path)
-    parser.add_argument("--replay-crossings", action="store_true", help="Recompute recorded exposure crossings")
-    parser.add_argument("--replay-exposure-history", action="store_true", help="Replay the recorded limit and exposure events")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--explain", action="store_true", help="Show decision evidence and missing coverage")
+    mode.add_argument("--replay-crossings", action="store_true", help="Recompute recorded exposure crossings")
+    mode.add_argument("--replay-exposure-history", action="store_true", help="Replay the recorded limit and exposure events")
     args = parser.parse_args()
     try:
         packet = json.loads(args.packet.read_text(encoding="utf-8"))
-        if args.replay_exposure_history:
+        if args.explain:
+            result = explain(packet)
+        elif args.replay_exposure_history:
             result = replay_exposure_events(packet)
         elif args.replay_crossings:
             result = {"crossings": replay_crossings(packet)}
