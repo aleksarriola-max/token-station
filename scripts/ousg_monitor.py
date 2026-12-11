@@ -109,6 +109,9 @@ def update(state, pub, now, action="scan", candidate="", reviewer="", reason="",
         if capture:
             found["detection_capture"] = state["observed"]["capture"]
         state["candidates"].append(found)
+    elif (action == "scan" and found and found["status"] == "superseded"
+          and (pub["as_of"], pub["positions"]) != (current["as_of"], current["positions"])):
+        found.update(status="pending", prior=current, returned_at=now)
     for item in state["candidates"]:
         if item["status"] == "pending" and item["id"] != identity:
             item["status"] = "superseded"

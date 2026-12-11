@@ -117,6 +117,28 @@ class ReviewTest(unittest.TestCase):
             verify(packet)
         self.assertEqual(len(audited["alerts"]), 1)
 
+    def test_returning_issuer_candidate_requires_fresh_review(self):
+        from scripts.ousg_monitor import fingerprint, update
+
+        feed = {"approved": [], "candidates": []}
+        first = {**publication("2026-12-09"), "as_of": "2026-12-10", "positions": {"buidl": 3344}}
+        second = {**first, "positions": {"buidl": 3350}}
+        update(feed, first, "first scan")
+        original = json.dumps(feed, sort_keys=True)
+        with self.assertRaisesRegex(ValueError, "current pending fingerprint"):
+            update(feed, second, "changed before approval", "approve", fingerprint(first), "QA", "Review")
+        self.assertEqual(json.dumps(feed, sort_keys=True), original)
+        update(feed, second, "second scan")
+        self.assertEqual([item["status"] for item in feed["candidates"]], ["superseded", "pending"])
+        with self.assertRaisesRegex(ValueError, "current pending fingerprint"):
+            update(feed, first, "returned before scan", "approve", fingerprint(first), "QA", "Review")
+        update(feed, first, "return scan")
+        self.assertEqual([item["status"] for item in feed["candidates"]], ["pending", "superseded"])
+        self.assertEqual(feed["candidates"][0]["returned_at"], "return scan")
+        self.assertEqual(feed["approved"], [])
+        update(feed, first, "approval", "approve", fingerprint(first), "QA", "Checked the returning observation")
+        self.assertEqual(feed["approved"], [first])
+
     def test_selective_reaudit_replays_real_snapshots(self):
         self.assertEqual(self.accept(publication("2026-10-05"))["replayed"], True)
         result = self.accept(publication("2026-12-09"))
