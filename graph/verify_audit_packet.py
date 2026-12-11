@@ -1,9 +1,45 @@
 """Verify a Token Station export checksum and summarize its recorded decision."""
 import argparse
+from datetime import date
+from decimal import Decimal, InvalidOperation
 import json
 from pathlib import Path
+import re
 
 from review import digest
+
+
+def verify_schedule(record):
+    evidence = record["evidence"]
+    accession = evidence["accession"]
+    if (record["fund"], evidence["fund"], evidence["series"]) != ("benji", "benji", "S000067043"):
+        raise ValueError("Regulatory schedule differs from the supported fund and series.")
+    if (not re.fullmatch(r"\d{10}-\d{2}-\d{6}", accession) or
+            not re.fullmatch(r"[0-9a-f]{64}", evidence["sha256"]) or
+            evidence.get("form") not in (None, "N-MFP3", "N-MFP3/A")):
+        raise ValueError("Regulatory schedule filing identity is invalid.")
+    source = f"https://www.sec.gov/Archives/edgar/data/1786958/{accession.replace('-', '')}/{accession}-index.htm"
+    if evidence["url"] != source or date.fromisoformat(evidence["as_of"]).isoformat() != evidence["as_of"]:
+        raise ValueError("Regulatory schedule source or cutoff is invalid.")
+    if not all(isinstance(record[field], str) and record[field].strip()
+               for field in ("reviewer", "rationale", "approved_at")):
+        raise ValueError("Regulatory schedule approval is missing its decision record.")
+    schedule = evidence["portfolio_schedule"]
+    categories = schedule["categories"]
+    counts = [category["rows"] for category in categories]
+    names = [category["name"] for category in categories]
+    if (schedule["value_field"] != "includingValueOfAnySponsorSupport" or schedule["incomplete_rows"] != 0 or
+            type(schedule["rows"]) is not int or schedule["rows"] <= 0 or
+            any(type(count) is not int or count <= 0 for count in counts) or sum(counts) != schedule["rows"] or
+            any(not isinstance(name, str) or not name.strip() for name in names) or len(set(names)) != len(names)):
+        raise ValueError("Regulatory schedule category counts do not reconcile.")
+    try:
+        values = [Decimal(category["reported_value_usd"]) for category in categories]
+    except InvalidOperation as error:
+        raise ValueError("Invalid reported regulatory schedule value.") from error
+    if any(not value.is_finite() or value < 0 for value in values):
+        raise ValueError("Invalid reported regulatory schedule value.")
+    return accession
 
 
 def verify(packet):
@@ -17,12 +53,14 @@ def verify(packet):
     sequences = list(range(audit["revisions"], 0, -1))
     if [revision["sequence"] for revision in revisions] != sequences:
         raise ValueError("Revision sequences must be complete and descending.")
+    schedules = set()
     for revision in revisions:
         result = revision["result"]
         if (revision["id"] != f"{audit['id']}:{revision['sequence']}" or
                 (result["origin"], result["target"], revision["persona"]) !=
                 (audit["origin"], audit["target"], audit["persona"])):
             raise ValueError("Revision identity differs from the audit.")
+        schedules.update(verify_schedule(record) for record in result.get("reviewed_schedules", []))
     alerts = audit.get("alerts", [])
     if len({alert["publication"] for alert in alerts}) != len(alerts):
         raise ValueError("Duplicate alert for a publication.")
@@ -59,6 +97,7 @@ def verify(packet):
         "revision": revisions[0]["sequence"],
         "alerts": len(audit.get("alerts", [])),
         "provider_findings": len(payload.get("provider_findings", [])),
+        "regulatory_filings": len(schedules),
         "evidence_reviews": len((payload["investigation"] or {}).get("submissions", [])),
     }
 

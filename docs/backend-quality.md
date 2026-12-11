@@ -1,0 +1,14 @@
+# Backend quality review
+
+This is the second phase of the Token Station engineering goal. The immediate delivery path is the integrated switch audit, evidence approval, and reproducible judge walkthrough. This phase uses [Polyfork's published workflow](https://devpost.com/software/polyfork) and [public API](https://polyfork.dev/api) as design references. Its [public repository](https://github.com/lucas-martinic/polyfork-catalog) contains the catalog index.
+
+| Polyfork practice | Token Station today | Implementation and acceptance |
+| --- | --- | --- |
+| Reusable parametric artifact | The audit exports JSON with a checksum, revision history, evidence, and decisions. A separate research flow saves a portable Relate graph. | Define a versioned replay input containing the rules version, evidence digests, cutoff, profile, and limit. From a clean environment, replay BUIDL → OUSG at 32% and recover the exported crossing and revision results. |
+| Independent measurement and fresh review | The packet verifier checks recorded consistency. Relate selects impacted audits, with exhaustive recomputation as a reference in CI. | Recompute the decision from pinned inputs. Fail on inconsistent dates, amounts, identifiers, or unsupported evidence. Test mutation of the export even when its checksum has been recomputed. |
+| Explicit coverage in the API | The research classifier distinguishes supported, unverified, and conflicting evidence. The personal review API runs locally in the browser. | Document a versioned read contract and make it accessible through a local command. A second consumer should identify the missing evidence, recover the decision rationale, and follow each citation. |
+| Publication gates and operational recovery | OUSG and BENJI capture retain previous evidence through source failure. Review decisions and retries have regression tests. | Verify a complete sequence covering source outage, recovery, corrected publication, duplicate delivery, and selective audit revision. Keep ambiguous or incomplete documents in review. |
+| Lessons reused by later runs | Regressions are recorded as code and tests. | Turn review failures into proposed regression inputs. Require a source or a labeled synthetic fixture and a reviewed change before altering verifier rules. |
+| Product proof and measurable throughput | Relate evaluation, native/WASM parity, and selective versus exhaustive timings are reproducible. | Package the same inputs, expected results, outputs, and command together. Report reach, error counts, and latency separately for read-only replay and approval with writes. |
+
+The first slice extends the existing packet verifier to check reviewed EDGAR schedule identity, approval, and category counts. Claims about source authenticity still require comparison against official source bytes. Benchmark fixtures should remain labeled as synthetic. The core workflow must continue to run without paid model credentials.

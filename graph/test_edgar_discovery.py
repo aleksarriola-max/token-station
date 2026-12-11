@@ -133,7 +133,8 @@ class EdgarDiscoveryTest(unittest.TestCase):
             b"<includingValueOfAnySponsorSupport>4.00</includingValueOfAnySponsorSupport>"
             b"</scheduleOfPortfolioSecuritiesInfo></formData>")))
         filing.update(accession="0002071691-26-025490", url="https://www.sec.gov/Archives/edgar/data/1786958/000207169126025490/0002071691-26-025490-index.htm")
-        amendment = {**filing, "accession": "0002071691-26-025491", "form": "N-MFP3/A", "sha256": "a" * 64}
+        amendment = {**filing, "accession": "0002071691-26-025491", "form": "N-MFP3/A", "sha256": "a" * 64,
+                     "url": "https://www.sec.gov/Archives/edgar/data/1786958/000207169126025491/0002071691-26-025491-index.htm"}
         self.check_replacement(filing, amendment)
 
     @unittest.skipUnless(os.getenv("SEC_CONTACT_EMAIL"), "EDGAR live replay requires SEC_CONTACT_EMAIL")
@@ -151,7 +152,8 @@ class EdgarDiscoveryTest(unittest.TestCase):
 
     def check_replacement(self, filing, amendment):
         from test_review import ReviewTest
-        from review import approve_regulatory_schedule, history, record, transaction
+        from review import approve_regulatory_schedule, audit_packet, digest, history, record, transaction
+        from verify_audit_packet import verify
         case = ReviewTest()
         self.addCleanup(case.doCleanups)
         case.setUp()
@@ -187,4 +189,10 @@ class EdgarDiscoveryTest(unittest.TestCase):
         self.assertEqual(latest["result"]["reviewed_schedules"][0]["evidence"]["accession"], amendment["accession"])
         self.assertEqual(prior, newest)
         self.assertEqual(baseline, previous)
+        packet = audit_packet(case.conn, key)
+        self.assertEqual(verify(packet)["regulatory_filings"], 2)
+        packet["payload"]["revisions"][0]["result"]["reviewed_schedules"][0]["evidence"]["portfolio_schedule"]["rows"] += 1
+        packet["sha256"] = digest(packet["payload"])
+        with self.assertRaisesRegex(ValueError, "category counts do not reconcile"):
+            verify(packet)
 
