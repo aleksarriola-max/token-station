@@ -3,6 +3,7 @@ import { PERSONAS, type Persona } from './api'
 import { EvidenceList, type Evidence } from './ControlRoom'
 import { pct } from './controlRoomModel'
 import { reviewRequest } from './reviewFetch'
+import { inputCents } from './researchPortfolio'
 
 const funds = ['buidl', 'benji', 'ousg', 'usdy', 'usyc', 'ustb']
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 })
@@ -13,8 +14,8 @@ type Comparison = Policy & { rows: Row[] }
 
 export function PolicyResearch({ persona }: { persona: Persona }) {
   const [comparison, setComparison] = useState<Comparison>()
-  const [budget, setBudget] = useState(1_000_000)
-  const [allocations, setAllocations] = useState<Record<string, number>>({})
+  const [budget, setBudget] = useState('1000000')
+  const [allocations, setAllocations] = useState<Record<string, string>>({})
   const [shock, setShock] = useState(1)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -30,10 +31,14 @@ export function PolicyResearch({ persona }: { persona: Persona }) {
     setComparison(undefined)
     setWatched({})
     try {
-      const freshness = await reviewRequest<{ issuerFeedUnavailable?: boolean }>('/api/publications/check', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
-      })
-      setFeedUnavailable(Boolean(freshness.issuerFeedUnavailable))
+      try {
+        const freshness = await reviewRequest<{ issuerFeedUnavailable?: boolean }>('/api/publications/check', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+        })
+        setFeedUnavailable(Boolean(freshness.issuerFeedUnavailable))
+      } catch {
+        setFeedUnavailable(true)
+      }
       setComparison(await reviewRequest<Comparison>('/api/research-policy?' + policy))
     } catch (failure) { setError(String(failure)) }
     finally { setBusy(false) }
@@ -55,17 +60,18 @@ export function PolicyResearch({ persona }: { persona: Persona }) {
   }
 
   const legs = funds.map(fund => ({
-    fund, amount: allocations[fund] ?? 0,
+    fund, cents: inputCents(allocations[fund] || '0'),
     row: comparison?.rows.find(row => row.target === fund),
-  }))
-  const allocated = legs.reduce((total, leg) => total + leg.amount, 0)
-  const valid = budget > 0 && allocated <= budget && legs.every(leg => Number.isFinite(leg.amount) && leg.amount >= 0)
+  })).map(leg => ({ ...leg, amount: (leg.cents ?? 0) / 100 }))
+  const budgetCents = inputCents(budget)
+  const allocated = legs.reduce((total, leg) => total + (leg.cents ?? 0), 0)
+  const valid = budgetCents != null && budgetCents > 0 && allocated <= budgetCents && legs.every(leg => leg.cents != null)
   const unknown = legs.filter(leg => leg.fund !== comparison?.origin && leg.row?.position?.weight == null)
     .reduce((total, leg) => total + leg.amount, 0)
   const knownExposure = legs.reduce((total, leg) =>
     total + leg.amount * (leg.fund === comparison?.origin ? 1 : (leg.row?.position?.weight ?? 0) / 10000), 0)
   const upper = knownExposure + unknown
-  const portfolioLimit = budget * (comparison?.maximum ?? 0) / 10000
+  const portfolioLimit = (budgetCents ?? 0) / 100 * (comparison?.maximum ?? 0) / 10000
   const portfolioStatus = knownExposure > portfolioLimit ? 'Known exposure exceeds the limit'
     : upper <= portfolioLimit ? 'Within the limit across this exposure range'
     : 'Missing holdings could change the result'
@@ -100,14 +106,14 @@ export function PolicyResearch({ persona }: { persona: Persona }) {
       <h4>Test your own allocation</h4>
       <p>Enter hypothetical positions. The remaining budget is treated as unallocated cash with zero exposure to the tracked fund.</p>
       <div className="market-controls">
-        <label>Portfolio budget (USD)<input type="number" min="0.01" step=".01" value={budget || ''} onChange={e => setBudget(Number(e.target.value))} /></label>
+        <label>Portfolio budget (USD)<input type="number" min="0.01" step=".01" value={budget} onChange={e => setBudget(e.target.value)} /></label>
         {legs.map(leg => <label key={leg.fund}>{leg.fund.toUpperCase()} allocation (USD)
-          <input type="number" min="0" step=".01" value={leg.amount || ''} onChange={e => setAllocations({ ...allocations, [leg.fund]: Number(e.target.value) })} />
+          <input type="number" min="0" step=".01" value={allocations[leg.fund] ?? ''} onChange={e => setAllocations({ ...allocations, [leg.fund]: e.target.value })} />
         </label>)}
         <label>Hypothetical decline in {comparison.origin.toUpperCase()} (%)<input type="number" min="0" max="100" step=".01" value={shock} onChange={e => setShock(Number(e.target.value))} /></label>
       </div>
       {valid ? <div aria-live="polite">
-        <p>{usd.format(budget - allocated)} unallocated · {usd.format(unknown)} allocated to destinations with unknown direct holding weights.</p>
+        <p>{usd.format(((budgetCents ?? 0) - allocated) / 100)} unallocated · {usd.format(unknown)} allocated to destinations with unknown direct holding weights.</p>
         <p><strong>{portfolioStatus}.</strong> Direct exposure on this budget: {usd.format(knownExposure)} to {usd.format(upper)}.</p>
         {shock >= 0 && shock <= 100 && <p>Isolated loss under your hypothetical shock: {usd.format(knownExposure * shock / 100)} to {usd.format(upper * shock / 100)}. This range excludes indirect holdings and other market moves.</p>}
         <ul>{legs.filter(leg => leg.amount > 0 && leg.row).map(leg => {
@@ -117,7 +123,7 @@ export function PolicyResearch({ persona }: { persona: Persona }) {
         })}
           {legs.some(leg => leg.fund === comparison.origin && leg.amount > 0) && <li>{comparison.origin.toUpperCase()} · Direct holding. Eligibility and minimum are outside this destination comparison.</li>}
         </ul>
-      </div> : <p role="alert">Use a positive budget and keep total allocations at or below it.</p>}
+      </div> : <p role="alert">Use dollar amounts with at most two decimals, a positive budget, and allocations at or below it.</p>}
       <p>For updates, open a saved decision and check reviewed publications. A revised audit is flagged for review. The simulator does not monitor while the app is closed.</p>
     </>}
   </section>
