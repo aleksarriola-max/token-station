@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://token-station.aleksarriola.workers.dev/audit-packet-v1.schema.json",
+  "title": "Token Station audit packet v1",
+  "type": "object",
+  "required": ["payload", "sha256"],
+  "properties": {
+    "sha256": { "$ref": "#/$defs/hash" },
+    "payload": {
+      "type": "object",
+      "required": ["schema", "audit", "revisions", "investigation"],
+      "properties": {
+        "schema": { "const": 1 },
+        "audit": { "$ref": "#/$defs/audit" },
+        "revisions": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/revision" } },
+        "investigation": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/investigation" }] },
+        "provider_findings": { "type": "array", "items": { "type": "object" } },
+        "exposure_events": { "type": "array", "items": { "$ref": "#/$defs/exposureEvent" } }
+      }
+    }
+  },
+  "$defs": {
+    "hash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "basisPoints": { "type": "integer", "minimum": 0, "maximum": 10000 },
+    "optionalWeight": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/basisPoints" }] },
+    "publicationId": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/hash" }] },
+    "sequence": { "type": "integer", "minimum": 1 },
+    "fund": { "enum": ["buidl", "ustb", "benji", "ousg", "usdy", "usyc"] },
+    "audit": {
+      "type": "object",
+      "required": ["id", "origin", "target", "persona", "revisions"],
+      "properties": {
+        "id": { "$ref": "#/$defs/hash" },
+        "origin": { "$ref": "#/$defs/fund" },
+        "target": { "$ref": "#/$defs/fund" },
+        "persona": { "type": "string", "minLength": 1 },
+        "revisions": { "$ref": "#/$defs/sequence" },
+        "limitBps": { "$ref": "#/$defs/optionalWeight" },
+        "weight": { "$ref": "#/$defs/optionalWeight" },
+        "weightPublication": { "$ref": "#/$defs/publicationId" },
+        "alerts": { "type": "array", "items": { "$ref": "#/$defs/alert" } }
+      }
+    },
+    "alert": {
+      "type": "object",
+      "required": ["prior", "maximum", "weight", "publication", "source", "date"],
+      "properties": {
+        "prior": { "$ref": "#/$defs/basisPoints" },
+        "maximum": { "$ref": "#/$defs/basisPoints" },
+        "weight": { "$ref": "#/$defs/basisPoints" },
+        "publication": { "$ref": "#/$defs/hash" },
+        "source": { "type": "string", "format": "uri" },
+        "date": { "type": "string", "format": "date" }
+      }
+    },
+    "publication": {
+      "type": "object",
+      "required": ["fund", "as_of", "source", "coverage", "positions"],
+      "properties": {
+        "fund": { "$ref": "#/$defs/fund" },
+        "as_of": { "type": "string", "format": "date" },
+        "source": { "type": "string", "format": "uri" },
+        "coverage": { "enum": ["partial", "complete_tracked"] },
+        "positions": { "type": "object", "additionalProperties": { "$ref": "#/$defs/basisPoints" } }
+      }
+    },
+    "revision": {
+      "type": "object",
+      "required": ["id", "sequence", "persona", "result", "publication", "trigger"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-f0-9]{64}:[1-9][0-9]*$" },
+        "sequence": { "$ref": "#/$defs/sequence" },
+        "persona": { "type": "string" },
+        "publication": { "$ref": "#/$defs/publicationId" },
+        "trigger": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/publication" }] },
+        "recorded_at": { "type": ["string", "null"] },
+        "result": {
+          "type": "object",
+          "required": ["origin", "target", "portfolio_positions"],
+          "properties": {
+            "origin": { "$ref": "#/$defs/fund" },
+            "target": { "$ref": "#/$defs/fund" },
+            "portfolio_positions": { "type": "array", "items": { "$ref": "#/$defs/position" } }
+          }
+        }
+      }
+    },
+    "position": {
+      "type": "object",
+      "required": ["fund", "underlying", "date", "source", "weight_bps"],
+      "properties": {
+        "fund": { "$ref": "#/$defs/fund" },
+        "underlying": { "$ref": "#/$defs/fund" },
+        "date": { "type": "string", "format": "date" },
+        "source": { "type": "string", "format": "uri" },
+        "weight_bps": { "$ref": "#/$defs/basisPoints" }
+      }
+    },
+    "exposureEvent": {
+      "type": "object",
+      "required": ["sequence", "kind", "maximum", "weight", "prior", "publication", "disclosure"],
+      "properties": {
+        "sequence": { "$ref": "#/$defs/sequence" },
+        "kind": { "enum": ["limit", "publication"] },
+        "maximum": { "$ref": "#/$defs/basisPoints" },
+        "weight": { "$ref": "#/$defs/optionalWeight" },
+        "prior": { "$ref": "#/$defs/optionalWeight" },
+        "publication": { "$ref": "#/$defs/publicationId" },
+        "disclosure": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/publication" }] },
+        "audit_revision": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/sequence" }] }
+      }
+    },
+    "investigation": {
+      "type": "object",
+      "required": ["status", "findings", "submissions"],
+      "properties": {
+        "status": { "enum": ["unverified", "supported", "conflict"] },
+        "findings": { "type": "array", "items": { "type": "object" } },
+        "submissions": { "type": "array", "items": { "type": "object" } },
+        "revisions": { "type": "array", "items": {
+          "type": "object", "required": ["sequence", "sha256", "result"],
+          "properties": {
+            "sequence": { "$ref": "#/$defs/sequence" },
+            "sha256": { "$ref": "#/$defs/hash" },
+            "saved_at": { "type": ["string", "null"] },
+            "result": { "type": "object", "required": ["status", "findings"] }
+          }
+        } }
+      }
+    }
+  }
+}

@@ -82,6 +82,13 @@ jobs:
         run: |
           python graph/replay_switch_audit.py reports/switch-audit.json
           python graph/replay_switch_audit.py reports/switch-audit.json --verify
+      - name: Validate the published audit packet schema
+        shell: pwsh
+        run: |
+          $packet = Get-Content -Raw reports/switch-audit.json
+          if (-not (Test-Json -Json $packet -SchemaFile public/audit-packet-v1.schema.json)) {
+            throw 'The exported audit does not match the v1 schema.'
+          }
       - run: python -m unittest discover -s graph/crew
       - name: Run crew tests on a store with existing history
         run: |
