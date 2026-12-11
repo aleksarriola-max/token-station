@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import './station.css'
+import { IssuerCaptureDetails, type IssuerCapture } from './IssuerMonitor'
 import { usePlayOnChange } from './winter'
 import { PERSONAS, type Persona } from './api'
 import { reviewFetch, reviewRequest } from './reviewFetch'
@@ -179,7 +180,7 @@ type Investigation = {
   revisions?: {sequence: number; saved_at: string | null; result: {status: string; findings: {id: string}[]}}[]
   maximum: number
   submissions: {id: string; status: string; source: string; reason: string | null; locator?: string; excerpt?: string; reviewer?: string; decided_at?: string}[]
-  findings: {id: string; fund: string; source: string; date: string | null; summary: string; reason: string; table_sha256?: string}[]
+  findings: {id: string; fund: string; source: string; date: string | null; summary: string; reason: string; table_sha256?: string; issuer_capture?: IssuerCapture}[]
 }
 
 function EvidenceInvestigation({ auditId, onEvidenceSubmitted }: { auditId: string; onEvidenceSubmitted: () => void }) {
@@ -265,6 +266,8 @@ function EvidenceInvestigation({ auditId, onEvidenceSubmitted }: { auditId: stri
       <ul>{result.findings.map(doc => <li key={doc.id}>
         <strong>{doc.fund.toUpperCase()} · {reasons[doc.reason]}</strong>
         <p>{doc.summary} <a href={doc.source}>{doc.date ?? 'View issuer document'}</a></p>
+        {doc.issuer_capture && <IssuerCaptureDetails capture={doc.issuer_capture}
+          title="Source capture for this finding" />}
         {doc.table_sha256 && doc.reason === 'supports_weight' && result.status === 'supported' &&
           result.monitor_status && result.monitor_status !== 'unavailable' && <button type="button" disabled={busy}
             onClick={() => void stageMonitored(doc.table_sha256!)}>Queue monitored disclosure for review</button>}
