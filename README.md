@@ -387,3 +387,9 @@ five fresh example workspaces with assets already loaded. Time from clicking
 Prepare judge walkthrough until the pending publication appeared had a median
 of 1.84 s and a range of 1.80–1.94 s, including browser automation overhead.
 This is a desktop smoke measurement; cold asset loading and mobile are separate.
+
+A separate narrow-viewport smoke check measured the document at 375 CSS pixels.
+It completed the historical approval, opened the destination comparison and saved
+a USTB investigation. The document width stayed at 375 pixels with the excerpt
+form visible. This check validates narrow layout behavior on desktop browser
+automation and does not measure performance on a physical phone.
