@@ -5,6 +5,8 @@ type Candidate = { id: string; publication: Portfolio; prior: Portfolio; status:
 type ProviderCheck = {
   verified?: {evidence: {value: string; url: string; location: string; as_of: string}; checked_at: string; sha256: string}
   attempts: {at: string; status: string}[]
+  changes?: {id: string; at: string; changed: string[]; previous: {evidence: {value: string; as_of: string}};
+    current: {evidence: {value: string; as_of: string; url: string}}}[]
 }
 type Feed = { observed: { publication: Portfolio; checked_at: string }; candidates: Candidate[]; provider_documents?: Record<string, ProviderCheck>; attempts?: {at: string; status: string; cutoff: string | null}[] }
 
@@ -54,6 +56,11 @@ export function IssuerMonitor() {
           {' '}<a href={source.verified.evidence.url}>{source.verified.evidence.location}</a>
           {' '}· Verified {source.verified.checked_at.slice(0,16).replace('T',' ')} UTC
           {source.attempts.at(-1)?.status === 'document_changed' && ' · Document fingerprint changed'}</p>}
+        {source.changes?.map(change => <details key={change.id}>
+          <summary>Auditor evidence change pending review · {change.at.slice(0, 10)}</summary>
+          <p>{change.previous.evidence.value} ({change.previous.evidence.as_of}) → {change.current.evidence.value} ({change.current.evidence.as_of})</p>
+          <p>Fields changed · {change.changed.join(', ')}. <a href={change.current.evidence.url}>Check issuer document</a></p>
+        </details>)}
       </li>)}</ul>
     </details>}
     <a href="?example=issuer#/switch">Try issuer detection and approval in a private example</a>

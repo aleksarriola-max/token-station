@@ -20,6 +20,15 @@ def scan(state, now, verify=verify_live_report):
                 "document_changed" if previous["sha256"] != fingerprint else "unchanged"
             )
             source["verified"] = {"evidence": evidence, "sha256": fingerprint, "checked_at": now}
+            if previous and status == "document_changed":
+                before = previous["evidence"]
+                fields = ("value", "as_of", "published", "scope")
+                changed = [field for field in fields if before.get(field) != evidence.get(field)]
+                changes = source.setdefault("changes", [])
+                if changed and not any(change["id"] == fingerprint for change in changes):
+                    changes.append({"id": fingerprint, "at": now, "status": "pending_review",
+                                    "changed": changed, "previous": previous, "current": source["verified"]})
+                del changes[:-12]
             attempt = {"at": now, "status": status}
         except Exception as error:
             attempt = {"at": now, "status": "verification_failed", "error_type": type(error).__name__}
