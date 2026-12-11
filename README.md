@@ -124,7 +124,7 @@ copy. The next audit resolves the original missing-edge Finding.
 
 The guard and the `--cypher` path are tested here; the model-written path needs a judge's key and was not run in my build environment. Relate's own CLI/MCP server was not used (its install script was blocked where I built this).
 
-Queries built: trace and two-hop exposure (BENJI only, the only fund with a sourced full security-level holdings file), custody concentration, concentration index, yield/fees, pairwise comparison, eligibility traversal, freshness and gaps. **Not built, on purpose:** temporal change (the live API holds a single dated snapshot, so there is nothing real to compare) and full security-level holdings for the other funds.
+Queries built: trace and two-hop exposure (BENJI only, the only fund with a sourced full security-level holdings file), custody concentration, concentration index, yield/fees, pairwise comparison, eligibility traversal, freshness and gaps. Dated market comparisons use ingested observations where available. Full security-level coverage remains limited to BENJI in the graph snapshot.
 
 ## Architecture
 
