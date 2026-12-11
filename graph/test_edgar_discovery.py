@@ -1,11 +1,12 @@
 import json
+import os
 import unittest
 from tempfile import TemporaryDirectory
 from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from scripts.edgar_discovery import FUND_NAME, INDEX, SERIES, discover, inspect_local_filing, verify_document
+from scripts.edgar_discovery import FUND_NAME, INDEX, SERIES, discover, fetch_sec, inspect_local_filing, verify_document
 
 
 def document(series=SERIES, related_series="S000000999", cik="0001786958", form="N-MFP3"):
@@ -127,6 +128,28 @@ class EdgarDiscoveryTest(unittest.TestCase):
         self.assertEqual(schedule["categories"], [{"name": "Treasury", "rows": 2, "reported_value_usd": "4.00"}])
 
     def test_reviewed_schedule_updates_only_audits_with_the_dependency(self):
+        filing = verify_document(document().replace(b"</formData>", (
+            b"<scheduleOfPortfolioSecuritiesInfo><investmentCategory>Treasury</investmentCategory>"
+            b"<includingValueOfAnySponsorSupport>4.00</includingValueOfAnySponsorSupport>"
+            b"</scheduleOfPortfolioSecuritiesInfo></formData>")))
+        filing.update(accession="0002071691-26-025490", url="https://www.sec.gov/Archives/edgar/data/1786958/000207169126025490/0002071691-26-025490-index.htm")
+        amendment = {**filing, "accession": "0002071691-26-025491", "form": "N-MFP3/A", "sha256": "a" * 64}
+        self.check_replacement(filing, amendment)
+
+    @unittest.skipUnless(os.getenv("SEC_CONTACT_EMAIL"), "EDGAR live replay requires SEC_CONTACT_EMAIL")
+    def test_historical_benji_amendment(self):
+        filings = []
+        for accession, form in (("0001752724-24-171438", "N-MFP3"), ("0001752724-24-208573", "N-MFP3/A")):
+            base = "https://www.sec.gov/Archives/edgar/data/1786958/" + accession.replace("-", "")
+            filing = verify_document(fetch_sec(base + "/primary_doc.xml", os.environ["SEC_CONTACT_EMAIL"]))
+            self.assertIsNotNone(filing)
+            self.assertEqual((filing["as_of"], filing["form"]), ("2024-07-31", form))
+            filing.update(accession=accession, url=f"{base}/{accession}-index.htm")
+            filings.append(filing)
+        self.assertNotEqual(filings[0]["sha256"], filings[1]["sha256"])
+        self.check_replacement(*filings)
+
+    def check_replacement(self, filing, amendment):
         from test_review import ReviewTest
         from review import approve_regulatory_schedule, history, record, transaction
         case = ReviewTest()
@@ -134,11 +157,6 @@ class EdgarDiscoveryTest(unittest.TestCase):
         case.setUp()
         with transaction(case.conn):
             key, _ = record(case.conn, "benji", "ustb", "us_qualified_purchaser")
-        filing = verify_document(document().replace(b"</formData>", (
-            b"<scheduleOfPortfolioSecuritiesInfo><investmentCategory>Treasury</investmentCategory>"
-            b"<includingValueOfAnySponsorSupport>4.00</includingValueOfAnySponsorSupport>"
-            b"</scheduleOfPortfolioSecuritiesInfo></formData>")))
-        filing.update(accession="0002071691-26-025490", url="https://www.sec.gov/Archives/edgar/data/1786958/000207169126025490/0002071691-26-025490-index.htm")
         with self.assertRaisesRegex(ValueError, "Confirm"):
             with transaction(case.conn):
                 approve_regulatory_schedule(case.conn, filing, "QA", "Fixture", False)
@@ -151,7 +169,6 @@ class EdgarDiscoveryTest(unittest.TestCase):
         newest, previous = history(case.conn, key)
         self.assertEqual(newest["result"]["portfolio_positions"], previous["result"]["portfolio_positions"])
         self.assertEqual(newest["result"]["reviewed_schedules"][0]["evidence"]["sha256"], filing["sha256"])
-        amendment = {**filing, "accession": "0002071691-26-025491", "form": "N-MFP3/A", "sha256": "a" * 64}
         with self.assertRaisesRegex(ValueError, "explicitly naming"):
             with transaction(case.conn):
                 approve_regulatory_schedule(case.conn, amendment, "QA", "Missing predecessor", True)
