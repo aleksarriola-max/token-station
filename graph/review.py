@@ -97,6 +97,11 @@ def calculate(conn, origin, target, persona):
     return result, watch
 
 
+def evidence_fingerprints(result):
+    return {category: digest(value) for category, value in result.items()
+            if category not in ("origin", "target")}
+
+
 def record(conn, origin, target, persona, publication=None):
     result, watched = calculate(conn, origin, target, persona)
     key = audit_id(origin, target, persona)
@@ -113,10 +118,11 @@ def record(conn, origin, target, persona, publication=None):
         SET a.origin=$origin, a.target=$target, a.persona=$persona,
             a.head=$version, a.state=$state, a.sequence=$sequence
         CREATE (a)-[:HAS_REVISION]->(:AuditRevision {id:$version, sequence:$sequence,
-            result:$result, publication:$publication, recordedAt:$recorded, rulesSha256:$rules})
+            result:$result, publication:$publication, recordedAt:$recorded, rulesSha256:$rules, evidenceSha256:$evidence})
         """, id=key, origin=origin, target=target, persona=persona, version=version,
         state=state, sequence=revision, result=canonical(result), publication=publication,
-        recorded=datetime.now(UTC).isoformat(), rules=rules_fingerprint())
+        recorded=datetime.now(UTC).isoformat(), rules=rules_fingerprint(),
+        evidence=canonical(evidence_fingerprints(result)))
     if previous:
         read(conn, """
             MATCH (new:AuditRevision {id:$new}), (old:AuditRevision {id:$old})
@@ -310,9 +316,11 @@ def history(conn, key):
         MATCH (a:SwitchAudit {id:$id})-[:HAS_REVISION]->(v:AuditRevision)
         OPTIONAL MATCH (p:PortfolioPublication {id:v.publication})
         RETURN a.persona AS persona, v.id AS id, v.sequence AS sequence,
-               v.publication AS publication, v.recordedAt AS recorded_at, v.rulesSha256 AS rules_sha256, p.payload AS trigger, v.result AS result ORDER BY sequence DESC
+               v.publication AS publication, v.recordedAt AS recorded_at, v.rulesSha256 AS rules_sha256,
+               v.evidenceSha256 AS evidence_sha256, p.payload AS trigger, v.result AS result ORDER BY sequence DESC
         """, id=key)
     return [{**row, "result": json.loads(row["result"]),
+             "evidence_sha256": json.loads(row["evidence_sha256"]) if row["evidence_sha256"] else None,
              "trigger": json.loads(row["trigger"]) if row["trigger"] else None} for row in rows]
 
 

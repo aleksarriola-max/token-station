@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import re
 
-from review import audit_id, digest, validate
+from review import audit_id, digest, evidence_fingerprints, validate
 
 
 def verify_schedule(record):
@@ -61,6 +61,9 @@ def verify(packet):
         if rules is not None and (not isinstance(rules, str) or not re.fullmatch(r"[0-9a-f]{64}", rules)):
             raise ValueError("Invalid audit rules fingerprint.")
         result = revision["result"]
+        evidence = revision.get("evidence_sha256")
+        if evidence is not None and evidence != evidence_fingerprints(result):
+            raise ValueError("Audit evidence fingerprints do not match the recorded facts.")
         if (revision["id"] != f"{audit['id']}:{revision['sequence']}" or
                 (result["origin"], result["target"], revision["persona"]) !=
                 (audit["origin"], audit["target"], audit["persona"])):

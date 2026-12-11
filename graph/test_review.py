@@ -7,7 +7,9 @@ from unittest.mock import patch
 import relate
 
 from dependencies import LINKS
-from review import apply_on, curated_publications, history, initialize, list_audits, read, record, set_limit, sync_publications, transaction
+from review import apply_on, audit_packet, digest, curated_publications, history, initialize, list_audits, read, record, set_limit, sync_publications, transaction
+
+from verify_audit_packet import verify
 
 PERSONA = "us_qualified_purchaser"
 
@@ -27,6 +29,17 @@ class ReviewTest(unittest.TestCase):
         with transaction(self.conn):
             self.related = record(self.conn, "buidl", "ousg", PERSONA)[0]
             self.unrelated = record(self.conn, "buidl", "ustb", PERSONA)[0]
+
+    def test_evidence_fingerprints_detect_changed_observations(self):
+        packet = audit_packet(self.conn, self.related)
+        revision = packet["payload"]["revisions"][0]
+        self.assertIn("portfolio_positions", revision["evidence_sha256"])
+        self.assertEqual(verify(packet)["revision"], 1)
+
+        revision["result"]["portfolio_positions"][0]["date"] = "2026-01-01"
+        packet["sha256"] = digest(packet["payload"])
+        with self.assertRaisesRegex(ValueError, "evidence fingerprints"):
+            verify(packet)
 
     def accept(self, pub):
         with transaction(self.conn):

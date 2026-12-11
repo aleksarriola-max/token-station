@@ -24,3 +24,5 @@ For the packaged historical example, `python graph/replay_switch_audit.py report
 Other programs can use the [audit packet v1 JSON Schema](../public/audit-packet-v1.schema.json). Exposure and limits use basis points, with 10,000 representing 100%. A `null` observation means the weight is unknown. The schema checks structure; use the packet verifier for fingerprints, the order of revisions, and exposure calculations.
 
 New revisions include `rules_sha256`, a SHA-256 fingerprint of the Python modules that calculate the audit. Revisions recorded before this field was introduced retain their original results and have no recorded fingerprint. The historical verifier compares recorded fingerprints against the current checkout. The fingerprint identifies the calculation code and provides no issuer signature or independent proof of provenance.
+
+New revisions also pin `evidence_sha256` per evidence category. These fingerprints cover the recorded facts, including their observation dates and cited URLs. Each source keeps its own date. The fingerprint does not certify source bytes or imply a common cutoff across issuers.
