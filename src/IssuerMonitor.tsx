@@ -14,7 +14,10 @@ type ProviderCheck = {
   changes?: {id: string; at: string; changed: string[]; previous: {evidence: {value: string; as_of: string}};
     current: {evidence: {value: string; as_of: string; url: string}}}[]
 }
-type Feed = { observed: { publication: Portfolio; checked_at: string }; candidates: Candidate[]; provider_documents?: Record<string, ProviderCheck>; benji_filing_discovery?: {
+type UstbCheck = { attempt: {at: string; status: string}; verified?: {checked_at: string; evidence: {
+  as_of: string; source: string; rows: number; buidl_weight_bps: number | null
+}} }
+type Feed = { observed: { publication: Portfolio; checked_at: string }; candidates: Candidate[]; provider_documents?: Record<string, ProviderCheck>; ustb_holdings_discovery?: UstbCheck; benji_filing_discovery?: {
   status: string; last_success?: string; window_size?: number; checked_in_window?: number; documents?: Record<string, {as_of: string; accession: string; form?: string; sha256: string; url: string; reported_accountant?: {name: string; locator: string};
     portfolio_schedule?: {rows: number; incomplete_rows: number; categories: {name: string; rows: number; reported_value_usd: string}[]}} >
 }; attempts?: {at: string; status: string; cutoff: string | null}[] }
@@ -76,6 +79,7 @@ export function IssuerMonitor({ onAuditChange }: { onAuditChange?: () => void })
     return () => controller.abort()
   }, [])
   const pending = feed?.candidates.filter(c => c.status === 'pending') ?? []
+  const ustb = feed?.ustb_holdings_discovery
   const age = feed ? Date.now() - Date.parse(feed.observed.checked_at) : null
   return <section><h2>OUSG issuer monitor</h2>
     {error && <p role="alert">{error}</p>}
@@ -105,6 +109,14 @@ export function IssuerMonitor({ onAuditChange }: { onAuditChange?: () => void })
         </>)}
         <a href="https://github.com/aleksarriola-max/token-station/actions/workflows/ousg-monitor.yml">Owner review: run workflow on main with the fingerprint and rationale</a>
       </article>})}</>}
+    {ustb && <details><summary>USTB holdings check</summary>
+      <p>{ustb.attempt.status === 'unavailable' ? 'Latest check unavailable' : ustb.attempt.status === 'changed' ? 'Issuer table changed' : 'Issuer table checked'} · {displayUtc(ustb.attempt.at)}</p>
+      {ustb.verified && <>
+        <p><a href={ustb.verified.evidence.source}>Issuer holdings dated {ustb.verified.evidence.as_of}</a> · {ustb.verified.evidence.rows} reported rows.</p>
+        <p>{ustb.verified.evidence.buidl_weight_bps == null ? 'BUIDL weight is unreported in this table.' : `The issuer table reports ${(ustb.verified.evidence.buidl_weight_bps / 100).toFixed(2)}% in BUIDL. Awaiting local evidence review.`}</p>
+        <p>Last verified {displayUtc(ustb.verified.checked_at)}.</p>
+      </>}
+    </details>}
     {feed?.provider_documents && <details><summary>Primary auditor documents</summary>
       <ul>{Object.entries(feed.provider_documents).map(([fund, source]) => <li key={fund}>
         <strong>{fund.toUpperCase()} auditor disclosure</strong>

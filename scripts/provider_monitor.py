@@ -10,6 +10,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from graph.crew.live_evidence import REPORTS, verify_live_report
 from scripts.edgar_discovery import discover, fetch_sec
+from scripts.ustb_holdings import scan as scan_ustb
 
 
 def scan(state, now, verify=verify_live_report):
@@ -46,6 +47,7 @@ if __name__ == "__main__":
     feed = json.loads(path.read_text(encoding="utf-8"))
     now = datetime.now(UTC).isoformat()
     scan(feed.setdefault("provider_documents", {}), now)
+    scan_ustb(feed.setdefault("ustb_holdings_discovery", {}), now)
     discovery = feed.setdefault("benji_filing_discovery", {})
     contact = os.getenv("SEC_CONTACT_EMAIL", "").strip()
     if contact:

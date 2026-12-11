@@ -1,9 +1,26 @@
 import unittest
 
 from scripts.provider_monitor import REPORTS, scan
+from scripts.ustb_holdings import extract, scan as scan_ustb
 
 
 class ProviderMonitorTest(unittest.TestCase):
+    def test_ustb_monitor_keeps_unreported_weight_and_last_verified_table(self):
+        table = """<table><tr><th>Other table</th></tr></table>
+        <h3 id="holdings">Holdings</h3><p>As of 12/07/2026</p>
+        <table><tr><th>Security Name</th><th>Base Value/Cost</th><th>Maturity</th>
+        <th>Current Yld</th><th>% of Fund</th></tr>
+        <tr><td>Treasury bill</td><td>$100</td><td>Dec 24</td><td>4%</td><td>2.50%</td></tr></table>"""
+        self.assertIsNone(extract(table)["buidl_weight_bps"])
+        self.assertEqual(extract(table.replace("Treasury bill", "BlackRock BUIDL"))["buidl_weight_bps"], 250)
+        state = {}
+        scan_ustb(state, "first", lambda: extract(table))
+        scan_ustb(state, "repeated", lambda: extract(table))
+        self.assertEqual(state["attempt"]["status"], "unchanged")
+        scan_ustb(state, "failure", lambda: extract(table.replace("% of Fund", "Unknown column")))
+        self.assertEqual(state["attempt"]["status"], "unavailable")
+        self.assertEqual(state["verified"]["checked_at"], "repeated")
+
     def test_partial_outage_and_returning_document_are_independent(self):
         state = {}
 
