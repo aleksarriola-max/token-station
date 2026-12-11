@@ -7,6 +7,7 @@ Reads only curated, sourced data:
 Nothing is invented. A fact with no source is not loaded. Rebuild: python graph/seed.py
 """
 import glob, json, os, sqlite3, sys, tempfile
+from pathlib import Path
 from urllib.parse import urlparse
 
 from hashlib import sha256
@@ -22,10 +23,10 @@ def replay_token_station() -> sqlite3.Connection:
     db = sqlite3.connect(":memory:")
     db.row_factory = sqlite3.Row
     files = sorted(glob.glob(os.path.join(ROOT, "d1", "migrations", "*.sql")))
-    db.executescript(open(files[0]).read())
-    db.executescript(open(os.path.join(ROOT, "d1", "oneline", "seed.sql")).read())
+    db.executescript(Path(files[0]).read_text(encoding="utf-8"))
+    db.executescript((Path(ROOT) / "d1" / "oneline" / "seed.sql").read_text(encoding="utf-8"))
     for f in files[1:]:
-        db.executescript(open(f).read())
+        db.executescript(Path(f).read_text(encoding="utf-8"))
     return db
 
 
@@ -33,7 +34,7 @@ def replay_switcher() -> sqlite3.Connection:
     db = sqlite3.connect(":memory:")
     db.row_factory = sqlite3.Row
     for f in sorted(glob.glob(os.path.join(ROOT, "switcher", "migrations", "*.sql"))):
-        db.executescript(open(f).read())
+        db.executescript(Path(f).read_text(encoding="utf-8"))
     return db
 
 
