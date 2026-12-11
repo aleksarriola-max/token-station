@@ -95,6 +95,52 @@ def benchmark_correction():
                     "ingest_and_revision_ms": selective_ms, "exhaustive_read_ms": exhaustive_ms}
 
 
+def benchmark_provider_lifecycle():
+    from itertools import permutations, product
+    from switch_audit import FUNDS, PERSONAS
+    from review import (acknowledge_provider_finding, approve_provider_finding, provider_findings,
+                        sync_provider_findings, withdraw_provider_finding)
+
+    with TemporaryDirectory() as directory:
+        path = Path(directory) / "provider-benchmark.rl"
+        initialize(path, bootstrap_latest=False)
+        with relate.connect(str(path)) as conn, transaction(conn):
+            audits = {record(conn, *pair, persona)[0]: (*pair, persona)
+                      for pair, persona in product(permutations(FUNDS, 2), PERSONAS)}
+            document = {"fund": "benji", "role": "auditor", "value": "Synthetic Auditor",
+                        "as_of": "2026-03-31", "url": "https://www.franklintempleton.com/"}
+            sync_provider_findings(conn, {"benji": {"verified": {"evidence": document,
+                                   "sha256": "synthetic-provider-benchmark", "checked_at": "2026-12-11"}}})
+            finding, = provider_findings(conn)
+            key = finding["id"]
+            acknowledge_provider_finding(conn, key, "Synthetic source checked")
+            steps = [
+                ("approve", approve_provider_finding),
+                ("withdraw", withdraw_provider_finding),
+            ]
+            results = []
+            for action, operation in steps:
+                before = {audit: history(conn, audit)[0] for audit in audits}
+                started = perf_counter()
+                observed = operation(conn, key, "Benchmark", "Synthetic lifecycle")
+                elapsed = (perf_counter() - started) * 1000
+                expected = {audit for audit, args in audits.items() if calculate(conn, *args)[0] != before[audit]["result"]}
+                revised = set(observed["revised"])
+                if revised != expected or not revised:
+                    raise ValueError(f"{action} did not revise exactly the expected audits")
+                for audit in revised:
+                    latest, previous, *_ = history(conn, audit)
+                    if previous != before[audit] or latest["sequence"] != previous["sequence"] + 1:
+                        raise ValueError(f"{action} did not preserve the previous revision")
+                replay = operation(conn, key, "Benchmark", "Synthetic retry")
+                if not replay["replayed"] or replay["revised"]:
+                    raise ValueError(f"{action} was not idempotent")
+                results.append({"action": action, "expected": len(expected), "revised": len(revised),
+                                "extra": len(revised - expected), "missed": len(expected - revised), "ms": elapsed})
+                print(f"Provider {action}: {len(revised)}/{len(audits)} audits revised, zero extra or missed.")
+            return {"audits": len(audits), "steps": results}
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rounds", type=int, default=20)
@@ -105,8 +151,9 @@ if __name__ == "__main__":
         parser.error("Use positive rounds and a nonnegative distractor count.")
     evidence = run(args.rounds, args.distractors)
     correction = benchmark_correction()
+    lifecycle = benchmark_provider_lifecycle()
     if args.report:
         args.report.write_text(json.dumps({"engine": relate.__version__, "python": platform.python_version(),
                                            "platform": platform.system(), "architecture": platform.machine(),
-                                           "evidence": evidence, "correction": correction}, indent=2) + "\n",
+                                           "evidence": evidence, "correction": correction, "provider_lifecycle": lifecycle}, indent=2) + "\n",
                                encoding="utf-8")
