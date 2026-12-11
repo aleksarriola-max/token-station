@@ -105,13 +105,15 @@ class ExposureTest(ReviewTest):
 
     def test_export_matches_saved_audit_and_detects_alteration(self):
         from review import audit_packet
-        from verify_audit_packet import verify
+        from verify_audit_packet import replay_crossings, verify
         with transaction(self.conn):
             set_limit(self.conn, self.related, 3200)
         self.accept(publication("2026-12-09"))
         before = list_audits(self.conn)
         packet = audit_packet(self.conn, self.related)
         self.assertEqual(verify(packet)["alerts"], 1)
+        crossing, = replay_crossings(packet)
+        self.assertEqual((crossing["previous_bps"], crossing["maximum_bps"], crossing["current_bps"]), (3170, 3200, 3341))
         self.assertEqual(list_audits(self.conn), before)
         packet["payload"]["audit"]["limitBps"] = 3500
         with self.assertRaisesRegex(ValueError, "checksum"):
@@ -121,3 +123,7 @@ class ExposureTest(ReviewTest):
         packet["sha256"] = digest(packet["payload"])
         with self.assertRaisesRegex(ValueError, "does not match a recorded publication"):
             verify(packet)
+        packet["payload"]["audit"]["alerts"][0].update(weight=3341, prior=3100)
+        packet["sha256"] = digest(packet["payload"])
+        with self.assertRaisesRegex(ValueError, "differs from the preceding revision"):
+            replay_crossings(packet)

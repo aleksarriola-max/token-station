@@ -102,11 +102,42 @@ def verify(packet):
     }
 
 
+def replay_crossings(packet):
+    """Recompute recorded crossings from the preceding revision and publication."""
+    verify(packet)
+    payload = packet["payload"]
+    audit = payload["audit"]
+    revisions = payload["revisions"]
+    crossings = []
+    for alert in audit.get("alerts", []):
+        transition = next((index for index, revision in enumerate(revisions)
+                           if revision["publication"] == alert["publication"] and revision["trigger"]), None)
+        if transition is None or transition + 1 >= len(revisions):
+            raise ValueError("Exposure replay requires the preceding audit revision.")
+        approved = revisions[transition]["trigger"]
+        baseline = [position for position in revisions[transition + 1]["result"]["portfolio_positions"]
+                    if (position["fund"], position["underlying"]) == (audit["target"], audit["origin"])]
+        if len(baseline) != 1 or type(baseline[0]["weight_bps"]) is not int:
+            raise ValueError("Exposure replay requires a uniquely documented baseline position.")
+        previous = baseline[0]
+        prior, maximum, current = previous["weight_bps"], alert["maximum"], approved["positions"][audit["origin"]]
+        if prior != alert["prior"] or not 0 <= prior <= maximum < current <= 10000:
+            raise ValueError("Recorded crossing differs from the preceding revision and approved weight.")
+        crossings.append({"publication": alert["publication"], "previous_bps": prior, "maximum_bps": maximum,
+                          "current_bps": current, "previous_source": previous["source"],
+                          "previous_date": previous["date"], "source": approved["source"],
+                          "as_of": approved["as_of"]})
+    return crossings
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("packet", type=Path)
+    parser.add_argument("--replay-crossings", action="store_true", help="Recompute recorded exposure crossings")
     args = parser.parse_args()
     try:
-        print(json.dumps(verify(json.loads(args.packet.read_text(encoding="utf-8"))), indent=2))
+        packet = json.loads(args.packet.read_text(encoding="utf-8"))
+        result = {"crossings": replay_crossings(packet)} if args.replay_crossings else verify(packet)
+        print(json.dumps(result, indent=2))
     except (ValueError, KeyError, TypeError) as error:
         parser.exit(1, f"Invalid audit packet: {error}\n")
