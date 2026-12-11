@@ -1,7 +1,7 @@
 /** Pure helpers for the Control Room exposure gauge. No data is invented here: every value comes from a saved audit. */
 
 export type Alert = { publication: string; date: string; source: string; prior: number; weight: number; maximum: number }
-export type WatchedAudit = { id: string; origin: string; target: string; limitBps?: number | null; weight?: number | null; alerts?: Alert[]; revisions: number }
+export type WatchedAudit = { id: string; origin: string; target: string; limitBps?: number | null; weight?: number | null; weightPublication?: string | null; alerts?: Alert[]; revisions: number }
 export type Position = { fund: string; underlying: string; date: string; source: string; weight_bps: number }
 
 export type GaugeState = 'crossed' | 'above' | 'within' | 'at' | 'unknown'
@@ -35,7 +35,8 @@ export function gauge(limitBps: number, currentBps: number | null, previousBps: 
 /** The most recent alert, but only if it still describes the latest approved weight. */
 export function currentAlert(item: WatchedAudit): Alert | undefined {
   const latest = [...(item.alerts ?? [])].sort((a, b) => a.date.localeCompare(b.date)).at(-1)
-  return latest && item.weight != null && latest.weight === item.weight ? latest : undefined
+  return latest && item.weight === latest.weight && item.limitBps === latest.maximum &&
+    (!item.weightPublication || item.weightPublication === latest.publication) ? latest : undefined
 }
 
 export const positionOf = (positions: Position[] | undefined, target: string, origin: string) =>

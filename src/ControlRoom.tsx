@@ -23,8 +23,8 @@ const label = (p: Persona) => PERSONAS.find(x => x.id === p)?.label ?? p
  * The selected audit in one place: saved limit, previous and current weight, the approved source behind them,
  * any pending issuer publication, and the destination comparison. Values come from the persisted audit only.
  */
-export function ControlRoom({ item, revisions, onOpen, example, version = 0 }: {
-  item: ControlAudit; revisions: RevisionLike[]; onOpen: (id: string) => void; example: string | null; version?: number
+export function ControlRoom({ item, revisions, onOpen, onEvidenceSubmitted, example, version = 0 }: {
+  item: ControlAudit; revisions: RevisionLike[]; onOpen: (id: string) => void; onEvidenceSubmitted: () => void; example: string | null; version?: number
 }) {
   const O = item.origin.toUpperCase(), T = item.target.toUpperCase()
   const latest = revisions[0]
@@ -78,7 +78,7 @@ export function ControlRoom({ item, revisions, onOpen, example, version = 0 }: {
             <li>The new weight exceeded this audit's saved {pct(alert.maximum)} limit.</li>
           </ol>
         </details>}
-        {item.origin === 'buidl' && item.limitBps != null && <Destinations key={item.id + ':' + item.limitBps + ':' + item.revisions + ':' + version} item={item} />}
+        {item.origin === 'buidl' && item.limitBps != null && <Destinations key={item.id + ':' + item.limitBps + ':' + item.revisions + ':' + version} item={item} onEvidenceSubmitted={onEvidenceSubmitted} />}
       </div>
       <aside className="cr-card cr-aside">
         <small className="cr-eyebrow">APPROVED PUBLICATION</small>
@@ -108,7 +108,7 @@ type Destination = { target: string; access: { status: string; evidence: Evidenc
 type Comparison = { persona: Persona; maximum: number; rows: Destination[] }
 
 /** Loads the Relate comparison when opened. Each row keeps exposure, access and missing evidence visible. */
-function Destinations({ item }: { item: ControlAudit }) {
+function Destinations({ item, onEvidenceSubmitted }: { item: ControlAudit; onEvidenceSubmitted: () => void }) {
   const [data, setData] = useState<Comparison>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -135,7 +135,7 @@ function Destinations({ item }: { item: ControlAudit }) {
             {row.position && <> · <a href={row.position.source}>{row.position.date}</a></>}</span>
           <span className={row.access.status === 'matched' ? 'cr-ok' : 'cr-gap'}>
             {row.access.status === 'matched' ? 'Documented profile match' : 'Needs issuer eligibility terms for this profile'}</span>
-          {row.target === 'ustb' && <EvidenceInvestigation auditId={item.id} />}
+          {row.target === 'ustb' && <EvidenceInvestigation auditId={item.id} onEvidenceSubmitted={onEvidenceSubmitted} />}
           <details><summary>Evidence</summary>
             <h4>Investor eligibility</h4><EvidenceList rows={row.access.evidence} />
             <h4>Entry minimum</h4><EvidenceList rows={row.minimums} />
@@ -156,7 +156,7 @@ type Investigation = {
 }
 
 /** Main's USTB evidence investigation, unchanged, shown in the USTB row when its weight is unverified. */
-function EvidenceInvestigation({ auditId }: { auditId: string }) {
+function EvidenceInvestigation({ auditId, onEvidenceSubmitted }: { auditId: string; onEvidenceSubmitted: () => void }) {
   const [result, setResult] = useState<Investigation>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -198,6 +198,7 @@ function EvidenceInvestigation({ auditId }: { auditId: string }) {
             body: JSON.stringify({ audit: auditId, ...fields }),
           })
           await investigate()
+          onEvidenceSubmitted()
         } catch (err) { setError(String(err)) }
         finally { setBusy(false) }
       }}>
@@ -209,7 +210,7 @@ function EvidenceInvestigation({ auditId }: { auditId: string }) {
       {result.submissions.length > 0 && <ul>{result.submissions.map(submission => <li key={submission.id}>
         <a href={submission.source}>Submitted disclosure</a> · {submission.status}
         {submission.reason && ' · ' + submission.reason}
-        {submission.status === 'pending' && ' · Refresh publications in the evidence desk to review.'}
+        {submission.status === 'pending' && ' · Ready to review in the evidence desk.'}
       </li>)}</ul>}
       <ul>{result.findings.map(doc => <li key={doc.id}>
         <strong>{doc.fund.toUpperCase()} · {reasons[doc.reason]}</strong>

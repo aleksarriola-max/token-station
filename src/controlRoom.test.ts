@@ -34,9 +34,11 @@ describe('audit selection and evidence', () => {
   const base = { id: 'a', origin: 'buidl', target: 'ousg', revisions: 2 }
   it('uses an alert only while it describes the latest weight', () => {
     const alert = { publication: 'p', date: '2026-12-09', source: 'https://ondo.finance/ousg', prior: 3170, weight: 3341, maximum: 3200 }
-    expect(currentAlert({ ...base, weight: 3341, alerts: [alert] })).toBe(alert)
+    expect(currentAlert({ ...base, limitBps: 3200, weight: 3341, alerts: [alert] })).toBe(alert)
     expect(currentAlert({ ...base, weight: 3000, alerts: [alert] })).toBeUndefined()
-    expect(previousWeight({ ...base, weight: 3341, alerts: [alert] })).toBe(3170)
+    expect(previousWeight({ ...base, limitBps: 3200, weight: 3341, alerts: [alert] })).toBe(3170)
+    expect(currentAlert({ ...base, limitBps: 3400, weight: 3341, alerts: [alert] })).toBeUndefined()
+    expect(currentAlert({ ...base, limitBps: 3200, weight: 3341, weightPublication: 'newer', alerts: [alert] })).toBeUndefined()
   })
   it('falls back to the prior revision position, else unknown', () => {
     const pos = [{ fund: 'ousg', underlying: 'buidl', date: '2026-11-28', source: 's', weight_bps: 3100 }]

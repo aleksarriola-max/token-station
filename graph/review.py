@@ -315,13 +315,14 @@ def evaluate_limits(conn, pub, identifier):
                 CREATE (a)-[:HAS_ALERT]->(e:ExposureAlert {prior:$prior, weight:$weight, maximum:$maximum})
                 CREATE (e)-[:TRIGGERED_BY]->(p)
                 """, audit=rule["id"], pub=identifier, prior=prior, weight=weight, maximum=maximum)
-        read(conn, "MATCH (a:SwitchAudit {id:$id}) SET a.lastWeight=$weight", id=rule["id"], weight=weight)
+        read(conn, "MATCH (a:SwitchAudit {id:$id}) SET a.lastWeight=$weight, a.lastWeightPublication=$publication",
+             id=rule["id"], weight=weight, publication=identifier)
 
 
 def list_audits(conn):
     audits = read(conn, """
         MATCH (a:SwitchAudit) RETURN a.id AS id, a.origin AS origin, a.target AS target,
-            a.persona AS persona, a.limitBps AS limitBps, a.lastWeight AS weight, a.sequence AS revisions ORDER BY revisions DESC, origin, target
+            a.persona AS persona, a.limitBps AS limitBps, a.lastWeight AS weight, a.lastWeightPublication AS weightPublication, a.sequence AS revisions ORDER BY revisions DESC, origin, target
         """)
 
     alerts = read(conn, """

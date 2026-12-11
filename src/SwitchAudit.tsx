@@ -212,7 +212,7 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
     setChecking(true)
     try {
       type Change = { fund: string; date: string; source: string; revised: string[] }
-      const result = await reviewRequest<{ changes: Change[]; audits: SavedReview[]; coverage: typeof coverage }>(
+      const result = await reviewRequest<{ changes: Change[]; audits: SavedReview[]; coverage: typeof coverage; issuerFeedUnavailable?: boolean }>(
         '/api/publications/check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
       setSaved(result.audits)
       setCoverage(result.coverage)
@@ -220,7 +220,9 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
       const affected = new Set(result.changes.flatMap(change => change.revised))
       const names = result.audits.filter(item => affected.has(item.id)).map(item =>
         `${item.origin.toUpperCase()} → ${item.target.toUpperCase()} (${PERSONAS.find(p => p.id === item.persona)?.label})`)
-      setNotice(result.changes.length
+      setNotice(result.issuerFeedUnavailable
+        ? 'Reviewed local evidence is available. The live Ondo feed could not be checked. Try again later.'
+        : result.changes.length
         ? `${result.changes.length} new publication(s) incorporated. ${names.length ? 'Review: ' + names.join(', ') : 'No saved audits affected.'}`
         : 'Up to date with the reviewed feed. No new publications.')
     } catch (error) {
@@ -332,7 +334,8 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
     ...(audit.access.status !== 'matched' ? [{ title: `${T} eligibility terms`, text: `Find issuer terms that confirm whether this investor profile may enter ${T}.` }] : []),
   ]
   const example = issuerExample ? 'ISSUER APPROVAL EXAMPLE' : replay ? 'HISTORICAL EXAMPLE' : null
-  const desk = <CandidateReview version={candidateVersion} onDecision={() => { setCandidateVersion(value => value + 1); void refresh() }} approved={approved} needed={needed} />
+  const [deskVersion, setDeskVersion] = useState(0)
+  const desk = <CandidateReview version={candidateVersion + deskVersion} onDecision={() => { setCandidateVersion(value => value + 1); void refresh() }} approved={approved} needed={needed} />
   return <div className="audit">
     <header className="audit-head">
       <small className="cr-eyebrow">TOKEN STATION · AUDIT A SWITCH</small>
@@ -380,7 +383,7 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
       </div>
       <button type="submit" disabled={state === 'Checking the Relate graph…'}>Run audit</button>
     </form>}
-    {selected && <ControlRoom item={selected} revisions={selected.id === activeId ? revisions : []} onOpen={id => void openReview(id)} example={example} version={candidateVersion} />}
+    {selected && <ControlRoom item={selected} revisions={selected.id === activeId ? revisions : []} onOpen={id => void openReview(id)} onEvidenceSubmitted={() => setDeskVersion(value => value + 1)} example={example} version={candidateVersion} />}
     {audit && revision && <>
       {active && revision.sequence === newest && active.target === 'ousg' && ['buidl','benji'].includes(active.origin) &&
         <form key={active.id} className="audit-limit" onSubmit={async event => {

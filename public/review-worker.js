@@ -54,6 +54,7 @@ self.onmessage = ({data}) => {
       const { db, python } = await ready
       const write = data.method === 'POST'
       let args = data.args
+      let issuerFeedUnavailable = false
       if (data.path === '/api/publications/check') {
         const response = await fetch('/review-runtime/positions.json', { cache: 'no-store' })
         if (!response.ok) throw new Error('Reviewed publications could not be downloaded.')
@@ -61,9 +62,13 @@ self.onmessage = ({data}) => {
         if (!Array.isArray(args.positions)) throw new Error('Invalid reviewed publication feed.')
       }
       if (data.path === '/api/publications/check' && !replay) {
-        const feed = await (await resource('/api/issuer/ousg')).json()
-        if (feed.schema !== 1 || !Array.isArray(feed.approved)) throw new Error('Invalid issuer review feed.')
-        args = { ...args, approved: feed.approved }
+        try {
+          const feed = await (await resource('/api/issuer/ousg')).json()
+          if (feed.schema !== 1 || !Array.isArray(feed.approved)) throw new Error('Invalid issuer review feed.')
+          args = { ...args, approved: feed.approved }
+        } catch {
+          issuerFeedUnavailable = true
+        }
       }
       python.globals.set('request_json', JSON.stringify([data.method, data.path, args]))
       if (write) db.begin()
@@ -72,6 +77,7 @@ self.onmessage = ({data}) => {
         result = JSON.parse(python.runPython('json.dumps(dispatch(*json.loads(request_json)))'))
         if (write) db.commit()
       } catch (error) { if (write) db.rollback(); throw error }
+      if (issuerFeedUnavailable) result.issuerFeedUnavailable = true
       self.postMessage({id:data.id, result})
     } catch (error) { self.postMessage({id:data.id, error:String(error.message || error)}) }
   })

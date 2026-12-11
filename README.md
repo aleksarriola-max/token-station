@@ -10,8 +10,8 @@ Token Station and fee and tax data from True-Cost Switcher.
 
 [Open the integrated app](https://token-station.aleksarriola.workers.dev/#/switch) or [try issuer approval in a private example](https://token-station.aleksarriola.workers.dev/?example=issuer#/switch). Relate saves audits on this device. The browser demo requires no account or API key. It runs Relate WASM, with Python audit rules executed in Pyodide.
 
-1. Open the example audits. For BUIDL → OUSG, enter **32** for maximum exposure and save.
-2. Select **Detect December 9 issuer publication**. In **The evidence desk**, open **Record a decision**, enter a reviewer and rationale, choose **Accept publication** and select **Record decision**.
+1. Select **Restart example**, then **Prepare judge walkthrough**. The example opens BUIDL → OUSG with a 32% limit and stages the December 9 publication.
+2. In **The evidence desk**, open **Record a decision**, enter a reviewer and rationale, choose **Accept publication** and select **Record decision**.
 3. Inspect the review queue. The October baseline of 31.70% crossed the limit at 33.41% in the December 9 observation. BENJI → USTB keeps its original revision. Use **Restart example** to start a fresh historical replay. The personal audit screen shows the separately scheduled Ondo monitor.
 
 ## See what the evidence changes
