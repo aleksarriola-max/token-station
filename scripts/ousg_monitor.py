@@ -120,7 +120,10 @@ def update(state, pub, now, action="scan", candidate="", reviewer="", reason="",
     if action == "approve":
         event = dict(pub)
         if current["as_of"] == pub["as_of"]:
-            event["supersedes"] = fingerprint([{k:v for k,v in current.items() if k != "supersedes"},current["supersedes"]]) if "supersedes" in current else fingerprint(current)
+            previous = {key: current[key] for key in ("fund", "as_of", "source", "coverage", "positions")}
+            event["supersedes"] = fingerprint([previous, current["supersedes"]]) if "supersedes" in current else fingerprint(previous)
+        if capture:
+            event["issuer_capture"] = found["decision_capture"]
         state["approved"].append(event)
 
 

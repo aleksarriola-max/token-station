@@ -5,6 +5,7 @@ from functools import lru_cache
 from hashlib import sha256
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import tempfile
@@ -208,6 +209,15 @@ def publication_impact(conn, pub):
 def apply_on(conn, publication):
     pub = validate(publication)
     fund, as_of = pub["fund"], pub["as_of"]
+    capture = publication.get("issuer_capture")
+    if capture is not None and (
+        not isinstance(capture, dict) or fund != "ousg" or capture.get("source") != pub["source"]
+        or not re.fullmatch(r"[0-9a-f]{64}", str(capture.get("body_sha256", "")))
+        or type(capture.get("body_bytes")) is not int or capture["body_bytes"] <= 0
+        or capture.get("locator") != "Portfolio Overview"
+        or not isinstance(capture.get("captured_at"), str)
+    ):
+        raise ValueError("Invalid issuer capture metadata.")
     supersedes = publication.get("supersedes")
     identifier = digest([pub, supersedes]) if supersedes else digest(pub)
     if read(conn, "MATCH (p:PortfolioPublication {id:$id}) RETURN p.id", id=identifier):
@@ -226,10 +236,11 @@ def apply_on(conn, publication):
         raise ValueError("Publication must be newer than the last accepted snapshot.")
     impacted = publication_impact(conn, pub)
     read(conn, """
-        CREATE (p:PortfolioPublication {id:$id, fund:$fund, asOf:$date, payload:$payload})
+        CREATE (p:PortfolioPublication {id:$id, fund:$fund, asOf:$date, payload:$payload, issuerCapture:$capture})
         MERGE (s:Source {url:$source, date:$date})
         MERGE (p)-[:CITES]->(s)
-        """, id=identifier, fund=fund, date=as_of, payload=canonical(pub), source=pub["source"])
+        """, id=identifier, fund=fund, date=as_of, payload=canonical(pub), source=pub["source"],
+         capture=canonical(capture) if capture is not None else None)
     if supersedes:
         read(conn, """
             MATCH (p:PortfolioPublication {id:$new}), (old:PortfolioPublication {id:$old})
@@ -317,11 +328,12 @@ def history(conn, key):
         OPTIONAL MATCH (p:PortfolioPublication {id:v.publication})
         RETURN a.persona AS persona, v.id AS id, v.sequence AS sequence,
                v.publication AS publication, v.recordedAt AS recorded_at, v.rulesSha256 AS rules_sha256,
-               v.evidenceSha256 AS evidence_sha256, p.payload AS trigger, v.result AS result ORDER BY sequence DESC
+               v.evidenceSha256 AS evidence_sha256, p.payload AS trigger, p.issuerCapture AS issuer_capture, v.result AS result ORDER BY sequence DESC
         """, id=key)
     return [{**row, "result": json.loads(row["result"]),
              "evidence_sha256": json.loads(row["evidence_sha256"]) if row["evidence_sha256"] else None,
-             "trigger": json.loads(row["trigger"]) if row["trigger"] else None} for row in rows]
+             "trigger": json.loads(row["trigger"]) if row["trigger"] else None,
+             "issuer_capture": json.loads(row["issuer_capture"]) if row["issuer_capture"] else None} for row in rows]
 
 
 def set_limit(conn, audit, bps):

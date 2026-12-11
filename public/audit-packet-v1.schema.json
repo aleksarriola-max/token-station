@@ -94,6 +94,17 @@
           "type": ["object", "null"],
           "additionalProperties": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
         },
+        "issuer_capture": {
+          "type": ["object", "null"],
+          "required": ["source", "body_sha256", "body_bytes", "locator", "captured_at"],
+          "properties": {
+            "source": { "type": "string" },
+            "body_sha256": { "$ref": "#/$defs/hash" },
+            "body_bytes": { "type": "integer", "minimum": 1 },
+            "locator": { "const": "Portfolio Overview" },
+            "captured_at": { "type": "string" }
+          }
+        },
         "rules_sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
         "result": {
           "type": "object",

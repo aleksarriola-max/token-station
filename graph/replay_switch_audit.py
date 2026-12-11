@@ -41,7 +41,7 @@ def verify_against_rebuilt_audit(packet):
     supplied = packet["payload"]
 
     def states(revisions):
-        return [{field: value for field, value in revision.items() if field not in {"recorded_at", "rules_sha256", "evidence_sha256"}}
+        return [{field: value for field, value in revision.items() if field not in {"recorded_at", "rules_sha256", "evidence_sha256", "issuer_capture"}}
                 for revision in revisions]
 
     if (supplied["audit"] != expected["audit"] or supplied["exposure_events"] != expected["exposure_events"] or

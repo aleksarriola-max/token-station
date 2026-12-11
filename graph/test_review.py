@@ -100,6 +100,9 @@ class ReviewTest(unittest.TestCase):
         self.assertEqual(len(history(self.conn, self.unrelated)), 1)
         audited = next(audit for audit in approved["audits"] if audit["id"] == self.related)
         self.assertEqual(audited["weight"], 3344)
+        capture = history(self.conn, self.related)[0]["issuer_capture"]
+        self.assertEqual(capture["body_sha256"], "b" * 64)
+        self.assertEqual(capture["source"], candidate["source"])
         self.assertEqual(len(audited["alerts"]), 1)
 
     def test_selective_reaudit_replays_real_snapshots(self):
