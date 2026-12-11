@@ -76,7 +76,7 @@ def calculate(conn, origin, target, persona):
         result["reviewed_auditors"] = auditors
     schedules = read(conn, """
         MATCH (f:Fund)-[:HAS_REVIEWED_SCHEDULE]->(p:ReviewedRegulatorySchedule)
-        WHERE f.id IN $watch
+        WHERE f.id IN $watch AND p.supersededAt IS NULL
         RETURN f.id AS fund, p.evidence AS evidence, p.approvedBy AS reviewer, p.rationale AS rationale,
                p.approvedAt AS approved_at ORDER BY fund, p.asOf DESC, p.id
         """, watch=watch)
@@ -606,7 +606,7 @@ def withdraw_provider_finding(conn, key, reviewer, reason):
     return {"findings": provider_findings(conn), "revised": revised, "replayed": False}
 
 
-def approve_regulatory_schedule(conn, filing, reviewer, reason, checked):
+def approve_regulatory_schedule(conn, filing, reviewer, reason, checked, replaces=None):
     """Attach an explicitly reviewed EDGAR schedule without changing underlying weights."""
     if checked is not True:
         raise ValueError("Confirm that the filed schedule and cutoff were checked.")
@@ -624,16 +624,30 @@ def approve_regulatory_schedule(conn, filing, reviewer, reason, checked):
     key = digest(["edgar", accession, checksum])
     existing = read(conn, """
         MATCH (:Fund {id:'benji'})-[:HAS_REVIEWED_SCHEDULE]->(p:ReviewedRegulatorySchedule {asOf:$date})
-        RETURN p.id AS id
+        RETURN p.id AS id, p.evidence AS evidence, p.supersededAt AS superseded_at
         """, date=cutoff)
-    if existing:
-        if any(row["id"] == key for row in existing):
-            return {"revised": [], "replayed": True}
-        raise ValueError("A different filing is approved for this cutoff. Review the amendment first.")
+    if any(row["id"] == key for row in existing):
+        return {"revised": [], "replayed": True}
+    active = [row for row in existing if row["superseded_at"] is None]
+    if len(active) > 1:
+        raise ValueError("More than one approved filing is active for this cutoff.")
+    if active:
+        previous = json.loads(active[0]["evidence"])["accession"]
+        if filing.get("form") != "N-MFP3/A" or replaces != previous or accession == previous:
+            raise ValueError(f"Only an SEC amendment explicitly naming {previous} can replace this cutoff.")
+    elif replaces:
+        raise ValueError("There is no active approved filing to replace for this cutoff.")
+    now = datetime.now(UTC).isoformat()
     read(conn, """
         MATCH (f:Fund {id:'benji'})
         CREATE (f)-[:HAS_REVIEWED_SCHEDULE]->(:ReviewedRegulatorySchedule {
             id:$id, asOf:$date, evidence:$evidence, approvedBy:$reviewer, rationale:$reason, approvedAt:$at})
         """, id=key, date=cutoff, evidence=canonical(filing), reviewer=reviewer.strip(),
-         reason=reason.strip(), at=datetime.now(UTC).isoformat())
+         reason=reason.strip(), at=now)
+    if active:
+        read(conn, """
+            MATCH (p:ReviewedRegulatorySchedule {id:$id}), (previous:ReviewedRegulatorySchedule {id:$prior})
+            SET previous.supersededAt=$at
+            CREATE (p)-[:SUPERSEDES_SCHEDULE]->(previous)
+            """, id=key, prior=active[0]["id"], at=now)
     return {"revised": revise_provider_audits(conn, "benji"), "replayed": False}

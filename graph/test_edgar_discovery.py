@@ -142,3 +142,23 @@ class EdgarDiscoveryTest(unittest.TestCase):
         newest, previous = history(case.conn, key)
         self.assertEqual(newest["result"]["portfolio_positions"], previous["result"]["portfolio_positions"])
         self.assertEqual(newest["result"]["reviewed_schedules"][0]["evidence"]["sha256"], filing["sha256"])
+        amendment = {**filing, "accession": "0002071691-26-025491", "form": "N-MFP3/A", "sha256": "a" * 64}
+        with self.assertRaisesRegex(ValueError, "explicitly naming"):
+            with transaction(case.conn):
+                approve_regulatory_schedule(case.conn, amendment, "QA", "Missing predecessor", True)
+        with self.assertRaisesRegex(ValueError, "explicitly naming"):
+            with transaction(case.conn):
+                approve_regulatory_schedule(case.conn, {**amendment, "form": "N-MFP3"}, "QA", "Wrong form",
+                                            True, filing["accession"])
+        with transaction(case.conn):
+            replaced = approve_regulatory_schedule(case.conn, amendment, "QA", "Compared both schedules",
+                                                   True, filing["accession"])
+            repeats = approve_regulatory_schedule(case.conn, amendment, "QA", "Retry", True, filing["accession"])
+        self.assertIn(key, replaced["revised"])
+        self.assertNotIn(case.unrelated, replaced["revised"])
+        self.assertTrue(repeats["replayed"])
+        latest, prior, baseline = history(case.conn, key)
+        self.assertEqual(latest["result"]["reviewed_schedules"][0]["evidence"]["accession"], amendment["accession"])
+        self.assertEqual(prior, newest)
+        self.assertEqual(baseline, previous)
+

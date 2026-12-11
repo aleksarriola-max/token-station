@@ -21,7 +21,7 @@ def filings(index):
     recent = index["filings"]["recent"]
     for form, accession in zip(recent["form"], recent["accessionNumber"], strict=True):
         if form in ("N-MFP3", "N-MFP3/A") and re.fullmatch(r"\d{10}-\d{2}-\d{6}", accession):
-            yield accession
+            yield accession, form
 
 
 def verify_document(content):
@@ -78,7 +78,7 @@ def discover(state, now, fetch):
     state["failures"] = []
     state["checked_in_window"] = 0
     try:
-        accessions = list(dict.fromkeys(filings(json.loads(fetch(INDEX)))))[:12]
+        accessions = dict(list(filings(json.loads(fetch(INDEX))))[:12])
     except (OSError, ValueError, KeyError, TypeError) as error:
         state["status"] = "unavailable"
         state["error_type"] = type(error).__name__
@@ -86,8 +86,10 @@ def discover(state, now, fetch):
 
     known = state.setdefault("examined", {})
     hits = state.setdefault("documents", {})
-    for accession in accessions:
+    for accession, form in accessions.items():
         if accession in known and (not known[accession] or hits.get(accession, {}).get("extraction_version") == EXTRACTION_VERSION):
+            if accession in hits:
+                hits[accession]["form"] = form
             state["checked_in_window"] += 1
             continue
         base = "https://www.sec.gov/Archives/edgar/data/1786958/" + accession.replace("-", "")
@@ -101,7 +103,7 @@ def discover(state, now, fetch):
         known[accession] = bool(record)
         state["checked_in_window"] += 1
         if record:
-            hits[accession] = {**record, "accession": accession, "url": base + "/" + accession + "-index.htm"}
+            hits[accession] = {**record, "accession": accession, "form": form, "url": base + "/" + accession + "-index.htm"}
     state["window_size"] = len(accessions)
     state["status"] = "partial" if state["failures"] else "checked"
     if not state["failures"]:

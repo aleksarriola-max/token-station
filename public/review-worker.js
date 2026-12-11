@@ -67,7 +67,7 @@ self.onmessage = ({data}) => {
         if (feed.schema !== 1 || !filing || filing.sha256 !== args.checksum) {
           throw new Error('The displayed filing does not match the current source. Reload and review it again.')
         }
-        args = { filing, reviewer: args.reviewer, reason: args.reason, checked: args.checked }
+        args = { filing, reviewer: args.reviewer, reason: args.reason, checked: args.checked, replaces: args.replaces }
       }
       if (data.path === '/api/provider-findings/sync' && !replay) {
         const feed = await (await resource('/api/issuer/ousg')).json()
