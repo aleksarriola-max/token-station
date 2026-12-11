@@ -505,7 +505,8 @@ def sync_provider_findings(conn, documents):
                 WHERE r.status='confirmed' AND a.name=$name AND r.asOf=$date
                 RETURN a.name AS name
                 """, fund=fund, name=evidence["value"], date=evidence["as_of"])
-            if not known and not any(item["id"] == verified["sha256"] for item in candidates):
+            if not known and not any(item["current"].get("sha256") == verified["sha256"] or
+                                     item["id"] == verified["sha256"] for item in candidates):
                 candidates.append({"id": verified["sha256"], "previous": None, "current": verified,
                                    "changed": ["audit_evidence_gap"], "at": verified["checked_at"]})
         for item in candidates:

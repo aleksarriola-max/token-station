@@ -4,6 +4,30 @@ from scripts.provider_monitor import REPORTS, scan
 
 
 class ProviderMonitorTest(unittest.TestCase):
+    def test_partial_outage_and_returning_document_are_independent(self):
+        state = {}
+
+        def fetch(benji, ousg):
+            def verify(url):
+                fund, value = ("benji", benji) if url == REPORTS["benji"] else ("ousg", ousg)
+                if value is None:
+                    raise OSError("fixture outage")
+                return {"fund": fund, "role": "auditor", "url": url, "value": value}, fund + value
+            return verify
+
+        scan(state, "initial", fetch("A", "X"))
+        scan(state, "partial", fetch("B", None))
+        self.assertEqual(state["ousg"]["verified"]["checked_at"], "initial")
+        self.assertEqual(state["ousg"]["attempts"][-1]["status"], "verification_failed")
+        self.assertEqual(state["benji"]["verified"]["checked_at"], "partial")
+        scan(state, "restored", fetch("A", "Y"))
+        scan(state, "returned", fetch("B", "Y"))
+        scan(state, "repeat", fetch("B", "Y"))
+        changes = state["benji"]["changes"]
+        self.assertEqual([item["current"]["evidence"]["value"] for item in changes], ["B", "A", "B"])
+        self.assertEqual(len({item["id"] for item in changes}), 3)
+        self.assertEqual(state["ousg"]["changes"][0]["previous"]["checked_at"], "initial")
+
     def test_semantic_change_survives_rechecks_and_outage(self):
         state = {}
 

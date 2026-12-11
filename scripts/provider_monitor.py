@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 import json
 import os
 from functools import partial
+from hashlib import sha256
 from pathlib import Path
 import sys
 
@@ -28,8 +29,9 @@ def scan(state, now, verify=verify_live_report):
                 fields = ("value", "as_of", "published", "scope")
                 changed = [field for field in fields if before.get(field) != evidence.get(field)]
                 changes = source.setdefault("changes", [])
-                if changed and not any(change["id"] == fingerprint for change in changes):
-                    changes.append({"id": fingerprint, "at": now, "status": "pending_review",
+                if changed:
+                    identity = json.dumps([fund, previous["sha256"], fingerprint, now], separators=(",", ":"))
+                    changes.append({"id": sha256(identity.encode()).hexdigest(), "at": now, "status": "pending_review",
                                     "changed": changed, "previous": previous, "current": source["verified"]})
                 del changes[:-12]
             attempt = {"at": now, "status": status}
