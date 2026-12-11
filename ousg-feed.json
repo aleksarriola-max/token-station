@@ -39,7 +39,7 @@
         "benji": 881
       }
     },
-    "checked_at": "2026-12-11T05:18:35.639141+00:00",
+    "checked_at": "2026-12-11T05:36:54.872178+00:00",
     "id": "6aa3323cb4c2298eba006fbf12dea20cd18b7ac4b019795e74764e8287fe8a51"
   },
   "attempts": [
@@ -47,6 +47,57 @@
       "at": "2026-12-11T05:18:35.639141+00:00",
       "status": "pending_review",
       "cutoff": "2026-12-10"
+    },
+    {
+      "at": "2026-12-11T05:36:54.872178+00:00",
+      "status": "pending_review",
+      "cutoff": "2026-12-10"
     }
-  ]
+  ],
+  "provider_documents": {
+    "benji": {
+      "attempts": [
+        {
+          "at": "2026-12-11T05:36:56.561899+00:00",
+          "status": "verified"
+        }
+      ],
+      "verified": {
+        "evidence": {
+          "fund": "benji",
+          "role": "auditor",
+          "value": "PricewaterhouseCoopers LLP",
+          "as_of": "2026-03-31",
+          "published": "2026-05-21",
+          "url": "https://www.franklintempleton.com/forms-literature/download-preview/29386-AFSOI",
+          "location": "PDF page 16, Report of Independent Registered Public Accounting Firm, opinion and signature",
+          "scope": "Financial statements and financial highlights for the fiscal year ended March 31, 2026."
+        },
+        "sha256": "71cf8259d5f56807ec13108d01a5e008c1eeefde06243809eb42091f86002738",
+        "checked_at": "2026-12-11T05:36:56.561899+00:00"
+      }
+    },
+    "ousg": {
+      "attempts": [
+        {
+          "at": "2026-12-11T05:36:56.561899+00:00",
+          "status": "verified"
+        }
+      ],
+      "verified": {
+        "evidence": {
+          "fund": "ousg",
+          "role": "auditor",
+          "value": "BPM LLP",
+          "as_of": "2026-05-13",
+          "published": "2026-05-13",
+          "url": "https://reports.adviserinfo.sec.gov/reports/ADV/325197/PDF/325197.pdf",
+          "location": "Schedule D, section 7.B.(1), Ondo I LP, question 23(b)",
+          "scope": "Auditing firm listed in Ondo Capital Management's Form ADV dated 2026-05-13 for Ondo I LP."
+        },
+        "sha256": "9bdfa42e96dd67c84bfddc763e445bc93f4061d4d16999900d6daa77a7278813",
+        "checked_at": "2026-12-11T05:36:56.561899+00:00"
+      }
+    }
+  }
 }
