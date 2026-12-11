@@ -32,7 +32,9 @@ def dispatch(method, path, args):
     if path == "/api/publications/check" and method == "POST":
         return review.sync_publications(conn, review.curated_publications(args["positions"]) + args.get("approved", []))
     if ousgReplay and method == "POST" and path == "/example/detect":
-        pub = review.validate(args)
+        review.LINKS = Path("/home/pyodide/positions.json")
+        pub = next(p for p in review.curated_publications()
+                   if p["fund"] == "ousg" and p["as_of"] == "2026-12-09")
         if pub["fund"] != "ousg" or pub["source"] != "https://ondo.finance/ousg":
             raise ValueError("Expected official OUSG publication.")
         rows = ["fund,as_of,underlying,weight_percent"]

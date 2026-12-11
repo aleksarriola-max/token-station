@@ -1,4 +1,4 @@
-import { issuerExample, replay, browserReviews, reviewFetch } from './reviewFetch'
+import { demoRun, issuerExample, replay, browserReviews, reviewFetch } from './reviewFetch'
 import { IssuerMonitor } from './IssuerMonitor'
 import { CandidateReview } from './CandidateReview'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
@@ -194,7 +194,10 @@ function EvidenceInvestigation() {
     </button>
     {error && <p role="alert">{error}</p>}
     {result && <section><h5>USTB / BUIDL evidence investigation</h5>
-      <p role="status">Exposure remains unverified in the checked sources. A dated USTB portfolio disclosure reporting BUIDL weight is needed.</p>
+      <p role="status">{result.status === 'conflict'
+        ? 'Sources disagree about the BUIDL weight at the same portfolio cutoff.'
+        : result.status === 'supported' ? 'A dated USTB disclosure supports the BUIDL weight.'
+        : 'Exposure remains unverified in the checked sources. A dated USTB portfolio disclosure reporting BUIDL weight is needed.'}</p>
       <ul>{result.findings.map(doc => <li key={doc.id}>
         <strong>{doc.fund.toUpperCase()} · {reasons[doc.reason]}</strong>
         <p>{doc.summary} <a href={doc.source}>{doc.date ?? 'View issuer document'}</a></p>
@@ -269,7 +272,7 @@ const seenKey = issuerExample ? 'token-station.issuer-reviewed' : replay ? 'toke
 
 function loadReviewed(): Record<string, number> {
   try {
-    const value = JSON.parse(localStorage.getItem(seenKey) ?? '{}')
+    const value = JSON.parse(localStorage.getItem(replay && demoRun ? seenKey + demoRun : seenKey) ?? '{}')
     return value && typeof value === 'object' && !Array.isArray(value) ? value : {}
   } catch {
     return {}
@@ -396,16 +399,21 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
     const id = latest.id.split(':')[0]
     const next = { ...reviewed, [id]: latest.sequence }
     setReviewed(next)
-    try { localStorage.setItem(seenKey, JSON.stringify(next)) } catch { /* session state still works */ }
+    try { localStorage.setItem(replay && demoRun ? seenKey + demoRun : seenKey, JSON.stringify(next)) } catch { /* session state still works */ }
   }
   return <div className="audit">
     <h1>Audit a fund switch</h1>
     <p>Check whether a proposed switch changes your custody exposure, then price the move.</p>
     {browserReviews && <p>Audits are saved in this browser on this device.</p>}
-    {replay ? <section><h2>{issuerExample ? 'Issuer approval example' : 'Historical OUSG review'}</h2>
+    {replay ? <section><h2>{issuerExample ? 'Historical issuer approval example' : 'Historical OUSG review'}</h2>
       <p>This example has its own review history. Only portfolio holdings are replayed; other evidence uses the shipped snapshot.</p>
+      <button type="button" disabled={busy} onClick={() => {
+        const url = new URL(location.href)
+        url.searchParams.set('demoRun', crypto.randomUUID())
+        location.assign(url.href)
+      }}>Restart example</button>{' '}
       <button disabled={busy} onClick={() => void historical(false)}>Open example audits</button>{' '}
-      {issuerExample ? <><button disabled={busy || !saved.length} onClick={() => void detectExample()}>Detect issuer publication</button>
+      {issuerExample ? <><button disabled={busy || !saved.length} onClick={() => void detectExample()}>Detect December 9 issuer publication</button>
         <p>Decisions here affect only this example on your device.</p>
         <CandidateReview expanded key={candidateVersion} onDecision={() => void refresh()} /></>
         : <button disabled={busy || !saved.length} onClick={() => void historical(true)}>Apply December 9 OUSG publication</button>}{' '}

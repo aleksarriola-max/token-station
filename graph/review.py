@@ -390,6 +390,9 @@ def investigate_exposure(conn, target, documents=EVIDENCE):
     by_id = {doc["id"]: doc for doc in documents}
     findings = [{**by_id[row["id"]], "reason": row["reason"]} for row in reviewed]
     supported = [item for item in findings if item["reason"] == "supports_weight"]
-    weights = {item["weight"] for item in supported}
-    return {"findings": findings, "status": "conflict" if len(weights) > 1 else
-            "supported" if weights else "unverified"}
+    weights_by_date = {}
+    for item in supported:
+        weights_by_date.setdefault(item["date"], set()).add(item["weight"])
+    conflict = any(len(weights) > 1 for weights in weights_by_date.values())
+    return {"findings": findings, "status": "conflict" if conflict else
+            "supported" if supported else "unverified"}

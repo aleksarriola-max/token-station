@@ -15,6 +15,7 @@ def run(rounds, scale):
         ("synthetic dated position", [position], "supported"),
         ("synthetic undated position", [dict(position, date=None)], "unverified"),
         ("synthetic conflicting weights", [position, dict(position, id="conflict", weight=900)], "conflict"),
+        ("synthetic distinct cutoffs", [position, dict(position, id="older", date="2026-10-05", weight=900)], "supported"),
         ("synthetic partial disclosure", [dict(position, weight=None)], "unverified"),
     ]
     distractors = [dict(issuer, id=f"other-fund-{index}") for index in range(scale)]

@@ -2,6 +2,7 @@ const local = ['localhost', '127.0.0.1'].includes(location.hostname)
 export const issuerExample = new URLSearchParams(location.search).get("example") === "issuer"
 export const replay = issuerExample || new URLSearchParams(location.search).get("example") === "ousg"
 export const browserReviews = replay || !local || new URLSearchParams(location.search).has('browser-reviews')
+export const demoRun = new URLSearchParams(location.search).get('demoRun') ?? ''
 let worker: Worker | undefined
 let nextId = 0
 const pending = new Map<number, { resolve: (data: unknown) => void; reject: (error: Error) => void }>()
@@ -9,7 +10,12 @@ const pending = new Map<number, { resolve: (data: unknown) => void; reject: (err
 export async function reviewFetch(path: string, options?: RequestInit): Promise<Response> {
   if (!browserReviews) return fetch(path, options)
   if (!worker) {
-    worker = new Worker(issuerExample ? '/review-worker.js?example=issuer' : replay ? '/review-worker.js?example=ousg' : '/review-worker.js', { type: 'module' })
+    const workerUrl = new URL('/review-worker.js', location.origin)
+    if (replay) {
+      workerUrl.searchParams.set('example', issuerExample ? 'issuer' : 'ousg')
+      workerUrl.searchParams.set('demoRun', demoRun)
+    }
+    worker = new Worker(workerUrl, { type: 'module' })
     worker.onmessage = ({data}) => {
       const waiting = pending.get(data.id)
       pending.delete(data.id)
