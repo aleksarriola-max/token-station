@@ -1,4 +1,4 @@
-import { cp, mkdir } from 'node:fs/promises'
+import { cp, mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 
 const output = 'dist/review-runtime'
 await mkdir(output, { recursive: true })
@@ -13,3 +13,6 @@ for (const name of ['queries','review','switch_audit','dependencies','fee_watch'
 }
 
 await cp('data/curated/fund-links.json', output + '/positions.json')
+const metricFiles = (await readdir('data/snapshots')).filter(name => /^\d{4}-\d{2}-\d{2}-metrics\.json$/.test(name)).sort()
+const snapshots = await Promise.all(metricFiles.map(async name => JSON.parse(await readFile('data/snapshots/' + name, 'utf8'))))
+await writeFile(output + '/market-history.json', JSON.stringify(snapshots.flatMap(snapshot => snapshot.rows)))

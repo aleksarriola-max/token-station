@@ -6,6 +6,7 @@ import { Controls, CopyLink, PersonaNav, PrintButton } from './Shell'
 import { plainLine } from './plain'
 import { StatusMark } from './Status'
 import { RuleLine, SplitFlap } from './motion'
+import { browserReviews, replay, reviewRequest } from './reviewFetch'
 
 const Src = ({ url, date }: { url: string; date: string }) => (
   <span className="src"><a href={url} target="_blank" rel="noreferrer">{host(url)}</a> · {date.slice(0, 10)}</span>
@@ -15,6 +16,36 @@ const Row = ({ label, children }: { label: string; children: ReactNode }) => (
   <div className="row"><dt>{label}</dt><dd>{children}</dd></div>
 )
 const Unknown = ({ label }: { label: string }) => <Row label={label}><span className="na">Not established yet</span></Row>
+type MetricComparison = { delta: number | null; unknown: string | null; observations: { asOf: string; value: number; source: string }[] }
+
+function MarketChange({ fund }: { fund: string }) {
+  const [result, setResult] = useState<Record<'aum_usd' | 'apy_defillama', MetricComparison>>()
+  const [status, setStatus] = useState('')
+  async function compare() {
+    setStatus('Comparing observations…')
+    try {
+      setResult(await reviewRequest<Record<'aum_usd' | 'apy_defillama', MetricComparison>>('/api/market-change', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fund }),
+      }))
+      setStatus('')
+    } catch (error) { setStatus(String(error)) }
+  }
+  const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
+  return <section className="lens" aria-label="Dated market observations">
+    <button type="button" onClick={() => void compare()}>Compare dated AUM and APY</button>
+    {status && <p role="status">{status}</p>}
+    {result && <dl>{(['aum_usd', 'apy_defillama'] as const).map(key => {
+      const row = result[key], isAum = key === 'aum_usd'
+      const plus = row.delta != null && row.delta > 0 ? '+' : ''
+      return <Row key={key} label={isAum ? 'AUM change' : 'Reported APY change'}>
+        <strong>{row.delta == null ? row.unknown : plus + (isAum ? dollars.format(row.delta) : `${row.delta} percentage points`)}</strong>
+        <ul>{row.observations.map(observation => <li key={`${observation.asOf}:${observation.source}:${observation.value}`}>
+          {isAum ? dollars.format(observation.value) : `${observation.value}%`} <Src url={observation.source} date={observation.asOf} />
+        </li>)}</ul>
+      </Row>
+    })}</dl>}
+  </section>
+}
 const FactRows = ({ facts, field, label }: { facts: Fact[]; field: string; label: string }) => {
   const fs = factsFor(facts, field)
   if (!fs.length) return <Unknown label={label} />
@@ -195,6 +226,7 @@ export default function XRay({ id, persona, lens, extras }: { id: string; person
           {l.body}
         </details>
       ))}
+      {browserReviews && !replay && <MarketChange key={id} fund={id} />}
 
       <footer>
         {d.unconfirmed.length > 0 && <p>Unconfirmed or disputed inputs for this product: {d.unconfirmed.map(fieldLabel).join(', ')}.</p>}

@@ -4,6 +4,7 @@ import re
 from js import reviewDb, ousgReplay
 from pathlib import Path
 import review
+from queries import q_change
 from review import history, list_audits, record
 from fee_watch import current_fees, watch_fee
 from candidates import pending, decide, stage, stage_ustb_evidence
@@ -15,6 +16,10 @@ class Row(dict):
 
 
 class Rows(list):
+    @property
+    def data(self):
+        return self
+
     def fetchall(self):
         return self
 
@@ -29,6 +34,18 @@ class Connection:
 
 def dispatch(method, path, args):
     conn = Connection()
+    if path == "/api/market-change" and method == "POST" and not ousgReplay:
+        fund = args["fund"]
+        if fund not in review.FUNDS:
+            raise ValueError("Unknown fund.")
+        for row in args["observations"]:
+            if row["product_id"] == fund:
+                conn.execute("""
+                    MATCH (f:Fund {id:$fund})
+                    MERGE (f)-[:HAS_METRIC]->(:Metric {name:$name, value:$value, asOf:$date, source:$source})
+                    """, {"fund": fund, "name": row["metric"], "value": row["value"],
+                           "date": row["fetched_at"][:10], "source": row["source_url"]})
+        return q_change(conn, fund)
     if path == "/api/issuer-impact" and method == "GET" and not ousgReplay:
         publication = review.validate(args["publication"])
         if publication["fund"] != "ousg":

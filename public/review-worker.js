@@ -55,6 +55,11 @@ self.onmessage = ({data}) => {
       const write = data.method === 'POST'
       let args = data.args
       let issuerFeedUnavailable = false
+      if (data.path === '/api/market-change' && !replay) {
+        const observations = await (await resource('/review-runtime/market-history.json')).json()
+        if (!Array.isArray(observations)) throw new Error('Invalid market observation history.')
+        args = { fund: args.fund, observations }
+      }
       if (data.path === '/api/issuer-impact' && !replay) {
         const feed = await (await resource('/api/issuer/ousg')).json()
         const candidate = feed.schema === 1 && feed.candidates?.find(item => item.id === args.id && item.status === 'pending')
