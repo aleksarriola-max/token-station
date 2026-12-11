@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { browserReviews, reviewRequest } from './reviewFetch'
 
-type Finding = {id: string; fund: string; status: string; reason: string | null; reviewed_at: string | null;
+type Finding = {id: string; fund: string; status: string; reason: string | null; reviewed_at: string | null; approved_by?: string; approval_reason?: string;
   evidence: {previous: {evidence: {value: string}} | null; current: {evidence: {value: string; url: string; as_of?: string}}}}
 
 type Portfolio = { as_of: string; source: string; positions: Record<string, number> }
@@ -97,10 +97,11 @@ export function IssuerMonitor({ onAuditChange }: { onAuditChange?: () => void })
       {findings?.length === 0 && <p>No provider corrections recorded.</p>}
       {findings?.map(finding => <div key={finding.id}>
         <p>{finding.fund.toUpperCase()} auditor document · {finding.status}{finding.reason && ' · ' + finding.reason}</p>
-        <p>{finding.evidence.previous ? finding.evidence.previous.evidence.value + ' → ' : 'Auditor evidence missing for this cutoff · '}
+        <p>{finding.evidence.previous ? finding.evidence.previous.evidence.value + ' → ' : finding.status === 'approved' ? 'Dated auditor evidence approved · ' : 'Auditor evidence missing for this cutoff · '}
           {finding.evidence.current.evidence.value}
           {finding.evidence.current.evidence.as_of && ' · ' + finding.evidence.current.evidence.as_of}
           {' '}· <a href={finding.evidence.current.evidence.url}>Issuer document</a></p>
+        {finding.approved_by && <p>Approved by {finding.approved_by} · {finding.approval_reason}</p>}
         {finding.status === 'pending' && <form onSubmit={event => {
           event.preventDefault()
           const reason = String(new FormData(event.currentTarget).get('reason') ?? '')
