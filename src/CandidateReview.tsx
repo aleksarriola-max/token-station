@@ -1,4 +1,5 @@
 import { reviewFetch } from './reviewFetch'
+import { usePlayOnChange } from './winter'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 
 interface Publication {
@@ -14,12 +15,17 @@ interface Candidate extends Publication {
   prior: Publication | null
 }
 
-export type Approved = { fund: string; date: string; source: string; revision: number }
+export type Approved = { fund: string; date: string; source: string; revision: number; origin?: string; weight?: number | null }
 export type Needed = { title: string; text: string }
 
 /** The evidence desk: pending issuer publications (with the existing decision flow), the approved one, and gaps. */
-export function CandidateReview({ onDecision, approved, needed = [] }: {
-  onDecision: () => void; expanded?: boolean; approved?: Approved | null; needed?: Needed[] }) {
+/** Same fund and origin, new value: a committed update to the row on screen, not a different audit being opened. */
+const prefix = (v: unknown) => String(v).split(':').slice(0, 2).join(':')
+const sameRow = (prev: unknown, next: unknown) => prev != null && next != null && prefix(prev) === prefix(next)
+const sameRowAdvanced = (prev: unknown, next: unknown) => sameRow(prev, next) && Number(String(next).split(':')[2]) > Number(String(prev).split(':')[2])
+
+export function CandidateReview({ onDecision, approved, needed = [], version = 0 }: {
+  onDecision: () => void; expanded?: boolean; approved?: Approved | null; needed?: Needed[]; version?: number }) {
   const [items, setItems] = useState<Candidate[]>([])
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
@@ -33,7 +39,7 @@ export function CandidateReview({ onDecision, approved, needed = [] }: {
   }, [])
   // Refresh updates state after the network request settles.
   // oxlint-disable-next-line react/set-state-in-effect
-  useEffect(() => { void refresh() }, [refresh])
+  useEffect(() => { void refresh() }, [refresh, version])
   async function submit(event: FormEvent<HTMLFormElement>, item: Candidate) {
     event.preventDefault()
     const fields = new FormData(event.currentTarget)
@@ -52,12 +58,20 @@ export function CandidateReview({ onDecision, approved, needed = [] }: {
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Decision failed.') }
     finally { setBusy(false) }
   }
+  // Stamp after an approval commits (approved revision changes); plow the board row once its confirmed value changes.
+  const stamps = usePlayOnChange(approved ? `${approved.fund}:${approved.origin ?? ''}:${approved.revision}` : null, sameRowAdvanced)
+  const plows = usePlayOnChange(approved?.weight != null ? `${approved.fund}:${approved.origin ?? ''}:${approved.weight}` : null, sameRow)
   const pct = (bps: number | undefined) => bps === undefined ? 'Unreported' : (bps / 100).toFixed(2) + '%'
   return <section className="desk" aria-labelledby="desk-title">
     <small className="cr-eyebrow">PUBLICATION REVIEW</small>
     <h2 id="desk-title" className="cr-title">The evidence desk</h2>
     <p className="cr-muted">{items.length} pending · <button type="button" className="linkbtn" onClick={() => void refresh()}>Refresh publications</button></p>
     <p role="status">{message}</p>
+    {approved?.weight != null && approved.origin && <div key={plows} className={'board-row' + (plows ? ' play' : '')}>
+      <span className="m">{approved.fund.toUpperCase()} portfolio · {(approved.weight / 100).toFixed(2)}% {approved.origin.toUpperCase()}</span>
+      <span className="cr-muted">confirmed {approved.date}</span>
+      <span className="plow" aria-hidden="true">◀ Plow</span>
+    </div>}
     <div className="desk-grid">
       {items.map(item => {
         const keys = Array.from(new Set([...Object.keys(item.prior?.positions ?? {}), ...Object.keys(item.positions)]))
@@ -83,7 +97,7 @@ export function CandidateReview({ onDecision, approved, needed = [] }: {
         </article>
       })}
       {approved && <article className="paper">
-        <small>APPROVED</small>
+        <span key={stamps} className={'desk-stamp' + (stamps ? ' play' : '')}>APPROVED</span>
         <h3>{approved.fund.toUpperCase()} portfolio</h3>
         <p>{approved.date} · Behind audit revision {approved.revision}.</p>
         <a href={approved.source}>Open the issuer source</a>

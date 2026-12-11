@@ -2,6 +2,7 @@ import { issuerExample, replay, browserReviews, reviewRequest } from './reviewFe
 import { ControlRoom, EvidenceList, type Evidence } from './ControlRoom'
 import { SharedVault } from './SharedVault'
 import { pickAudit } from './controlRoom'
+import { usePlayOnChange, WinterToggle } from './winter'
 import type { Needed } from './CandidateReview'
 import { IssuerMonitor } from './IssuerMonitor'
 import { CandidateReview } from './CandidateReview'
@@ -108,6 +109,8 @@ function Receipt({ audit, recordedAt, auditId, latest }: {
   if (built.input.feeMeta?.fY && !b) built.input.feeMeta.fY = { kind: 'user', label: 'Destination annual fee estimate' }
   const canPrice = !built.errors.length && (!form.tax.enabled || !form.tax.niit || ruleRows.length > 0)
   const verdict = canPrice ? evaluate(built.input) : null
+  // Print the receipt when its calculation completes (a full result appears or changes), never on load.
+  const prints = usePlayOnChange(verdict && !verdict.missing.length ? `${verdict.class}:${verdict.tStarYears}:${verdict.C ?? ''}:${verdict.N ?? ''}` : null, (prev, next) => prev == null && next != null)
   const selector = (label: string, list: Term[], value: string, change: (v: string) => void,
     estimate: string, changeEstimate: (v: string) => void) =>
     <div><label>{label}<select value={value} onChange={e => change(e.target.value)}>
@@ -120,11 +123,14 @@ function Receipt({ audit, recordedAt, auditId, latest }: {
   const feeText = (term: Term | undefined, tier: string, estimate: string) => term ? `${term.value}% · sourced ${term.date}`
     : tier === 'estimate' && nonnegative(estimate) ? `${estimate}% · your estimate` : 'Select sourced tier'
   const usdText = (v: string) => nonnegative(v) ? '$' + Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 }) : 'Unknown'
-  const payback = verdict?.tStarYears ? `${verdict.tStarYears} years` : verdict && !verdict.missing.length && verdict.class ? 'None' : 'Awaiting inputs'
+  const switchCost = Number(verdict?.C), saving = Number(verdict?.S)
+  const payback = verdict?.tStarYears ? `${verdict.tStarYears} years`
+    : !verdict || verdict.missing.length || verdict.C == null || verdict.S == null ? 'Awaiting inputs'
+    : saving <= 0 ? 'Never · no annual saving' : switchCost <= 0 ? 'Immediate · no switching cost' : 'Awaiting inputs'
   const gaps = verdict ? [...verdict.missing, ...verdict.needs] : built.errors
   return <section className="ticket" aria-labelledby="ticket-title"><small className="cr-eyebrow">TRUE-COST SWITCHER</small>
     <h2 id="ticket-title" className="cr-title">The ticket office</h2>
-    <div className="paper receipt">
+    <div className="receipt-slot"><div key={prints} className={'paper receipt' + (prints ? ' play' : '')}>
       <h3>{audit.origin.toUpperCase()} → {audit.target.toUpperCase()}</h3>
       <p>Proposed switch · USD {nonnegative(form.amount) ? '· ' + usdText(form.amount) : ''}</p>
       <dl>
@@ -132,13 +138,13 @@ function Receipt({ audit, recordedAt, auditId, latest }: {
         <dt>Destination annual fee</dt><dd className={b ? '' : 'unk'}>{feeText(b, toTier, estimateY)}</dd>
         <dt>Exit cost</dt><dd className={nonnegative(exit) ? '' : 'unk'}>{usdText(exit)}</dd>
         <dt>Entry cost</dt><dd className={nonnegative(entry) ? '' : 'unk'}>{usdText(entry)}</dd>
-        <dt>Payback period</dt><dd className={verdict?.tStarYears ? '' : 'unk'}>{payback}</dd>
+        <dt>Payback period</dt><dd className={payback === 'Awaiting inputs' ? 'unk' : ''}>{payback}</dd>
       </dl>
       <details><summary>What completes the estimate?</summary>
         {gaps.length ? <ul>{gaps.map(g => <li key={g}>{g}</li>)}</ul>
           : <p>Select applicable annual fee tiers and enter any available execution costs to calculate the scenario.</p>}
       </details>
-    </div>
+    </div></div>
     <p className="cr-muted">Apply a private cost scenario to the evidence in this revision. Inputs stay on your device.</p>
     <SwitcherForm form={form} setForm={setForm} curated={curated} now={now} fixedPair />
     {minimum?.status === 'confirmed' && typeof minimum.value === 'number' && nonnegative(form.amount) &&
@@ -316,8 +322,8 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
   const selected = pickAudit(saved, activeId)
   const T = audit?.target.toUpperCase() ?? '', O = audit?.origin.toUpperCase() ?? ''
   const pos = audit?.portfolio_positions.find(p => p.fund === audit.target && p.underlying === audit.origin)
-  const approved = revision?.trigger ? { fund: revision.trigger.fund, date: revision.trigger.as_of, source: revision.trigger.source, revision: revision.sequence }
-    : pos && revision ? { fund: pos.fund, date: pos.date, source: pos.source, revision: revision.sequence } : null
+  const approved = revision?.trigger ? { fund: revision.trigger.fund, date: revision.trigger.as_of, source: revision.trigger.source, revision: revision.sequence, origin: audit?.origin, weight: pos?.weight_bps ?? null }
+    : pos && revision ? { fund: pos.fund, date: pos.date, source: pos.source, revision: revision.sequence, origin: audit?.origin, weight: pos.weight_bps } : null
   const needed: Needed[] = !audit ? [] : [
     ...(!pos && active?.limitBps != null ? [{ title: `${T} portfolio weight`, text: `Find a dated disclosure that establishes the weight of ${O} in ${T}.` }] : []),
     ...[audit.origin, audit.target].filter(f => !audit.custody.evidence.some(e => e.fund === f && e.value != null && e.value !== ''))
@@ -325,11 +331,11 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
     ...(audit.access.status !== 'matched' ? [{ title: `${T} eligibility terms`, text: `Find issuer terms that confirm whether this investor profile may enter ${T}.` }] : []),
   ]
   const example = issuerExample ? 'ISSUER APPROVAL EXAMPLE' : replay ? 'HISTORICAL EXAMPLE' : null
-  const desk = <CandidateReview key={candidateVersion} onDecision={() => void refresh()} approved={approved} needed={needed} />
+  const desk = <CandidateReview version={candidateVersion} onDecision={() => void refresh()} approved={approved} needed={needed} />
   return <div className="audit">
     <header className="audit-head">
       <small className="cr-eyebrow">TOKEN STATION · AUDIT A SWITCH</small>
-      <h1>The control room</h1>
+      <div className="fd-top"><h1>The control room</h1><WinterToggle /></div>
       <p className="cr-muted">Check whether a proposed switch changes your custody exposure, watch it against each approved publication, then price the move.
         {browserReviews && ' Audits are saved in this browser on this device.'}</p>
     </header>

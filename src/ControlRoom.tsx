@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import './station.css'
+import { usePlayOnChange } from './winter'
 import { PERSONAS, type Persona } from './api'
 import { reviewFetch, reviewRequest } from './reviewFetch'
 import { currentAlert, gauge, pct, positionOf, previousWeight, publisher, type Position, type WatchedAudit } from './controlRoom'
@@ -37,6 +38,9 @@ export function ControlRoom({ item, revisions, onOpen, example, version = 0 }: {
     : latest?.trigger ? { source: latest.trigger.source, date: latest.trigger.as_of } : null
   const revision = latest?.sequence ?? item.revisions
 
+  // Gauge motion is tied to an approval committing: the current weight of this audit changes after mount.
+  const reading = `${item.id}:${current ?? ''}:${item.limitBps ?? ''}`
+  const crossings = usePlayOnChange(reading, (prev, next) => String(prev).split(':')[0] === String(next).split(':')[0] && g?.state === 'crossed')
   const [pending, setPending] = useState<Candidate[]>([])
   useEffect(() => {
     let live = true
@@ -59,10 +63,12 @@ export function ControlRoom({ item, revisions, onOpen, example, version = 0 }: {
             : <p><strong className="cr-big">{pct(current!)}</strong> {g.deltaText}{previous != null && <span className="cr-muted"> · was {pct(previous)} in the prior approved publication</span>}</p>}
           <div className="cr-meter" role="img" aria-label={
             [previous != null && `Previous weight ${pct(previous)}`, `limit ${g.limitLabel.replace(' limit', '')}`, current != null && `current weight ${pct(current)}`].filter(Boolean).join(', ')}>
-            <i className="cr-limit"><span>{g.limitLabel}</span></i>
+            <i key={crossings} className={'cr-limit' + (crossings ? ' cross' : '')}><span>{g.limitLabel}</span></i>
             {g.markers.map(m => <i key={m.kind} className={`cr-marker ${m.kind} ${g.state}`} style={{ left: m.left + '%' }}>
               <span className={m.row ? 'low' : undefined}>{m.kind === 'previous' ? 'was ' : ''}{m.label}</span></i>)}
           </div>
+          <p className="cr-live" role="status">{crossings > 0 && previous != null && current != null
+            ? `Approved · ${pct(previous)} → ${pct(current)} across the ${g.limitLabel.replace(' limit', '')} limit.` : ''}</p>
         </> : <><h3>Set a limit to watch</h3><p>Open this audit and save a maximum {O} weight to track it against each approved {T} publication.</p></>}
         {item.origin === 'buidl' && item.limitBps != null && <Destinations key={item.id + ':' + item.limitBps + ':' + item.revisions} item={item} />}
       </div>
