@@ -2,7 +2,7 @@
 
 Reads only curated, sourced data:
   - Token Station: d1/migrations + d1/oneline/seed.sql, replayed into an in-memory SQLite exactly as the live D1 was built.
-  - Token Station live metrics snapshot: data/snapshots/2026-12-09-metrics.json (AUM from DefiLlama).
+  - Token Station source-dated metrics: data/snapshots/*-metrics.json (AUM from DefiLlama).
   - True-Cost Switcher: switcher/migrations (instruments, venue fees, tax rule), replayed the same way.
 Nothing is invented. A fact with no source is not loaded. Rebuild: python graph/seed.py
 """

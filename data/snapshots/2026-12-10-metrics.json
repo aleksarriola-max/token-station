@@ -1,0 +1,85 @@
+{
+  "api_url": "https://token-station.aleksarriola.workers.dev/api/metrics",
+  "rows": [
+    {
+      "product_id": "usyc",
+      "metric": "aum_usd",
+      "value": 2368479278,
+      "source": "defillama",
+      "source_url": "https://yields.llama.fi/pools",
+      "fetched_at": "2026-12-10T11:00:28.682Z"
+    },
+    {
+      "product_id": "usyc",
+      "metric": "apy_defillama",
+      "value": 3.51,
+      "source": "defillama",
+      "source_url": "https://yields.llama.fi/pools",
+      "fetched_at": "2026-12-10T11:00:28.682Z"
+    },
+    {
+      "product_id": "usdy",
+      "metric": "aum_usd",
+      "value": 2077423686,
+      "source": "defillama",
+      "source_url": "https://yields.llama.fi/pools",
+      "fetched_at": "2026-12-10T11:00:28.682Z"
+    },
+    {
+      "product_id": "usdy",
+      "metric": "apy_defillama",
+      "value": 3.78,
+      "source": "defillama",
+      "source_url": "https://yields.llama.fi/pools",
+      "fetched_at": "2026-12-10T11:00:28.682Z"
+    },
+    {
+      "product_id": "buidl",
+      "metric": "aum_usd",
+      "value": 1985810491,
+      "source": "defillama",
+      "source_url": "https://yields.llama.fi/pools",
+      "fetched_at": "2026-12-10T11:00:28.682Z"
+    },
+    {
+      "product_id": "buidl",
+      "metric": "apy_defillama",
+      "value": 3.86,
+      "source": "defillama",
+      "source_url": "https://yields.llama.fi/pools",
+      "fetched_at": "2026-12-10T11:00:28.682Z"
+    },
+    {
+      "product_id": "ustb",
+      "metric": "aum_usd",
+      "value": 592782029,
+      "source": "defillama",
+      "source_url": "https://yields.llama.fi/pools",
+      "fetched_at": "2026-12-10T11:00:28.682Z"
+    },
+    {
+      "product_id": "ustb",
+      "metric": "apy_defillama",
+      "value": 3.93,
+      "source": "defillama",
+      "source_url": "https://yields.llama.fi/pools",
+      "fetched_at": "2026-12-10T11:00:28.682Z"
+    },
+    {
+      "product_id": "ousg",
+      "metric": "aum_usd",
+      "value": 306749866,
+      "source": "defillama",
+      "source_url": "https://yields.llama.fi/pools",
+      "fetched_at": "2026-12-10T11:00:28.682Z"
+    },
+    {
+      "product_id": "ousg",
+      "metric": "apy_defillama",
+      "value": 3.68,
+      "source": "defillama",
+      "source_url": "https://yields.llama.fi/pools",
+      "fetched_at": "2026-12-10T11:00:28.682Z"
+    }
+  ]
+}

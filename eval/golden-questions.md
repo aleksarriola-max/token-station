@@ -5,7 +5,7 @@ Run offline (no LLM key) by `python graph/eval.py`; answers below are the record
 | # | Question | Expected | Result |
 |---|---|---|---|
 | 1 | What is BENJI ultimately exposed to? | Treasury share 36.14%, HHI 2139, caveat on unaudited extraction | PASS |
-| 2 | How concentrated is custody across these funds? | BNY Mellon 35.5% of five-fund AUM, confirmed, with uncertain AUM separate | PASS |
+| 2 | How concentrated is custody across these funds? | BNY Mellon 35.2% of five-fund AUM, confirmed, with uncertain AUM separate | PASS |
 | 3 | What is OUSG exposed to? | abstain: no sourced positions for OUSG | PASS |
 | 4 | Compare BUIDL and BENJI | no invented shared nodes; says 'on record' vs 'exists' | PASS |
 | 5 | Which funds can a US retail investor use? | BENJI only | PASS |
@@ -14,13 +14,13 @@ Run offline (no LLM key) by `python graph/eval.py`; answers below are the record
 | 8 | Which USTB facts are unconfirmed or conflicting? | auditor conflicting | PASS |
 | 9 | How fresh is the data for each fund? | every fund listed with dated range | PASS |
 | 10 | Which fund is the safest? | abstain: advice/risk ranking | PASS |
-| How many raw metric rows are represented? | 10 | PASS |
+| How many raw metric rows are represented? | 20 | PASS |
 | How many raw BENJI positions are represented? | 113 | PASS |
 | Which funds have unknown custody? | ['benji', 'ousg', 'usdy'] | PASS |
 | Does a second audit preserve Finding identity? | True | PASS |
-| What BNY share is on record including tentative links? | 66.6 | PASS |
-| What is the BNY confirmed-only lower bound? | 35.5 | PASS |
-| How much observed BNY AUM rests on tentative links? | 2232246051 | PASS |
+| What BNY share is on record including tentative links? | 67.5 | PASS |
+| What is the BNY confirmed-only lower bound? | 35.2 | PASS |
+| How much observed BNY AUM rests on tentative links? | 2368479278 | PASS |
 | How much BENJI exposure is linked to the shocked obligor? | 150000000 | PASS |
 | What BENJI WAM was sourced for the scenario? | 25 | PASS |
 | Does the brief include the scenario record and its raw-file exposure? | True | PASS |
@@ -56,11 +56,11 @@ What I can't tell you: Holdings are the whole fund as published, not only the to
 Tool: `custody_concentration` · Abstained: False · Result: **PASS**
 
 ```
-Across the five funds with an AUM figure (total $7.17B), I found custody concentrated like this. Path: Fund -[CUSTODIED_BY]-> Custodian.
-- The Bank of New York Mellon: $2.54B confirmed (35.5% of total).
-  Possible additional AUM: $2.23B (31.1% of total).
-AUM without confirmed custody: $4.62B.
-What I can't tell you: No custodian on record for: ousg, usdy (about $2.39B of AUM). The Bank of New York Mellon: custody for usyc is unconfirmed in the sources. BENJI has no AUM row in the DefiLlama snapshot, so it is not in the denominator.
+Across the five funds with an AUM figure (total $7.33B), I found custody concentrated like this. Path: Fund -[CUSTODIED_BY]-> Custodian.
+- The Bank of New York Mellon: $2.58B confirmed (35.2% of total).
+  Possible additional AUM: $2.37B (32.3% of total).
+AUM without confirmed custody: $4.75B.
+What I can't tell you: No custodian on record for: ousg, usdy (about $2.38B of AUM). The Bank of New York Mellon: custody for usyc is unconfirmed in the sources. BENJI has no AUM row in the DefiLlama snapshot, so it is not in the denominator.
 ```
 
 ### 3. What is OUSG exposed to?
@@ -77,7 +77,7 @@ Tool: `pair` · Abstained: False · Result: **PASS**
 
 ```
 Shared nodes between the two funds: custodian: none on record; chain: none on record; obligor: none on record; auditor: none on record
-- BUIDL: AUM $1.94B; custodian The Bank of New York Mellon; eligibility us_qualified_purchaser
+- BUIDL: AUM $1.99B; custodian The Bank of New York Mellon; eligibility us_qualified_purchaser
 - BENJI: AUM not on record; custodian not on record; eligibility us_qualified_purchaser, us_accredited, us_retail
 What I can't tell you: No shared custodian, chain, obligor or auditor was found in the graph. That means none is on record, not that none exists.
 ```
@@ -103,7 +103,7 @@ I can't answer that from the graph. This is outside what a sourced graph of fact
 Tool: `yield` · Abstained: False · Result: **PASS**
 
 ```
-Displayed APY: 3.86% as of 2026-12-09 (DefiLlama).
+Displayed APY: 3.86% as of 2026-12-10 (DefiLlama).
 - fee_pct: 0.2% (Solana; confirmed)
 - fee_pct: 0.18% (BNB Smart Chain; confirmed)
 - fee_pct: 0.5% (Arbitrum, Optimism; confirmed)
@@ -145,7 +145,7 @@ I can't answer that from the graph. This is outside what a sourced graph of fact
 
 ### How many raw metric rows are represented?
 
-Expected: `10` · Actual: `10` · **PASS**
+Expected: `20` · Actual: `20` · **PASS**
 
 ### How many raw BENJI positions are represented?
 
@@ -161,15 +161,15 @@ Expected: `True` · Actual: `True` · **PASS**
 
 ### What BNY share is on record including tentative links?
 
-Expected: `66.6` · Actual: `66.6` · **PASS**
+Expected: `67.5` · Actual: `67.5` · **PASS**
 
 ### What is the BNY confirmed-only lower bound?
 
-Expected: `35.5` · Actual: `35.5` · **PASS**
+Expected: `35.2` · Actual: `35.2` · **PASS**
 
 ### How much observed BNY AUM rests on tentative links?
 
-Expected: `2232246051` · Actual: `2232246051` · **PASS**
+Expected: `2368479278` · Actual: `2368479278` · **PASS**
 
 ### How much BENJI exposure is linked to the shocked obligor?
 

@@ -19,5 +19,6 @@ and APY separately with `queries.q_change(g, "buidl")`, which returns both
 source observations and the delta, or an explanation when evidence is missing
 or conflicting.
 
-Run `python graph/eval.py` before publishing a rebuilt store. The existing
-December 9 snapshot remains the baseline for the offline evaluation.
+Run `python graph/eval.py` before publishing a rebuilt store. The December 9
+and December 10 snapshots verify real temporal comparisons. The offline
+evaluation reads the latest sourced value available for each metric.
