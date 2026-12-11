@@ -4,7 +4,7 @@ import { SharedVault } from './SharedVault'
 import { pickAudit } from './controlRoomModel'
 import { usePlayOnChange, WinterToggle } from './winter'
 import type { Needed } from './CandidateReview'
-import { IssuerMonitor } from './IssuerMonitor'
+import { IssuerCaptureDetails, IssuerMonitor, type IssuerCapture } from './IssuerMonitor'
 import { CandidateReview } from './CandidateReview'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { PERSONAS, type Persona } from './api'
@@ -177,6 +177,7 @@ function Receipt({ audit, recordedAt, auditId, latest }: {
 type Revision = {
   id: string; sequence: number; publication: string | null; recorded_at?: string | null; result: Audit
   trigger?: { fund: string; as_of: string; source: string; coverage: string } | null
+  issuer_capture?: IssuerCapture | null
 }
 type SavedReview = { id: string; origin: string; target: string; persona: Persona; revisions: number; limitBps?: number | null; weight?: number | null; alerts?: {publication:string; date:string; source:string; prior:number; weight:number; maximum:number}[] }
 
@@ -456,6 +457,8 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
         <p>{audit.origin.toUpperCase()} → {audit.target.toUpperCase()} · Direct custody {audit.custody.status}</p>
         {revision.trigger && <p>Triggered by {revision.trigger.fund.toUpperCase()} publication · <a href={revision.trigger.source}>{revision.trigger.as_of}</a>
           {revision.trigger.coverage === 'partial' && ' · Partial coverage'}</p>}
+        {revision.issuer_capture && <IssuerCaptureDetails capture={revision.issuer_capture}
+          title="Issuer capture used for this revision" />}
         {revision.sequence === newest && revision.sequence > 1 && (reviewed[revision.id.split(':')[0]] ?? 1) < revision.sequence &&
           <button type="button" onClick={markReviewed}>Mark update reviewed</button>}
         {audit.reviewed_schedules?.length ? <section><h3>Reviewed regulatory schedules</h3>

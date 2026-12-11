@@ -5,7 +5,7 @@ import { PERSONAS, type Persona } from './api'
 type Finding = {id: string; fund: string; status: string; reason: string | null; reviewed_at: string | null; approved_by?: string; approval_reason?: string; withdrawn_by?: string; withdrawal_reason?: string;
   evidence: {previous: {evidence: {value: string}} | null; current: {evidence: {value: string; url: string; as_of?: string}}}}
 
-type IssuerCapture = { source: string; body_sha256: string; body_bytes: number; locator: string; captured_at: string }
+export type IssuerCapture = { source: string; body_sha256: string; body_bytes: number; locator: string; captured_at: string }
 type Portfolio = { as_of: string; source: string; positions: Record<string, number> }
 type Candidate = { id: string; publication: Portfolio; prior: Portfolio; status: string }
 type AffectedAudit = { id: string; origin: string; target: string; persona: Persona }
@@ -26,6 +26,18 @@ type Feed = { observed: { publication: Portfolio; checked_at: string; capture?: 
 function displayUtc(value: string) {
   const instant = Date.parse(value)
   return Number.isFinite(instant) ? `${new Date(instant).toISOString().slice(0, 16).replace('T', ' ')} UTC` : 'Time unavailable'
+}
+
+export function IssuerCaptureDetails({ capture, title }: { capture: IssuerCapture; title: string }) {
+  return <details>
+    <summary>{title}</summary>
+    <dl>
+      <dt>Document section</dt><dd>{capture.locator}</dd>
+      <dt>Captured</dt><dd>{displayUtc(capture.captured_at)}</dd>
+      <dt>Response size</dt><dd>{capture.body_bytes.toLocaleString('en-US')} bytes</dd>
+      <dt>Response SHA-256</dt><dd><code style={{overflowWrap: 'anywhere'}}>{capture.body_sha256}</code></dd>
+    </dl>
+  </details>
 }
 
 export function IssuerMonitor({ onAuditChange }: { onAuditChange?: () => void }) {
@@ -90,15 +102,7 @@ export function IssuerMonitor({ onAuditChange }: { onAuditChange?: () => void })
       {' '}<a href={feed.observed.publication.source}>Issuer portfolio dated {feed.observed.publication.as_of}</a>.</p>
       {(lastAttempt === 'source_failed' || lastAttempt === 'observation_rejected') &&
         <p role="status">Latest Ondo check could not verify the portfolio. Showing the last verified observation.</p>}
-      {feed.observed.capture && <details>
-        <summary>Latest Ondo source capture</summary>
-        <dl>
-          <dt>Document section</dt><dd>{feed.observed.capture.locator}</dd>
-          <dt>Captured</dt><dd>{displayUtc(feed.observed.capture.captured_at)}</dd>
-          <dt>Response size</dt><dd>{feed.observed.capture.body_bytes.toLocaleString('en-US')} bytes</dd>
-          <dt>Response SHA-256</dt><dd><code style={{overflowWrap: 'anywhere'}}>{feed.observed.capture.body_sha256}</code></dd>
-        </dl>
-      </details>}
+      {feed.observed.capture && <IssuerCaptureDetails capture={feed.observed.capture} title="Latest Ondo source capture" />}
       {feed.attempts?.length ? <details><summary>Recent Ondo checks</summary>
         <ul>{feed.attempts.slice(-8).reverse().map(attempt => <li key={attempt.at}>
           {displayUtc(attempt.at)} · {({
