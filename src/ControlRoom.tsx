@@ -3,7 +3,7 @@ import './station.css'
 import { usePlayOnChange } from './winter'
 import { PERSONAS, type Persona } from './api'
 import { reviewFetch, reviewRequest } from './reviewFetch'
-import { currentAlert, gauge, pct, positionOf, previousWeight, publisher, type Position, type WatchedAudit } from './controlRoom'
+import { currentAlert, currentWeight, gauge, pct, positionOf, previousWeight, publisher, type Position, type WatchedAudit } from './controlRoomModel'
 
 export type Evidence = { fund: string; value: string | number | null; status: string; source: string; date: string }
 export type ControlAudit = WatchedAudit & { persona: Persona }
@@ -29,12 +29,12 @@ export function ControlRoom({ item, revisions, onOpen, example, version = 0 }: {
   const O = item.origin.toUpperCase(), T = item.target.toUpperCase()
   const latest = revisions[0]
   const latestPos = positionOf(latest?.result.portfolio_positions, item.target, item.origin)
-  const current = item.weight ?? latestPos?.weight_bps ?? null
+  const current = currentWeight(item, latestPos)
   const previous = previousWeight(item, revisions[1]?.result.portfolio_positions)
   const alert = currentAlert(item)
   const g = item.limitBps != null ? gauge(item.limitBps, current, previous) : null
   const approved = alert ? { source: alert.source, date: alert.date }
-    : latestPos ? { source: latestPos.source, date: latestPos.date }
+    : current != null && latestPos ? { source: latestPos.source, date: latestPos.date }
     : latest?.trigger ? { source: latest.trigger.source, date: latest.trigger.as_of } : null
   const revision = latest?.sequence ?? item.revisions
 

@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react'
-import { STOPS } from './controlRoom'
+import { STOPS } from './controlRoomModel'
 import type { Persona } from './api'
 import { WinterToggle } from './winter'
 import './station.css'

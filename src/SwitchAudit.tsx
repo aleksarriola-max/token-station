@@ -1,7 +1,7 @@
 import { demoRun, issuerExample, replay, browserReviews, reviewRequest } from './reviewFetch'
 import { ControlRoom, EvidenceList, type Evidence } from './ControlRoom'
 import { SharedVault } from './SharedVault'
-import { pickAudit } from './controlRoom'
+import { pickAudit } from './controlRoomModel'
 import { usePlayOnChange, WinterToggle } from './winter'
 import type { Needed } from './CandidateReview'
 import { IssuerMonitor } from './IssuerMonitor'

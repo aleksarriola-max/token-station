@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { currentAlert, gauge, pickAudit, previousWeight, publisher } from './controlRoom'
+import { currentAlert, currentWeight, gauge, pickAudit, previousWeight, publisher } from './controlRoomModel'
 
 describe('exposure gauge', () => {
   it('places the historical OUSG example where the sketch does', () => {
@@ -54,4 +54,11 @@ describe('audit selection and evidence', () => {
     expect(publisher('https://example.org/a')).toBe('example.org')
     expect(publisher('not a url')).toBe('Source')
   })
+})
+
+it('keeps an unreported watched weight unknown even when the revision has older evidence', () => {
+  const audit = { id: 'a', origin: 'buidl', target: 'ousg', limitBps: 3200, weight: null, revisions: 2 }
+  const position = { fund: 'ousg', underlying: 'buidl', date: '2026-12-09', source: 's', weight_bps: 3341 }
+  expect(currentWeight(audit, position)).toBeNull()
+  expect(currentWeight({ ...audit, limitBps: null }, position)).toBe(3341)
 })

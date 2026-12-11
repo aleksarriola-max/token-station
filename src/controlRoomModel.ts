@@ -41,6 +41,10 @@ export function currentAlert(item: WatchedAudit): Alert | undefined {
 export const positionOf = (positions: Position[] | undefined, target: string, origin: string) =>
   positions?.find(p => p.fund === target && p.underlying === origin)
 
+export function currentWeight(item: WatchedAudit, position?: Position): number | null {
+  return item.limitBps != null ? item.weight ?? null : position?.weight_bps ?? null
+}
+
 /** Previous weight: the alert's prior value, else the position in the revision before the latest one. */
 export function previousWeight(item: WatchedAudit, priorPositions?: Position[]): number | null {
   const alert = currentAlert(item)

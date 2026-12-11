@@ -85,7 +85,10 @@ export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(req.url);
     if (pathname === '/api/issuer/ousg') {
-      const upstream = await fetch('https://raw.githubusercontent.com/aleksarriola-max/token-station/issuer-feed/ousg-feed.json',
+      const feedUrl = new URL('https://raw.githubusercontent.com/aleksarriola-max/token-station/issuer-feed/ousg-feed.json');
+      // Refresh GitHub Raw's branch cache at five-minute boundaries.
+      feedUrl.searchParams.set('window', String(Math.floor(Date.now() / 300_000)));
+      const upstream = await fetch(feedUrl.toString(),
         { cf: { cacheTtl: 60 }, headers: { Accept: 'application/json' } });
       if (!upstream.ok) return new Response('Issuer observation unavailable', { status: 503 });
       return json(await upstream.json(), 60);
