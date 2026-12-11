@@ -367,3 +367,8 @@ SEC_CONTACT_EMAIL to an authorized contact address for the SEC request user agen
 The monitor reports missing configuration or access failures and retains previous
 discoveries. An identified filing is evidence for investigation. Portfolio weights
 still require extraction and review.
+
+To test provider verifiers against real primary documents, run
+`python scripts/eval_provider_documents.py` with pypdf installed. The evaluation
+checks two supported auditor documents and four mismatched fund or document
+cases. It reports unavailable sources separately from parser errors.
