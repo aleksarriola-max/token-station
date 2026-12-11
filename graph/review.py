@@ -312,11 +312,16 @@ def set_limit(conn, audit, bps):
         raise ValueError("Choose a tracked OUSG holding.")
     weight = next((p["weight_bps"] for p in result["portfolio_positions"]
                    if p["fund"] == "ousg" and p["underlying"] == result["origin"]), None)
-    pubs = read(conn, "MATCH (p:PortfolioPublication {fund:'ousg'}) WHERE p.replacedBy IS NULL RETURN p.payload AS payload ORDER BY p.asOf DESC LIMIT 1")
+    pubs = read(conn, "MATCH (p:PortfolioPublication {fund:'ousg'}) WHERE p.replacedBy IS NULL RETURN p.id AS id, p.payload AS payload ORDER BY p.asOf DESC LIMIT 1")
     if pubs:
         weight = json.loads(pubs[0]["payload"])["positions"].get(result["origin"])
-    read(conn, "MATCH (a:SwitchAudit {id:$id}) SET a.limitBps=$bps, a.lastWeight=$weight",
-         id=audit, bps=bps, weight=weight)
+    read(conn, """
+        MATCH (a:SwitchAudit {id:$id})
+        SET a.limitBps=$bps, a.lastWeight=$weight, a.lastWeightPublication=$publication,
+            a.exposureEventSequence=coalesce(a.exposureEventSequence, 0) + 1
+        CREATE (a)-[:HAS_EXPOSURE_EVENT]->(:ExposureEvent {sequence:a.exposureEventSequence,
+            kind:'limit', maximum:$bps, weight:$weight, publication:$publication})
+        """, id=audit, bps=bps, weight=weight, publication=pubs[0]["id"] if pubs else None)
     return {"audits": list_audits(conn)}
 
 
@@ -331,8 +336,14 @@ def evaluate_limits(conn, pub, identifier):
                 CREATE (a)-[:HAS_ALERT]->(e:ExposureAlert {prior:$prior, weight:$weight, maximum:$maximum})
                 CREATE (e)-[:TRIGGERED_BY]->(p)
                 """, audit=rule["id"], pub=identifier, prior=prior, weight=weight, maximum=maximum)
-        read(conn, "MATCH (a:SwitchAudit {id:$id}) SET a.lastWeight=$weight, a.lastWeightPublication=$publication",
-             id=rule["id"], weight=weight, publication=identifier)
+        read(conn, """
+            MATCH (a:SwitchAudit {id:$id})
+            SET a.lastWeight=$weight, a.lastWeightPublication=$publication,
+                a.exposureEventSequence=coalesce(a.exposureEventSequence, 0) + 1
+            CREATE (a)-[:HAS_EXPOSURE_EVENT]->(:ExposureEvent {sequence:a.exposureEventSequence,
+                kind:'publication', maximum:$maximum, weight:$weight, publication:$publication,
+                prior:$prior})
+            """, id=rule["id"], weight=weight, publication=identifier, prior=prior, maximum=maximum)
 
 
 def list_audits(conn):
@@ -466,8 +477,16 @@ def audit_packet(conn, key):
         """, id=key)
     funds = {audit["origin"], audit["target"], *(entry["id"] for entry in dependencies)}
     findings = [finding for finding in provider_findings(conn) if finding["fund"] in funds]
+    exposure_events = read(conn, """
+        MATCH (:SwitchAudit {id:$id})-[:HAS_EXPOSURE_EVENT]->(e:ExposureEvent)
+        OPTIONAL MATCH (p:PortfolioPublication {id:e.publication})
+        RETURN e.sequence AS sequence, e.kind AS kind, e.maximum AS maximum, e.weight AS weight,
+               e.prior AS prior, e.publication AS publication, p.payload AS disclosure ORDER BY sequence
+        """, id=key)
+    for event in exposure_events:
+        event["disclosure"] = json.loads(event["disclosure"]) if event["disclosure"] else None
     payload = {"schema": 1, "audit": audit, "revisions": history(conn, key), "investigation": investigation,
-               "provider_findings": findings}
+               "provider_findings": findings, "exposure_events": exposure_events}
     return {"payload": payload, "sha256": digest(payload)}
 
 

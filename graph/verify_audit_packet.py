@@ -130,14 +130,63 @@ def replay_crossings(packet):
     return crossings
 
 
+def replay_exposure_events(packet):
+    """Check alert completeness within the recorded exposure history."""
+    verify(packet)
+    payload = packet["payload"]
+    audit = payload["audit"]
+    events = payload.get("exposure_events", [])
+    alerts = {alert["publication"]: alert for alert in audit.get("alerts", [])}
+    maximum = previous = None
+    crossing_count = 0
+    covered = False
+    publications = set()
+    for sequence, event in enumerate(events, 1):
+        limit, weight = event["maximum"], event["weight"]
+        if (event["sequence"] != sequence or event["kind"] not in ("limit", "publication") or
+                type(limit) is not int or not 0 <= limit <= 10000 or
+                (weight is not None and (type(weight) is not int or not 0 <= weight <= 10000))):
+            raise ValueError("Invalid exposure event sequence or value.")
+        disclosure, publication = event["disclosure"], event["publication"]
+        if publication and (not disclosure or disclosure["fund"] != audit["target"] or
+                            disclosure["positions"].get(audit["origin"]) != weight):
+            raise ValueError("Exposure event differs from its publication.")
+        if event["kind"] == "limit":
+            maximum, previous, covered = limit, weight, True
+            continue
+        if not publication or publication in publications:
+            raise ValueError("Exposure publication is missing or duplicated in the event history.")
+        publications.add(publication)
+        if not covered:
+            continue
+        if (limit, event["prior"]) != (maximum, previous):
+            raise ValueError("Exposure event differs from the active limit or preceding observation.")
+        alert = alerts.get(publication)
+        crossed = previous is not None and weight is not None and previous <= maximum < weight
+        if crossed != bool(alert) or (alert and (alert["prior"], alert["maximum"], alert["weight"]) != (previous, maximum, weight)):
+            raise ValueError("Recorded alerts differ from the exposure event replay.")
+        crossing_count += crossed
+        previous = weight
+    if covered and (maximum, previous) != (audit["limitBps"], audit["weight"]):
+        raise ValueError("Audit header differs from the final exposure event.")
+    return {"coverage": "since_first_recorded_limit" if covered else "unavailable",
+            "events": len(events), "crossings": crossing_count}
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("packet", type=Path)
     parser.add_argument("--replay-crossings", action="store_true", help="Recompute recorded exposure crossings")
+    parser.add_argument("--replay-exposure-history", action="store_true", help="Replay the recorded limit and exposure events")
     args = parser.parse_args()
     try:
         packet = json.loads(args.packet.read_text(encoding="utf-8"))
-        result = {"crossings": replay_crossings(packet)} if args.replay_crossings else verify(packet)
+        if args.replay_exposure_history:
+            result = replay_exposure_events(packet)
+        elif args.replay_crossings:
+            result = {"crossings": replay_crossings(packet)}
+        else:
+            result = verify(packet)
         print(json.dumps(result, indent=2))
     except (ValueError, KeyError, TypeError) as error:
         parser.exit(1, f"Invalid audit packet: {error}\n")

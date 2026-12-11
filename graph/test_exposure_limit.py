@@ -3,6 +3,27 @@ from review import list_audits, set_limit, transaction
 
 
 class ExposureTest(ReviewTest):
+    def test_export_replays_limit_changes_and_detects_missing_alert(self):
+        from review import audit_packet, digest
+        from verify_audit_packet import replay_exposure_events
+
+        with transaction(self.conn):
+            set_limit(self.conn, self.related, 3200)
+        published = publication("2026-12-09")
+        self.accept(published)
+        with transaction(self.conn):
+            set_limit(self.conn, self.related, 3500)
+        self.accept(dict(published, as_of="2026-12-10", positions={"benji": 880}))
+        self.accept(dict(published, as_of="2026-12-11", positions={"buidl": 3600}))
+        packet = audit_packet(self.conn, self.related)
+        self.assertEqual(replay_exposure_events(packet), {
+            "coverage": "since_first_recorded_limit", "events": 5, "crossings": 1,
+        })
+        packet["payload"]["audit"]["alerts"] = []
+        packet["sha256"] = digest(packet["payload"])
+        with self.assertRaisesRegex(ValueError, "alerts differ"):
+            replay_exposure_events(packet)
+
     def test_crossing_and_replay(self):
         with transaction(self.conn):
             set_limit(self.conn, self.related, 3200)
