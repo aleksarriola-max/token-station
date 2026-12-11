@@ -22,7 +22,7 @@ async function boot() {
   const [, python] = await Promise.all([init(), loadPyodide({indexURL:'/review-runtime/'})])
   const workspace = example === 'issuer' ? 'token-station-issuer-example-v1' : replay ? 'token-station-ousg-example-v1' : 'token-station-audits-v1'
   const suffix = replay && /^[a-f0-9-]{36}$/.test(run) ? '-' + run : ''
-  const db = await RelateDb.open('opfs://' + workspace + suffix)
+  const db = await RelateDb.open('opfs://' + (suffix ? example + '-demo' + suffix : workspace))
   if (!execute(db, 'MATCH (m:BrowserSeed) RETURN m.version AS version', {}).length) {
     const { nodes, edges } = await (await resource(replay ? '/ousg-october.json' : '/review-seed.json')).json()
     db.begin()
@@ -76,3 +76,4 @@ self.onmessage = ({data}) => {
     } catch (error) { self.postMessage({id:data.id, error:String(error.message || error)}) }
   })
 }
+
