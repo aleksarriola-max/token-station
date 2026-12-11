@@ -26,3 +26,5 @@ Other programs can use the [audit packet v1 JSON Schema](../public/audit-packet-
 New revisions include `rules_sha256`, a SHA-256 fingerprint of the Python modules that calculate the audit. Revisions recorded before this field was introduced retain their original results and have no recorded fingerprint. The historical verifier compares recorded fingerprints against the current checkout. The fingerprint identifies the calculation code and provides no issuer signature or independent proof of provenance.
 
 New revisions also pin `evidence_sha256` per evidence category. These fingerprints cover the recorded facts, including their observation dates and cited URLs. Each source keeps its own date. The fingerprint does not certify source bytes or imply a common cutoff across issuers.
+
+The CI artifact also includes `switch-audit-replay.zip`. It packages the exact Relate seed, curated positions, audit code, pinned dependency, schema, export, and file checksums. Extract it, install the pinned dependency from `graph/requirements.txt`, and run `python graph/replay_switch_audit.py switch-audit.json --verify`. CI verifies the replay using the extracted files.
