@@ -339,3 +339,13 @@ each browser consumes approved publications and recomputes affected audits.
 A correction at the same cutoff identifies the publication it replaces.
 The private issuer example uses the live monitor observation against an
 October baseline and records decisions only in that browser's example store.
+
+### Investigate USTB exposure evidence
+
+In the issuer example, save a BUIDL exposure limit, compare destinations and select **Investigate USTB exposure**. Relate checks the local source summaries against the fund and evidence type. The linked Ondo portfolio concerns OUSG and the Superstate fee document does not establish a USTB position weight. The result is scoped to these checked sources.
+
+Run the native benchmark after installing the graph requirements:
+
+    python graph/benchmark_evidence.py --rounds 20 --distractors 1000
+
+It compares a simple BUIDL keyword match with the same Relate classification query used in the app. The five labeled cases combine the shipped corpus with synthetic controls. Timings cover query execution and evidence assembly in native Python, and depend on the machine.

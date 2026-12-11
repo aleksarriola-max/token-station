@@ -165,6 +165,44 @@ type Destination = Pick<Audit, 'target' | 'access' | 'minimums' | 'custody'> & {
 }
 type Comparison = { persona: Persona; maximum: number; rows: Destination[] }
 
+type Investigation = {
+  status: string
+  findings: {id: string; fund: string; source: string; date: string | null; summary: string; reason: string}[]
+}
+
+function EvidenceInvestigation() {
+  const [result, setResult] = useState<Investigation>()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function investigate() {
+    setBusy(true)
+    setError('')
+    try {
+      setResult(await reviewRequest<Investigation>('/api/investigate'))
+    } catch (err) { setError(String(err)) }
+    finally { setBusy(false) }
+  }
+  const reasons: Record<string, string> = {
+    different_fund: 'Different fund',
+    wrong_document_type: 'Document does not disclose portfolio holdings',
+    insufficient_disclosure: 'Missing a dated position weight',
+    supports_weight: 'Supports the position weight',
+  }
+  return <div>
+    <button type="button" disabled={busy} onClick={() => void investigate()}>
+      {busy ? 'Checking local evidence…' : 'Investigate USTB exposure'}
+    </button>
+    {error && <p role="alert">{error}</p>}
+    {result && <section><h5>USTB / BUIDL evidence investigation</h5>
+      <p role="status">Exposure remains unverified in the checked sources. A dated USTB portfolio disclosure reporting BUIDL weight is needed.</p>
+      <ul>{result.findings.map(doc => <li key={doc.id}>
+        <strong>{doc.fund.toUpperCase()} · {reasons[doc.reason]}</strong>
+        <p>{doc.summary} <a href={doc.source}>{doc.date ?? 'View issuer document'}</a></p>
+      </li>)}</ul>
+    </section>}
+  </div>
+}
+
 function DestinationComparison({ item }: { item: SavedReview }) {
   const [comparison, setComparison] = useState<Comparison>()
   const [busy, setBusy] = useState(false)
@@ -189,6 +227,7 @@ function DestinationComparison({ item }: { item: SavedReview }) {
           {row.position && <> · <a href={row.position.source}>Portfolio evidence · {row.position.date}</a></>}</p>
         <p>{row.access.status === 'matched' ? 'Access: investor profile matches documented criteria.' :
           'Access unverified. Issuer eligibility terms confirming this investor profile are needed.'}</p>
+        {row.target === 'ustb' && row.position?.weight == null && <EvidenceInvestigation />}
         <details><summary>Inspect {row.target.toUpperCase()} audit evidence</summary>
           <h5>Investor eligibility</h5><EvidenceList rows={row.access.evidence}/>
           <h5>Entry minimum</h5><EvidenceList rows={row.minimums}/>

@@ -58,6 +58,8 @@ def dispatch(method, path, args):
         return {"id": key, "revisions": history(conn, key)}
     if path == "/api/exposure-limit" and method == "POST":
         return review.set_limit(conn, args["audit"], args["bps"])
+    if path == "/api/investigate" and method == "GET":
+        return review.investigate_exposure(conn, "ustb")
     if path == "/api/destinations" and method == "GET":
         return review.compare_destinations(conn, args["audit"])
     if path == "/api/fees" and method == "GET":

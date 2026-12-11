@@ -360,3 +360,36 @@ def compare_destinations(conn, key):
         rows.append({"target": target, "position": position, "access": audit["access"],
                      "minimums": audit["minimums"], "custody": audit["custody"]})
     return {**rule, "rows": rows}
+
+
+EVIDENCE = (
+    {"id": "ondo-portfolio", "fund": "ousg", "kind": "portfolio", "source": "https://ondo.finance/ousg",
+     "date": "2026-12-09", "weight": 3341,
+     "summary": "Ondo's dated OUSG portfolio identifies BUIDL and reports its portfolio weight."},
+    {"id": "superstate-fees", "fund": "ustb", "kind": "fees",
+     "source": "https://docs.superstate.com/investors/tokenized-funds/ustb/income-fees-and-yield",
+     "date": None, "weight": None,
+     "summary": "Superstate's USTB fee and yield documentation covers fees and income."},
+)
+
+
+def investigate_exposure(conn, target, documents=EVIDENCE):
+    if target not in ("ustb", "ousg"):
+        raise ValueError("Choose USTB or OUSG.")
+    reviewed = read(conn, """
+        MATCH (target:Fund {id:$target}), (:Fund {id:'buidl'})
+        UNWIND $documents AS doc
+        MATCH (subject:Fund {id:doc.fund})
+        RETURN doc.id AS id,
+            CASE WHEN subject.id <> target.id THEN 'different_fund'
+                 WHEN doc.kind <> 'portfolio' THEN 'wrong_document_type'
+                 WHEN doc.date IS NULL OR doc.weight IS NULL THEN 'insufficient_disclosure'
+                 ELSE 'supports_weight' END AS reason
+        ORDER BY id
+        """, target=target, documents=list(documents))
+    by_id = {doc["id"]: doc for doc in documents}
+    findings = [{**by_id[row["id"]], "reason": row["reason"]} for row in reviewed]
+    supported = [item for item in findings if item["reason"] == "supports_weight"]
+    weights = {item["weight"] for item in supported}
+    return {"findings": findings, "status": "conflict" if len(weights) > 1 else
+            "supported" if weights else "unverified"}
