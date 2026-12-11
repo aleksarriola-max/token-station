@@ -7,7 +7,7 @@ import review
 from queries import q_change
 from review import history, list_audits, record
 from fee_watch import current_fees, watch_fee
-from candidates import pending, decide, stage, stage_ustb_evidence
+from candidates import pending, decide, stage, stage_monitored_ustb, stage_ustb_evidence
 
 
 class Row(dict):
@@ -105,6 +105,8 @@ def dispatch(method, path, args):
         return review.audit_packet(conn, args["audit"])
     if path == "/api/investigate/evidence" and method == "POST":
         return stage_ustb_evidence(conn, **args)
+    if path == "/api/investigate/monitored" and method == "POST" and not ousgReplay:
+        return stage_monitored_ustb(conn, args["audit"], args["fingerprint"], args.get("monitor"))
     if path == "/api/investigate" and method in ("GET", "POST"):
         return review.exposure_investigation(conn, args["audit"], save=method == "POST", monitor=args.get("monitor"))
     if path == "/api/destinations" and method == "GET":
@@ -120,5 +122,6 @@ def dispatch(method, path, args):
         if args.get("decision") not in ("accept", "reject"):
             raise ValueError("Choose accept or reject.")
         return decide(conn, args["id"], args["decision"] == "accept", args["reviewer"],
-                      args["reason"], args["supersedes"] or None, source_checked=args.get("source_checked", False))
+                      args["reason"], args["supersedes"] or None, source_checked=args.get("source_checked", False),
+                      monitor=args.get("monitor"))
     raise ValueError("Unknown review operation")

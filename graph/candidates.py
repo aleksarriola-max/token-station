@@ -6,7 +6,7 @@ from decimal import Decimal, InvalidOperation
 from io import StringIO
 import json
 
-from review import apply_on, canonical, digest, publication_impact, read, validate
+from review import apply_on, canonical, digest, exposure_investigation, monitored_ustb_evidence, publication_impact, read, validate
 
 FIELDS = ["fund", "as_of", "underlying", "weight_percent"]
 
@@ -56,14 +56,19 @@ def stage(conn, text, source, coverage="partial", *, locator=None, excerpt=None)
     return {"id": key, "status": "pending"}
 
 
-def decide(conn, key, approve, reviewer, reason, supersedes=None, *, source_checked=False):
+def decide(conn, key, approve, reviewer, reason, supersedes=None, *, source_checked=False, monitor=None):
     if not reviewer.strip() or not reason.strip():
         raise ValueError("Record reviewer and decision rationale.")
-    rows = read(conn, "MATCH (c:Candidate {id:$key}) RETURN c.payload AS payload, c.status AS status, c.locator AS locator, c.excerpt AS excerpt", key=key)
+    rows = read(conn, "MATCH (c:Candidate {id:$key}) RETURN c.payload AS payload, c.status AS status, c.locator AS locator, c.excerpt AS excerpt, c.monitorFingerprint AS monitor_fingerprint", key=key)
     if not rows or rows[0]["status"] != "pending":
         raise ValueError("Candidate must be pending.")
     result = None
     if approve:
+        if rows[0]["monitor_fingerprint"]:
+            observed = monitored_ustb_evidence(monitor)
+            if (not observed or monitor["attempt"]["status"] == "unavailable" or
+                    observed["table_sha256"] != rows[0]["monitor_fingerprint"]):
+                raise ValueError("The monitored table changed or is unavailable. Recheck the source before approval.")
         if needs_source_check(conn, key):
             if not rows[0]["locator"] or not rows[0]["excerpt"]:
                 raise ValueError("Resubmit this disclosure with its document location and excerpt.")
@@ -111,7 +116,6 @@ def pending(conn):
 
 def stage_ustb_evidence(conn, audit, date, percent, source, locator="", excerpt=""):
     from urllib.parse import urlsplit
-    from review import exposure_investigation
 
     if not all(isinstance(value, str) for value in (audit, date, percent, source, locator, excerpt)):
         raise ValueError("Enter a cutoff, weight and issuer source.")
@@ -138,4 +142,17 @@ def stage_ustb_evidence(conn, audit, date, percent, source, locator="", excerpt=
               (c:Candidate {id:$candidate})
         MERGE (i)-[:SUBMITTED_EVIDENCE]->(c)
         """, audit=audit, candidate=candidate["id"])
+    return candidate
+
+
+def stage_monitored_ustb(conn, audit, fingerprint, monitor):
+    observed = monitored_ustb_evidence(monitor)
+    if (not observed or monitor["attempt"]["status"] == "unavailable" or
+            observed["table_sha256"] != fingerprint or observed["weight"] is None):
+        raise ValueError("The current verified USTB table must explicitly report a BUIDL weight.")
+    weight = observed["weight"]
+    candidate = stage_ustb_evidence(conn, audit, observed["date"], f"{weight // 100}.{weight % 100:02d}",
+                                    observed["source"], f"Holdings table · SHA-256 {fingerprint}", observed["summary"])
+    read(conn, "MATCH (c:Candidate {id:$id}) SET c.monitorFingerprint=$fingerprint",
+         id=candidate["id"], fingerprint=fingerprint)
     return candidate

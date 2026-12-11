@@ -117,6 +117,29 @@ class ExposureTest(ReviewTest):
         self.assertEqual(current["revisions"], [{"sequence": 1, "saved_at": None, "sha256": digest(legacy), "result": legacy}])
         self.assertEqual(retry["revisions"], current["revisions"])
 
+    def test_monitored_disclosure_requires_current_table_and_human_approval(self):
+        from candidates import decide, stage_monitored_ustb
+        from review import compare_destinations
+
+        observed = {"fund": "ustb", "as_of": "2026-12-10", "source": "https://superstate.com/assets/ustb",
+                    "buidl_weight_bps": 1250, "table_sha256": "a" * 64}
+        monitor = {"verified": {"evidence": observed}, "attempt": {"status": "checked"}}
+        with transaction(self.conn):
+            set_limit(self.conn, self.related, 3200)
+            with self.assertRaisesRegex(ValueError, "explicitly report"):
+                stage_monitored_ustb(self.conn, self.related, "b" * 64, monitor)
+            candidate = stage_monitored_ustb(self.conn, self.related, "a" * 64, monitor)
+            self.assertEqual(candidate, stage_monitored_ustb(self.conn, self.related, "a" * 64, monitor))
+            before = next(row for row in compare_destinations(self.conn, self.related)["rows"] if row["target"] == "ustb")
+            self.assertIsNone(before["position"])
+            with self.assertRaisesRegex(ValueError, "Confirm the issuer document"):
+                decide(self.conn, candidate["id"], True, "QA", "Pending", monitor=monitor)
+            with self.assertRaisesRegex(ValueError, "changed or is unavailable"):
+                decide(self.conn, candidate["id"], True, "QA", "Stale", source_checked=True)
+            decide(self.conn, candidate["id"], True, "QA", "Checked source", source_checked=True, monitor=monitor)
+        after = next(row for row in compare_destinations(self.conn, self.related)["rows"] if row["target"] == "ustb")
+        self.assertEqual(after["position"]["weight"], 1250)
+
     def test_live_monitor_evidence_requires_explicit_save_and_preserves_approved_weights(self):
         from review import audit_packet, compare_destinations, digest, exposure_investigation
 

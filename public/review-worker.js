@@ -55,7 +55,8 @@ self.onmessage = ({data}) => {
       const write = data.method === 'POST'
       let args = data.args
       let issuerFeedUnavailable = false
-      if (data.path === '/api/investigate' && !replay) {
+      if (!replay && (data.path === '/api/investigate' || data.path === '/api/investigate/monitored' ||
+                      (data.path === '/api/candidates/decision' && args.decision === 'accept'))) {
         try {
           const feed = await (await resource('/api/issuer/ousg')).json()
           if (feed.schema !== 1) throw new Error('Invalid issuer review feed.')

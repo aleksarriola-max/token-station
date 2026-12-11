@@ -170,7 +170,7 @@ type Investigation = {
   revisions?: {sequence: number; saved_at: string | null; result: {status: string; findings: {id: string}[]}}[]
   maximum: number
   submissions: {id: string; status: string; source: string; reason: string | null; locator?: string; excerpt?: string; reviewer?: string; decided_at?: string}[]
-  findings: {id: string; fund: string; source: string; date: string | null; summary: string; reason: string}[]
+  findings: {id: string; fund: string; source: string; date: string | null; summary: string; reason: string; table_sha256?: string}[]
 }
 
 function EvidenceInvestigation({ auditId, onEvidenceSubmitted }: { auditId: string; onEvidenceSubmitted: () => void }) {
@@ -184,6 +184,17 @@ function EvidenceInvestigation({ auditId, onEvidenceSubmitted }: { auditId: stri
       const request = save ? { method: 'POST', body: JSON.stringify({ audit: auditId }),
         headers: { 'Content-Type': 'application/json' } } : undefined
       setResult(await reviewRequest<Investigation>('/api/investigate?audit=' + auditId, request))
+    } catch (err) { setError(String(err)) }
+    finally { setBusy(false) }
+  }
+  async function stageMonitored(fingerprint: string) {
+    setBusy(true)
+    setError('')
+    try {
+      await reviewRequest('/api/investigate/monitored', {method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({audit: auditId, fingerprint})})
+      await investigate()
+      onEvidenceSubmitted()
     } catch (err) { setError(String(err)) }
     finally { setBusy(false) }
   }
@@ -244,6 +255,9 @@ function EvidenceInvestigation({ auditId, onEvidenceSubmitted }: { auditId: stri
       <ul>{result.findings.map(doc => <li key={doc.id}>
         <strong>{doc.fund.toUpperCase()} · {reasons[doc.reason]}</strong>
         <p>{doc.summary} <a href={doc.source}>{doc.date ?? 'View issuer document'}</a></p>
+        {doc.table_sha256 && doc.reason === 'supports_weight' && result.status === 'supported' &&
+          result.monitor_status && result.monitor_status !== 'unavailable' && <button type="button" disabled={busy}
+            onClick={() => void stageMonitored(doc.table_sha256!)}>Queue monitored disclosure for review</button>}
       </li>)}</ul>
     </section>}
   </div>
