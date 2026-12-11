@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import re
 
-from review import digest
+from review import audit_id, digest, validate
 
 
 def verify_schedule(record):
@@ -47,6 +47,8 @@ def verify(packet):
     if payload["schema"] != 1 or digest(payload) != packet["sha256"]:
         raise ValueError("Audit checksum or schema does not match.")
     audit = payload["audit"]
+    if audit["id"] != audit_id(audit["origin"], audit["target"], audit["persona"]):
+        raise ValueError("Audit identity differs from the saved inputs.")
     revisions = payload["revisions"]
     if not revisions or audit["revisions"] != revisions[0]["sequence"]:
         raise ValueError("Audit header differs from revision history.")
@@ -137,10 +139,14 @@ def replay_exposure_events(packet):
     audit = payload["audit"]
     events = payload.get("exposure_events", [])
     alerts = {alert["publication"]: alert for alert in audit.get("alerts", [])}
+    revisions = {revision["publication"]: revision for revision in payload["revisions"]
+                 if revision["trigger"] and revision["trigger"]["fund"] == audit["target"]}
     maximum = previous = None
+    coverage_anchor = None
     crossing_count = 0
     covered = False
     publications = set()
+    covered_publications = set()
     for sequence, event in enumerate(events, 1):
         limit, weight = event["maximum"], event["weight"]
         if (event["sequence"] != sequence or event["kind"] not in ("limit", "publication") or
@@ -148,10 +154,17 @@ def replay_exposure_events(packet):
                 (weight is not None and (type(weight) is not int or not 0 <= weight <= 10000))):
             raise ValueError("Invalid exposure event sequence or value.")
         disclosure, publication = event["disclosure"], event["publication"]
-        if publication and (not disclosure or disclosure["fund"] != audit["target"] or
-                            disclosure["positions"].get(audit["origin"]) != weight):
+        if publication and (not disclosure or validate(disclosure) != disclosure or
+                            disclosure["fund"] != audit["target"] or disclosure["positions"].get(audit["origin"]) != weight or
+                            (publication in revisions and revisions[publication]["trigger"] != disclosure)):
             raise ValueError("Exposure event differs from its publication.")
         if event["kind"] == "limit":
+            anchor = event.get("audit_revision")
+            if anchor is not None and (type(anchor) is not int or not 1 <= anchor <= audit["revisions"] or
+                                       (coverage_anchor is not None and anchor < coverage_anchor)):
+                raise ValueError("Exposure limit refers to an invalid audit revision.")
+            if coverage_anchor is None:
+                coverage_anchor = anchor
             maximum, previous, covered = limit, weight, True
             continue
         if not publication or publication in publications:
@@ -159,6 +172,7 @@ def replay_exposure_events(packet):
         publications.add(publication)
         if not covered:
             continue
+        covered_publications.add(publication)
         if (limit, event["prior"]) != (maximum, previous):
             raise ValueError("Exposure event differs from the active limit or preceding observation.")
         alert = alerts.get(publication)
@@ -169,6 +183,9 @@ def replay_exposure_events(packet):
         previous = weight
     if covered and (maximum, previous) != (audit["limitBps"], audit["weight"]):
         raise ValueError("Audit header differs from the final exposure event.")
+    if coverage_anchor is not None and any(revision["sequence"] > coverage_anchor and publication not in covered_publications
+                                           for publication, revision in revisions.items()):
+        raise ValueError("Exposure history omits a publication recorded in a covered revision.")
     return {"coverage": "since_first_recorded_limit" if covered else "unavailable",
             "events": len(events), "crossings": crossing_count}
 

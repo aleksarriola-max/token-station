@@ -23,6 +23,13 @@ class ExposureTest(ReviewTest):
         packet["sha256"] = digest(packet["payload"])
         with self.assertRaisesRegex(ValueError, "alerts differ"):
             replay_exposure_events(packet)
+        events = packet["payload"]["exposure_events"]
+        del events[1]
+        for sequence, event in enumerate(events, 1):
+            event["sequence"] = sequence
+        packet["sha256"] = digest(packet["payload"])
+        with self.assertRaisesRegex(ValueError, "omits a publication"):
+            replay_exposure_events(packet)
 
     def test_crossing_and_replay(self):
         with transaction(self.conn):

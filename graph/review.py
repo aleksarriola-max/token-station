@@ -320,7 +320,7 @@ def set_limit(conn, audit, bps):
         SET a.limitBps=$bps, a.lastWeight=$weight, a.lastWeightPublication=$publication,
             a.exposureEventSequence=coalesce(a.exposureEventSequence, 0) + 1
         CREATE (a)-[:HAS_EXPOSURE_EVENT]->(:ExposureEvent {sequence:a.exposureEventSequence,
-            kind:'limit', maximum:$bps, weight:$weight, publication:$publication})
+            kind:'limit', maximum:$bps, weight:$weight, publication:$publication, auditRevision:a.sequence})
         """, id=audit, bps=bps, weight=weight, publication=pubs[0]["id"] if pubs else None)
     return {"audits": list_audits(conn)}
 
@@ -481,7 +481,8 @@ def audit_packet(conn, key):
         MATCH (:SwitchAudit {id:$id})-[:HAS_EXPOSURE_EVENT]->(e:ExposureEvent)
         OPTIONAL MATCH (p:PortfolioPublication {id:e.publication})
         RETURN e.sequence AS sequence, e.kind AS kind, e.maximum AS maximum, e.weight AS weight,
-               e.prior AS prior, e.publication AS publication, p.payload AS disclosure ORDER BY sequence
+               e.prior AS prior, e.publication AS publication, p.payload AS disclosure,
+               e.auditRevision AS audit_revision ORDER BY sequence
         """, id=key)
     for event in exposure_events:
         event["disclosure"] = json.loads(event["disclosure"]) if event["disclosure"] else None
