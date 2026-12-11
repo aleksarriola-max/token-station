@@ -152,7 +152,7 @@ class EdgarDiscoveryTest(unittest.TestCase):
 
     def check_replacement(self, filing, amendment):
         from test_review import ReviewTest
-        from review import approve_regulatory_schedule, audit_packet, digest, history, record, transaction
+        from review import evidence_fingerprints, approve_regulatory_schedule, audit_packet, digest, history, record, transaction
         from verify_audit_packet import verify
         case = ReviewTest()
         self.addCleanup(case.doCleanups)
@@ -192,6 +192,8 @@ class EdgarDiscoveryTest(unittest.TestCase):
         packet = audit_packet(case.conn, key)
         self.assertEqual(verify(packet)["regulatory_filings"], 2)
         packet["payload"]["revisions"][0]["result"]["reviewed_schedules"][0]["evidence"]["portfolio_schedule"]["rows"] += 1
+        edited_revision = packet["payload"]["revisions"][0]
+        edited_revision["evidence_sha256"] = evidence_fingerprints(edited_revision["result"])
         packet["sha256"] = digest(packet["payload"])
         with self.assertRaisesRegex(ValueError, "category counts do not reconcile"):
             verify(packet)

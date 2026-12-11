@@ -167,12 +167,14 @@ class ProviderMonitorTest(unittest.TestCase):
         self.assertNotIn("reviewed_auditors", newest["result"])
         self.assertEqual(preserved["result"]["reviewed_auditors"][0]["name"], "Fixture auditor")
         self.assertEqual(provider_findings(conn)[0]["withdrawal_reason"], "Fixture disclosure withdrawn")
-        from review import audit_packet, digest
+        from review import audit_packet, digest, evidence_fingerprints
         from verify_audit_packet import verify
 
         packet = audit_packet(conn, related)
         self.assertEqual(verify(packet)["provider_findings"], 1)
         packet["payload"]["revisions"][0]["result"]["reviewed_auditors"] = preserved["result"]["reviewed_auditors"]
+        edited_revision = packet["payload"]["revisions"][0]
+        edited_revision["evidence_sha256"] = evidence_fingerprints(edited_revision["result"])
         packet["sha256"] = digest(packet["payload"])
         with self.assertRaisesRegex(ValueError, "still uses withdrawn"):
             verify(packet)

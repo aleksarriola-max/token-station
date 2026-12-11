@@ -1,5 +1,5 @@
 from test_review import ReviewTest, publication
-from review import list_audits, set_limit, transaction
+from review import evidence_fingerprints, list_audits, set_limit, transaction
 from unittest import TestCase
 
 
@@ -18,6 +18,8 @@ class HistoricalExportTest(TestCase):
         holdings = payload["revisions"][-1]["result"]["portfolio_positions"]
         holding = next(item for item in holdings if (item["fund"], item["underlying"]) == ("ousg", "buidl"))
         holding["weight_bps"] = 3100
+        edited_revision = payload["revisions"][-1]
+        edited_revision["evidence_sha256"] = evidence_fingerprints(edited_revision["result"])
         packet["sha256"] = digest(payload)
         self.assertEqual(replay_crossings(packet)[0]["previous_bps"], 3100)
         self.assertEqual(replay_exposure_events(packet)["crossings"], 1)
