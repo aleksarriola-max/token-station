@@ -362,11 +362,17 @@ For a local check, install the PDF reader and run the provider monitor against a
     python scripts/provider_monitor.py path/to/copied-issuer-feed.json
 
 Optional BENJI filing discovery uses EDGAR's registrant index and verifies the exact
-fund series in each N-MFP3 or amendment. Set the GitHub Actions repository variable
+fund series and submission type in each N-MFP3 or amendment. Set the GitHub Actions repository variable
 SEC_CONTACT_EMAIL to an authorized contact address for the SEC request user agent.
 The monitor reports missing configuration or access failures and retains previous
-discoveries. An identified filing is evidence for investigation. Portfolio weights
-still require extraction and review.
+discoveries. Complete extracted schedules can be approved as dated audit evidence.
+The reported category totals do not establish the look-through portfolio weights
+used by the exposure calculation.
+
+Run **Relate evidence impact** manually on `main` to replay the SEC's July 2024
+BENJI original and amendment in a temporary Relate database. The test checks that
+approval revises an affected audit, preserves history, and leaves an unrelated
+audit alone. The scheduled monitor continues to check its recent filing window.
 
 To test provider verifiers against real primary documents, run
 `python scripts/eval_provider_documents.py` with pypdf installed. The evaluation
