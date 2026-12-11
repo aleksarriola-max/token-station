@@ -34,7 +34,8 @@ class ProviderMonitorTest(unittest.TestCase):
 
     def test_graph_review_survives_feed_reimport_and_does_not_mutate_audits(self):
         from test_review import ReviewTest
-        from review import acknowledge_provider_finding, list_audits, provider_findings, sync_provider_findings, transaction
+        from review import (acknowledge_provider_finding, audit_packet, list_audits,
+                            provider_findings, record, sync_provider_findings, transaction)
 
         case = ReviewTest()
         self.addCleanup(case.doCleanups)
@@ -56,6 +57,12 @@ class ProviderMonitorTest(unittest.TestCase):
         self.assertEqual(reviewed["status"], "reviewed")
         self.assertEqual(reviewed["reason"], "Checked the synthetic amendment")
         self.assertEqual(list_audits(conn), before)
+        self.assertEqual(audit_packet(conn, case.unrelated)["payload"]["provider_findings"], [])
+        with transaction(conn):
+            affected, _ = record(conn, "benji", "ustb", "us_qualified_purchaser")
+        exported, = audit_packet(conn, affected)["payload"]["provider_findings"]
+        self.assertEqual(exported["reason"], "Checked the synthetic amendment")
+        self.assertEqual(exported["evidence"]["current"]["evidence"]["value"], "Fixture B")
         item["current"]["evidence"]["role"] = "custodian"
         with self.assertRaisesRegex(ValueError, "expected issuer, fund and role"):
             with transaction(conn):

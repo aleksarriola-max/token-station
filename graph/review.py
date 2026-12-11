@@ -444,7 +444,14 @@ def audit_packet(conn, key):
         item = exposure_investigation(conn, key)
         if item["saved"]:
             investigation = item
-    payload = {"schema": 1, "audit": audit, "revisions": history(conn, key), "investigation": investigation}
+    dependencies = read(conn, """
+        MATCH (:SwitchAudit {id:$id})-[:HAS_REVISION]->(:AuditRevision)-[:WATCHES_PORTFOLIO]->(f:Fund)
+        RETURN DISTINCT f.id AS id
+        """, id=key)
+    funds = {audit["origin"], audit["target"], *(entry["id"] for entry in dependencies)}
+    findings = [finding for finding in provider_findings(conn) if finding["fund"] in funds]
+    payload = {"schema": 1, "audit": audit, "revisions": history(conn, key), "investigation": investigation,
+               "provider_findings": findings}
     return {"payload": payload, "sha256": digest(payload)}
 
 
@@ -469,11 +476,12 @@ def sync_provider_findings(conn, documents):
 
 
 def provider_findings(conn):
-    return read(conn, """
+    rows = read(conn, """
         MATCH (f:Fund)-[:HAS_PROVIDER_FINDING]->(n:ProviderDocumentFinding)
-        RETURN f.id AS fund, n.id AS id, n.status AS status, n.reason AS reason, n.reviewedAt AS reviewed_at
+        RETURN f.id AS fund, n.id AS id, n.status AS status, n.reason AS reason, n.reviewedAt AS reviewed_at, n.evidence AS evidence
         ORDER BY fund, id
         """)
+    return [{**row, "evidence": json.loads(row["evidence"])} for row in rows]
 
 
 def acknowledge_provider_finding(conn, key, reason):

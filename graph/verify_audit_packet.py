@@ -39,6 +39,7 @@ def verify(packet):
         "pair": [audit["origin"], audit["target"]],
         "revision": revisions[0]["sequence"],
         "alerts": len(audit.get("alerts", [])),
+        "provider_findings": len(payload.get("provider_findings", [])),
         "evidence_reviews": len((payload["investigation"] or {}).get("submissions", [])),
     }
 
