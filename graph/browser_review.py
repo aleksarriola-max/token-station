@@ -81,6 +81,8 @@ def dispatch(method, path, args):
     if path == "/api/candidates" and method == "GET":
         return {"candidates": pending(conn)}
     if path == "/api/candidates/decision" and method == "POST":
+        if args.get("decision") not in ("accept", "reject"):
+            raise ValueError("Choose accept or reject.")
         return decide(conn, args["id"], args["decision"] == "accept", args["reviewer"],
-                      args["reason"], args["supersedes"] or None)
+                      args["reason"], args["supersedes"] or None, source_checked=args.get("source_checked", False))
     raise ValueError("Unknown review operation")

@@ -151,7 +151,7 @@ type Investigation = {
   status: string
   saved: boolean
   maximum: number
-  submissions: {id: string; status: string; source: string; reason: string | null}[]
+  submissions: {id: string; status: string; source: string; reason: string | null; locator?: string; excerpt?: string; reviewer?: string; decided_at?: string}[]
   findings: {id: string; fund: string; source: string; date: string | null; summary: string; reason: string}[]
 }
 
@@ -205,10 +205,15 @@ function EvidenceInvestigation({ auditId, onEvidenceSubmitted }: { auditId: stri
         <label>Official Superstate disclosure<input name="source" type="url" required /></label>
         <label>Portfolio cutoff<input name="date" type="date" required /></label>
         <label>Reported BUIDL weight (%)<input name="percent" type="number" min="0" max="100" step="0.01" required /></label>
+        <label>Page, table or section<input name="locator" maxLength={180} required /></label>
+        <label>Exact excerpt with BUIDL and its weight<textarea name="excerpt" maxLength={800} required /></label>
         <button disabled={busy}>Submit for review</button>
       </form>}
       {result.submissions.length > 0 && <ul>{result.submissions.map(submission => <li key={submission.id}>
         <a href={submission.source}>Submitted disclosure</a> · {submission.status}
+        {submission.locator && <p>{submission.locator}</p>}
+        {submission.excerpt && <blockquote>{submission.excerpt}</blockquote>}
+        {submission.reviewer && <p>Reviewed by {submission.reviewer}{submission.decided_at && ' · ' + submission.decided_at.slice(0, 10)}</p>}
         {submission.reason && ' · ' + submission.reason}
         {submission.status === 'pending' && ' · Ready to review in the evidence desk.'}
       </li>)}</ul>}

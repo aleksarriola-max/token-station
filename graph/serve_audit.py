@@ -138,13 +138,14 @@ class Handler(SimpleHTTPRequestHandler):
                 return
             if self.path == "/api/candidates/decision":
                 required = {"id", "decision", "reviewer", "reason", "supersedes"}
-                if not isinstance(payload, dict) or set(payload) != required or not all(isinstance(v, str) for v in payload.values()):
+                if not isinstance(payload, dict) or (set(payload) - {"source_checked"}) != required or not all(isinstance(payload[k], str) for k in required) or type(payload.get("source_checked", False)) is not bool:
                     raise ValueError("Invalid decision fields.")
                 if payload["decision"] not in ("accept", "reject"):
                     raise ValueError("Choose accept or reject.")
                 with WORKSPACE_LOCK, relate.connect(str(self.workspace)) as conn, transaction(conn):
                     result = decide(conn, payload["id"], payload["decision"] == "accept",
-                                    payload["reviewer"], payload["reason"], payload["supersedes"] or None)
+                                    payload["reviewer"], payload["reason"], payload["supersedes"] or None,
+                                    source_checked=payload.get("source_checked", False))
                 self.send_json(result)
                 return
             if not isinstance(payload, dict) or set(payload) != {"origin", "target", "persona"}:

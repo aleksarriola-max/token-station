@@ -1,5 +1,7 @@
 """Stage issuer portfolio tables for review before publishing their observations."""
 import csv
+from datetime import UTC, date as calendar_date, datetime
+import re
 from decimal import Decimal, InvalidOperation
 from io import StringIO
 import json
@@ -9,7 +11,7 @@ from review import apply_on, canonical, digest, read, validate
 FIELDS = ["fund", "as_of", "underlying", "weight_percent"]
 
 
-def stage(conn, text, source, coverage="partial"):
+def stage(conn, text, source, coverage="partial", *, locator=None, excerpt=None):
     reader = csv.DictReader(StringIO(text, newline=""), strict=True)
     if reader.fieldnames != FIELDS:
         raise ValueError("Required columns: " + ", ".join(FIELDS))
@@ -38,13 +40,14 @@ def stage(conn, text, source, coverage="partial"):
         raise ValueError("No source rows.")
     pub = validate({"fund": identity[0], "as_of": identity[1], "source": source,
                     "coverage": coverage, "positions": positions})
-    key = digest([text, source, coverage])
+    key = digest([text, source, coverage, locator, excerpt] if locator else [text, source, coverage])
     existing = read(conn, "MATCH (c:Candidate {id:$key}) RETURN c.status AS status", key=key)
     if existing:
         return {"id": key, "status": existing[0]["status"]}
     read(conn, """
-        CREATE (:Candidate {id:$key, document:$text, source:$source, payload:$payload, status:'pending'})
-        """, key=key, text=text, source=source, payload=canonical(pub))
+        CREATE (:Candidate {id:$key, document:$text, source:$source, payload:$payload, status:'pending', locator:$locator, excerpt:$excerpt, submittedAt:$at})
+        """, key=key, text=text, source=source, payload=canonical(pub), locator=locator,
+         excerpt=excerpt, at=datetime.now(UTC).isoformat())
     for line, instrument, raw in rows:
         read(conn, """
             MATCH (c:Candidate {id:$key})
@@ -53,14 +56,19 @@ def stage(conn, text, source, coverage="partial"):
     return {"id": key, "status": "pending"}
 
 
-def decide(conn, key, approve, reviewer, reason, supersedes=None):
+def decide(conn, key, approve, reviewer, reason, supersedes=None, *, source_checked=False):
     if not reviewer.strip() or not reason.strip():
         raise ValueError("Record reviewer and decision rationale.")
-    rows = read(conn, "MATCH (c:Candidate {id:$key}) RETURN c.payload AS payload, c.status AS status", key=key)
+    rows = read(conn, "MATCH (c:Candidate {id:$key}) RETURN c.payload AS payload, c.status AS status, c.locator AS locator, c.excerpt AS excerpt", key=key)
     if not rows or rows[0]["status"] != "pending":
         raise ValueError("Candidate must be pending.")
     result = None
     if approve:
+        if needs_source_check(conn, key):
+            if not rows[0]["locator"] or not rows[0]["excerpt"]:
+                raise ValueError("Resubmit this disclosure with its document location and excerpt.")
+            if source_checked is not True:
+                raise ValueError("Confirm the issuer document matches the fund, cutoff and reported weight.")
         pub = json.loads(rows[0]["payload"])
         if supersedes:
             pub["supersedes"] = supersedes
@@ -71,15 +79,22 @@ def decide(conn, key, approve, reviewer, reason, supersedes=None):
             """, key=key, pub=result["publication"])
     status = "accepted" if approve else "rejected"
     read(conn, """
-        MATCH (c:Candidate {id:$key}) SET c.status=$status, c.reviewer=$reviewer, c.reason=$reason
-        """, key=key, status=status, reviewer=reviewer, reason=reason)
+        MATCH (c:Candidate {id:$key}) SET c.status=$status, c.reviewer=$reviewer, c.reason=$reason, c.sourceChecked=$checked, c.decidedAt=$at
+        """, key=key, status=status, reviewer=reviewer, reason=reason, checked=approve and source_checked is True, at=datetime.now(UTC).isoformat())
     return {"status": status, "result": result}
+
+def needs_source_check(conn, key):
+    return bool(read(conn, """
+        MATCH (:ExposureInvestigation)-[:SUBMITTED_EVIDENCE]->(:Candidate {id:$key})
+        RETURN 1 AS found LIMIT 1
+        """, key=key))
+
 
 def pending(conn):
     result = []
     for item in read(conn, """
         MATCH (c:Candidate {status:'pending'})
-        RETURN c.id AS id, c.payload AS payload, c.document AS document ORDER BY id
+        RETURN c.id AS id, c.payload AS payload, c.document AS document, c.locator AS locator, c.excerpt AS excerpt ORDER BY id
         """):
         pub = json.loads(item.pop("payload"))
         active = read(conn, """
@@ -89,23 +104,33 @@ def pending(conn):
         prior = None
         if active:
             prior = {"id": active[0]["id"], **json.loads(active[0]["payload"])}
-        result.append({**item, **pub, "prior": prior})
+        result.append({**item, **pub, "prior": prior, "needs_source_check": needs_source_check(conn, item["id"])})
     return result
 
 
-def stage_ustb_evidence(conn, audit, date, percent, source):
+def stage_ustb_evidence(conn, audit, date, percent, source, locator="", excerpt=""):
     from urllib.parse import urlsplit
     from review import exposure_investigation
 
-    if not all(isinstance(value, str) for value in (audit, date, percent, source)):
+    if not all(isinstance(value, str) for value in (audit, date, percent, source, locator, excerpt)):
         raise ValueError("Enter a cutoff, weight and issuer source.")
     url = urlsplit(source)
     if url.scheme != "https" or url.netloc not in ("www.superstate.com", "superstate.com", "docs.superstate.com"):
         raise ValueError("Use an official HTTPS Superstate disclosure.")
     if any(char in date + percent for char in "\r\n,"):
         raise ValueError("Enter one position weight for the portfolio cutoff.")
+    locator, excerpt = locator.strip(), excerpt.strip()
+    if not 1 <= len(locator) <= 180 or not 1 <= len(excerpt) <= 800:
+        raise ValueError("Provide a document location and a short supporting excerpt.")
+    if calendar_date.fromisoformat(date) > datetime.now(UTC).date():
+        raise ValueError("Portfolio cutoff cannot be in the future.")
+    if not re.fullmatch(r"\d{1,3}(?:\.\d{1,2})?", percent):
+        raise ValueError("Use a percentage with up to two decimal digits.")
+    weights = {Decimal(value) for value in re.findall(r"(?<![\d.\-])(\d+(?:\.\d+)?)\s*%", excerpt)}
+    if not re.search(r"\bBUIDL\b", excerpt, re.I) or Decimal(percent) not in weights:
+        raise ValueError("The excerpt must identify BUIDL and contain the reported weight.")
     exposure_investigation(conn, audit, save=True)
-    candidate = stage(conn, f"fund,as_of,underlying,weight_percent\nustb,{date},buidl,{percent}", source)
+    candidate = stage(conn, f"fund,as_of,underlying,weight_percent\nustb,{date},buidl,{Decimal(percent):.2f}", source, locator=locator, excerpt=excerpt)
     read(conn, """
         MATCH (:SwitchAudit {id:$audit})-[:HAS_INVESTIGATION]->(i:ExposureInvestigation),
               (c:Candidate {id:$candidate})

@@ -51,21 +51,28 @@ class ExposureTest(ReviewTest):
         source = "https://docs.superstate.com/synthetic-test"
         with transaction(self.conn):
             set_limit(self.conn, self.related, 3200)
-            proposal = stage_ustb_evidence(self.conn, self.related, "2026-12-11", "12.34", source)
+            proposal = stage_ustb_evidence(self.conn, self.related, "2026-12-09", "12.34", source, "Page 3", "BUIDL 12.34%")
         def position():
             return next(row["position"] for row in compare_destinations(self.conn, self.related)["rows"]
                         if row["target"] == "ustb")
         self.assertIsNone(position())
+        with self.assertRaisesRegex(ValueError, "Confirm the issuer document"):
+            with transaction(self.conn):
+                decide(self.conn, proposal["id"], True, "Fixture reviewer", "Synthetic test disclosure")
+        self.assertIsNone(position())
         with transaction(self.conn):
-            decide(self.conn, proposal["id"], True, "Fixture reviewer", "Synthetic test disclosure")
+            decide(self.conn, proposal["id"], True, "Fixture reviewer", "Synthetic test disclosure", source_checked=True)
         self.assertEqual(position()["weight"], 1234)
         saved = exposure_investigation(self.conn, self.related)
         self.assertEqual(saved["submissions"][0]["status"], "accepted")
+        self.assertEqual(saved["submissions"][0]["excerpt"], "BUIDL 12.34%")
+        self.assertTrue(saved["submissions"][0]["source_checked"])
+        self.assertIsNotNone(saved["submissions"][0]["decided_at"])
 
     def test_rejection_keeps_exposure_unknown_and_retry_keeps_decision(self):
         from candidates import decide, stage_ustb_evidence
         from review import compare_destinations, exposure_investigation
-        args = (self.related, "2026-12-11", "12.34", "https://docs.superstate.com/synthetic-rejection")
+        args = (self.related, "2026-12-09", "12.34", "https://docs.superstate.com/synthetic-rejection", "Table 2", "BUIDL 12.34%")
         with transaction(self.conn):
             set_limit(self.conn, self.related, 3200)
             proposal = stage_ustb_evidence(self.conn, *args)
@@ -74,3 +81,24 @@ class ExposureTest(ReviewTest):
         ustb = next(row for row in compare_destinations(self.conn, self.related)["rows"] if row["target"] == "ustb")
         self.assertIsNone(ustb["position"])
         self.assertEqual(len(exposure_investigation(self.conn, self.related)["submissions"]), 1)
+
+    def test_investigation_rejects_invalid_evidence_before_creating_candidates(self):
+        from candidates import pending, stage_ustb_evidence
+        with transaction(self.conn):
+            set_limit(self.conn, self.related, 3200)
+        base = dict(audit=self.related, date="2026-12-09", percent="12.34",
+                    source="https://docs.superstate.com/synthetic-test", locator="Table 2", excerpt="BUIDL 12.34%")
+        cases = [
+            {"source": "https://example.test/ustb"},
+            {"locator": ""},
+            {"excerpt": ""},
+            {"excerpt": "BENJI 12.34%"},
+            {"excerpt": "BUIDL 1.23%"},
+            {"date": "2099-01-01"},
+            {"percent": "12.345"},
+        ]
+        for invalid in cases:
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                with transaction(self.conn):
+                    stage_ustb_evidence(self.conn, **{**base, **invalid})
+        self.assertEqual(pending(self.conn), [])

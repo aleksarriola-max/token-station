@@ -427,7 +427,8 @@ def exposure_investigation(conn, audit_id, *, save=False):
     submissions = read(conn, """
         MATCH (:SwitchAudit {id:$audit})-[:HAS_INVESTIGATION]->(:ExposureInvestigation {id:$id})
               -[:SUBMITTED_EVIDENCE]->(c:Candidate)
-        RETURN c.id AS id, c.status AS status, c.source AS source, c.reason AS reason ORDER BY id
+        RETURN c.id AS id, c.status AS status, c.source AS source, c.reason AS reason, c.locator AS locator, c.excerpt AS excerpt,
+               c.reviewer AS reviewer, c.decidedAt AS decided_at, c.sourceChecked AS source_checked ORDER BY id
         """, audit=audit_id, id=key)
     return {**(json.loads(saved[0]["result"]) if saved else result), "submissions": submissions,
             "saved": bool(saved), "maximum": audits[0]["maximum"]}

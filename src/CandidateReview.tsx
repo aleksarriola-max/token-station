@@ -11,6 +11,9 @@ interface Publication {
 }
 interface Candidate extends Publication {
   coverage: string
+  needs_source_check?: boolean
+  locator?: string
+  excerpt?: string
   document: string
   prior: Publication | null
 }
@@ -48,7 +51,7 @@ export function CandidateReview({ onDecision, approved, needed = [], version = 0
       const response = await reviewFetch('/api/candidates/decision', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: item.id, decision: fields.get('decision'), reviewer: fields.get('reviewer'),
-          reason: fields.get('reason'), supersedes: item.prior?.id ?? '' }),
+          reason: fields.get('reason'), source_checked: fields.get('sourceChecked') === 'on', supersedes: item.prior?.id ?? '' }),
       })
       const body = await response.json()
       if (!response.ok) throw new Error(body.error)
@@ -91,6 +94,11 @@ export function CandidateReview({ onDecision, approved, needed = [], version = 0
               <label>Decision<select name="decision" defaultValue="" required><option value="">Choose a decision</option>
                 <option value="accept">{item.prior ? 'Accept as correction' : 'Accept publication'}</option>
                 <option value="reject">Reject candidate</option></select></label>
+              {item.locator && <p>Document location · {item.locator}</p>}
+              {item.excerpt && <blockquote>{item.excerpt}</blockquote>}
+              {item.needs_source_check && <label>
+                <input type="checkbox" name="sourceChecked" /> I checked the issuer disclosure and verified the fund, cutoff and reported weight.
+              </label>}
               <button disabled={busy}>Record decision</button>
             </form>
           </details>
