@@ -1,0 +1,24 @@
+.market-analytics { max-width: 74rem; margin: 2rem auto 3rem; padding: clamp(1rem, 4vw, 2.75rem); color: #f3edde; background: #13251e; border: 1px solid #395449; border-radius: 1rem; }
+.market-analytics-header, .market-controls { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
+.market-analytics-header h2 { margin: 0; font-size: clamp(2.3rem, 6vw, 4.5rem); line-height: 1.05; }
+.market-brand { margin: 0 0 .4rem; color: #f4b454; font-weight: 700; }
+.market-analytics a { color: #ffd286; }
+.market-audit-link { padding: .75rem 1rem; border: 1px solid currentColor; border-radius: .5rem; }
+.market-controls { justify-content: flex-start; border-block: 1px solid #395449; padding-block: 1rem; }
+.market-controls label { display: grid; gap: .25rem; }
+.market-controls select, .market-controls input { color: inherit; background: #20392e; border: 1px solid #719386; border-radius: .35rem; padding: .45rem; }
+.market-scenario { margin: 1.4rem 0 2rem; padding: 1rem 1.2rem; border: 1px solid #719386; border-radius: .7rem; background: #1a3026; }
+.market-scenario h3 { margin: 0; }
+.market-scenario button { background: #ffd286; color: #17251f; border: 0; border-radius: .4rem; padding: .65rem .85rem; font-weight: 700; }
+.market-scenario button:disabled { opacity: .65; }
+.market-scenario-result { padding-top: .6rem; }
+.market-scenario-result strong { font-size: clamp(1.4rem, 4vw, 2.5rem); }
+.market-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .75rem; }
+.market-stats div { background: #20392e; border-radius: .5rem; padding: .8rem; }
+.market-stats dd { margin: .1rem 0; font-size: 1.8rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.market-stats small, .market-source { color: #bdd3c7; }
+.market-bars { list-style: none; margin: .75rem 0; padding: 0; }
+.market-bars li { display: grid; grid-template-columns: 6.2rem minmax(1rem, 1fr) 5.2rem; align-items: center; gap: .6rem; margin-block: .45rem; font-variant-numeric: tabular-nums; }
+.market-bars strong { text-align: right; }
+.market-track { height: .6rem; background: #294238; border-radius: .25rem; }
+.market-track i { display: block; height: 100%; background: #edb65f; border-radius: inherit; }

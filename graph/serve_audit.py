@@ -42,7 +42,7 @@ class Handler(SimpleHTTPRequestHandler):
             except ValueError as exc:
                 self.send_json({"error": str(exc)}, 400)
             return
-        if url.path in ("/api/audit-packet", "/api/investigate", "/api/destinations", "/api/fees", "/api/candidates", "/api/reviews") or url.path.startswith("/api/reviews/"):
+        if url.path in ("/api/audit-packet", "/api/investigate", "/api/destinations", "/api/research-policy", "/api/fees", "/api/candidates", "/api/reviews") or url.path.startswith("/api/reviews/"):
             if self.workspace is None:
                 self.send_json({"error": "Review workspace unavailable."}, 503)
                 return
@@ -58,6 +58,14 @@ class Handler(SimpleHTTPRequestHandler):
                     from review import exposure_investigation
                     try:
                         self.send_json(exposure_investigation(conn, parse_qs(url.query).get("audit", [""])[0]))
+                    except ValueError as exc:
+                        self.send_json({"error": str(exc)}, 400)
+                elif url.path == "/api/research-policy":
+                    from review import compare_policy
+                    params = parse_qs(url.query)
+                    try:
+                        origin, persona, maximum = (params.get(k, [""])[0] for k in ("origin", "persona", "maximum"))
+                        self.send_json(compare_policy(conn, origin, persona, int(maximum)))
                     except ValueError as exc:
                         self.send_json({"error": str(exc)}, 400)
                 elif url.path == "/api/destinations":
@@ -92,7 +100,7 @@ class Handler(SimpleHTTPRequestHandler):
         return super().do_GET()
 
     def do_POST(self):
-        if self.path not in ("/api/publications/check", "/api/reviews", "/api/candidates/decision", "/api/fees/watch", "/api/exposure-limit", "/api/investigate", "/api/investigate/evidence"):
+        if self.path not in ("/api/publications/check", "/api/reviews", "/api/candidates/decision", "/api/fees/watch", "/api/exposure-limit", "/api/research-policy", "/api/investigate", "/api/investigate/evidence"):
             self.send_json({"error": "Unknown route."}, 404)
             return
         if self.workspace is None:
@@ -111,6 +119,14 @@ class Handler(SimpleHTTPRequestHandler):
             if not 0 < length <= 4096:
                 raise ValueError("Invalid review request size.")
             payload = json.loads(self.rfile.read(length))
+            if self.path == "/api/research-policy":
+                from review import save_policy_watch
+                if not isinstance(payload, dict) or set(payload) != {"origin", "target", "persona", "maximum"}:
+                    raise ValueError("Provide a complete research policy.")
+                with WORKSPACE_LOCK, relate.connect(str(self.workspace)) as conn, transaction(conn):
+                    result = save_policy_watch(conn, **payload)
+                self.send_json(result)
+                return
             if self.path == "/api/publications/check":
                 with WORKSPACE_LOCK, relate.connect(str(self.workspace)) as conn, transaction(conn):
                     result = sync_publications(conn, curated_publications())

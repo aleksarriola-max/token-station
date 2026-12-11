@@ -127,6 +127,10 @@ def dispatch(method, path, args):
         return review.exposure_investigation(conn, args["audit"], save=method == "POST", monitor=args.get("monitor"))
     if path == "/api/destinations" and method == "GET":
         return review.compare_destinations(conn, args["audit"])
+    if path == "/api/research-policy" and method == "GET" and not ousgReplay:
+        return review.compare_policy(conn, args["origin"], args["persona"], int(args["maximum"]))
+    if path == "/api/research-policy" and method == "POST" and not ousgReplay:
+        return review.save_policy_watch(conn, **args)
     if path == "/api/fees" and method == "GET":
         return {"fees": current_fees(conn, args["audit"])}
     if path == "/api/fees/watch" and method == "POST":

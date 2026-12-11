@@ -182,6 +182,14 @@ type Revision = {
 }
 type SavedReview = { id: string; origin: string; target: string; persona: Persona; revisions: number; limitBps?: number | null; weight?: number | null; alerts?: {publication:string; date:string; source:string; prior:number; weight:number; maximum:number}[] }
 
+function revisionLabel(revision: Revision) {
+  const { result } = revision
+  const evidenceDate = revision.trigger?.as_of ?? result.portfolio_positions.find(
+    position => position.fund === result.target && position.underlying === result.origin)?.date
+  const date = evidenceDate ? `Evidence ${evidenceDate}` : revision.recorded_at ? `Saved ${revision.recorded_at.slice(0, 10)}` : 'Date unavailable'
+  return `Revision ${revision.sequence} · ${date}`
+}
+
 function PortfolioChanges({ before, after }: { before: Audit; after: Audit }) {
   const key = (p: Audit['portfolio_positions'][number]) => p.fund + '/' + p.underlying
   const old = new Map(before.portfolio_positions.map(p => [key(p), p]))
@@ -224,6 +232,7 @@ function loadReviewed(): Record<string, number> {
 export default function SwitchAudit({ persona }: { persona: Persona }) {
   const [revisions, setRevisions] = useState<Revision[]>([])
   const [selectedRevision, setSelectedRevision] = useState(0)
+  const [comparisonRevision, setComparisonRevision] = useState<number | null>(null)
   const [reviewed, setReviewed] = useState(loadReviewed)
   const [saved, setSaved] = useState<SavedReview[]>([])
   const [listError, setListError] = useState('')
@@ -298,18 +307,29 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
     finally { setBusy(false) }
   }
 
-  async function openReview(id: string) {
+  const openReview = useCallback(async (id: string) => {
     setCostContext(null)
     setState('Loading revisions…')
     try {
       const response = await reviewRequest<{ revisions: Revision[] }>('/api/reviews/' + id)
       setSelectedRevision(0)
+      setComparisonRevision(null)
       setRevisions(response.revisions)
       setState('')
     } catch (error) {
       setState(error instanceof Error ? error.message : 'Could not load revisions.')
     }
-  }
+  }, [])
+
+  useEffect(() => {
+    const openLinkedAudit = () => {
+      const id = new URLSearchParams(location.hash.split('?')[1]).get('audit')
+      if (id && /^[a-f0-9]{64}$/.test(id)) void openReview(id)
+    }
+    openLinkedAudit()
+    addEventListener('hashchange', openLinkedAudit)
+    return () => removeEventListener('hashchange', openLinkedAudit)
+  }, [openReview])
 
   async function run(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -341,7 +361,7 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
   const activeId = revision?.id.split(':')[0]
   const active = saved.find(item => item.id === activeId)
   const newest = saved.find(item => item.id === activeId)?.revisions ?? revisions[0]?.sequence
-  const previous = revisions[selectedRevision + 1]
+  const previous = revisions[comparisonRevision ?? selectedRevision + 1]
   const audit = revision?.result
   const pending = (item: SavedReview) => item.revisions > Math.max(1, reviewed[item.id] ?? 1)
   const visibleQueue = [...saved].sort((a, b) => Number(pending(b)) - Number(pending(a)))
@@ -424,7 +444,7 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
         }
       }} />}
     {audit && revision && <>
-      {active && revision.sequence === newest && active.target === 'ousg' && ['buidl','benji'].includes(active.origin) &&
+      {active && revision.sequence === newest &&
         <form key={active.id} className="audit-limit" onSubmit={async event => {
           event.preventDefault()
           const bps = Math.round(Number(new FormData(event.currentTarget).get('limit')) * 100)
@@ -447,14 +467,22 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
         ? 'destination weight unknown' : `${costContext.weight / 100}% reported weight${costContext.weight > costContext.maximum ? ' · above your limit' : ''}`}.</p>}
       <Receipt key={revision.id.split(':')[0]} audit={audit} recordedAt={revision.recorded_at} auditId={revision.id.split(':')[0]} latest={revision.sequence === newest} />
     </>}
-    {audit && revision && <details className="audit-more"><summary>Audit history, access and redemption evidence</summary>
+    {audit && revision && <details className="audit-more" open={new URLSearchParams(location.hash.split('?')[1]).has('audit') || undefined}><summary>Replay dated decisions, access and redemption evidence</summary>
       <section><h2>Audit history</h2>
         {activeId && newest > revisions[0].sequence && <button onClick={() => void openReview(activeId)}>Open updated audit</button>}
-        <label>Revision<select value={selectedRevision} onChange={event => setSelectedRevision(Number(event.target.value))}>
+        <label>Decision to replay<select value={selectedRevision} onChange={event => { setSelectedRevision(Number(event.target.value)); setComparisonRevision(null) }}>
           {revisions.map((item, index) => <option key={item.id} value={index}>
-            Revision {item.sequence}{item.sequence === newest ? ' · Latest' : ''}
+            {revisionLabel(item)}{item.sequence === newest ? ' · Latest' : ''}
           </option>)}
         </select></label>
+        {revisions.length > 1 && <label>Compare with<select value={comparisonRevision ?? (previous ? selectedRevision + 1 : '')}
+          onChange={event => setComparisonRevision(event.target.value === '' ? null : Number(event.target.value))}>
+          <option value="">Choose a different revision</option>
+          {revisions.map((item, index) => index !== selectedRevision && <option key={item.id} value={index}>
+            {revisionLabel(item)}
+          </option>)}
+        </select></label>}
+        {previous && <p>Comparing revision {previous.sequence} → revision {revision.sequence}. Values use the evidence recorded in each revision.</p>}
         <p>{audit.origin.toUpperCase()} → {audit.target.toUpperCase()} · Direct custody {audit.custody.status}</p>
         {revision.trigger && <p>Triggered by {revision.trigger.fund.toUpperCase()} publication · <a href={revision.trigger.source}>{revision.trigger.as_of}</a>
           {revision.trigger.coverage === 'partial' && ' · Partial coverage'}</p>}

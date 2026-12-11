@@ -169,8 +169,8 @@ export default {
       const q = new URL(req.url).searchParams;
       const metric = q.get('metric') ?? '';
       if (!['aum_usd', 'apy_defillama', 'holders_ethereum', 'holders'].includes(metric)) return new Response('bad metric', { status: 400 });
-      const { results } = await env.DB.prepare('SELECT value, fetched_at AS t FROM metrics WHERE product_id = ? AND metric = ? ORDER BY fetched_at ASC LIMIT 400').bind(q.get('product') ?? '', metric).all<{ value: number; t: string }>();
-      return json(results);
+      const { results } = await env.DB.prepare('SELECT value, fetched_at AS t FROM metrics WHERE product_id = ? AND metric = ? ORDER BY fetched_at DESC LIMIT 400').bind(q.get('product') ?? '', metric).all<{ value: number; t: string }>();
+      return json(results.reverse());
     }
     if (pathname === '/api/changes.rss') {
       const { results } = await env.DB.prepare('SELECT id, product_id, field, old_value, new_value, source_url, changed_at FROM changes ORDER BY changed_at DESC, id DESC LIMIT 50').all<ChangeRow>();

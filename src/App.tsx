@@ -16,6 +16,7 @@ import { Board } from './Board'
 import { FollowDollar } from './FollowDollar'
 import { Controls, CopyLink, Page, PersonaNav } from './Shell'
 import { INSTITUTION } from './xray'
+import { MarketAnalytics } from './MarketAnalytics'
 
 interface Item {
   product: { id: string; name: string; issuer: string; symbols: string[] }
@@ -24,9 +25,6 @@ interface Item {
   unconfirmed: string[]
   metrics: { metric: string; value: number; asOf: string }[]
 }
-
-// The ride plays from the top only on the first page of a visit; coming back from another page lands on the board.
-let firstView = true
 
 export default function App() {
   const [route, setRoute] = useState(() => parseHash(location.hash))
@@ -44,7 +42,7 @@ export default function App() {
     addEventListener('hashchange', f); return () => removeEventListener('hashchange', f)
   }, [])
   const extras: Extras = { budget: route.budget, collateral: route.collateral }
-  useEffect(() => { if (route.view || route.id) { firstView = false; window.scrollTo(0, 0) } }, [route.view, route.id])
+  useEffect(() => { window.scrollTo(0, 0) }, [route.view, route.id])
   if (route.view === 'switch') return <Page title='Audit a switch · Token Station'><SwitchAudit persona={route.persona} /></Page>
   if (route.view === 'anatomy') return <Page title="Anatomy · Token Station"><Anatomy /></Page>
   if (route.view === 'network') return <Page title="The network · Token Station"><Network /></Page>
@@ -54,33 +52,25 @@ export default function App() {
   if (route.view === 'methodology') return <Page title="How it works · Token Station"><Methodology persona={route.persona} extras={extras} /></Page>
   if (route.view === 'changes') return <Page title="What changed · Token Station"><Changes persona={route.persona} /></Page>
   if (route.id) return <Page title={`${route.id.toUpperCase()} X-ray · Token Station`}><XRay id={route.id} persona={route.persona} lens={route.lens} extras={extras} /></Page>
-  return <Page title="Token Station: six tokenized Treasuries, one honest verdict"><Overview persona={route.persona} extras={extras} /></Page>
+  return <Page title="Treasury analytics · Token Station"><Overview persona={route.persona} extras={extras} /></Page>
 }
 
 function Overview({ persona, extras }: { persona: Persona; extras: Extras }) {
 
   const q = apiQuery(persona, extras)
   const { data: items, error } = useJson<Item[]>(`/api/verdicts?${q}`) ?? {}
-  const [toBoard] = useState(() => { const go = !firstView; firstView = false; return go })
-  const loading = !items
-  useEffect(() => {
-    // jump to the board when returning from another page; repeat once the list has loaded and the page is full height
-    if (toBoard) requestAnimationFrame(() => document.getElementById('board')?.scrollIntoView())
-  }, [toBoard, loading])
-
-
-
   return (
     <>
       <FollowDollar persona={persona} />
       <Ride persona={persona} extras={extras} embedded />
+      <MarketAnalytics persona={persona} extras={extras} />
       <section id="board" className="board-wrap" aria-labelledby="board-title">
       <header>
-        <h2 id="board-title" className="board-title">Departures</h2>
-        <p className="sub">Six tokenized Treasury products, each checked against the plain Treasury ETF (SGOV). Pick who you are. Every number shows its source and date.</p>
+        <h2 id="board-title" className="board-title">Access by investor profile</h2>
+        <p className="sub">Choose a profile to see which funds it can access and how the rules compare each product with SGOV.</p>
         <PersonaNav persona={persona} make={p => hashFor(null, p, null, extras)} />
         <Controls persona={persona} id={null} extras={extras} institution={INSTITUTION.includes(persona)} />
-        <nav className="nav-links" aria-label="More views"><button className="linkbtn" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>Replay the ride</button><a href={viewHash('network', persona, extras)}>The network</a><a href={viewHash('compare', persona, extras)}>Compare all six</a><a href={viewHash('matrix', persona, extras)}>What changes my answer</a><a href={viewHash('changes', persona, extras)}>What changed</a><a href={viewHash('methodology', persona, extras)}>How it works</a><a href={viewHash('switch', persona, extras)}>Audit a switch</a><CopyLink /></nav>
+        <nav className="nav-links" aria-label="More views"><a href={viewHash('ride', persona, extras)}>Replay the ride</a><a href={viewHash('network', persona, extras)}>The network</a><a href={viewHash('compare', persona, extras)}>Compare all six</a><a href={viewHash('matrix', persona, extras)}>What changes my answer</a><a href={viewHash('changes', persona, extras)}>What changed</a><a href={viewHash('methodology', persona, extras)}>How it works</a><a href={viewHash('switch', persona, extras)}>Audit a switch</a><CopyLink /></nav>
       </header>
 
       {error && <p className="err" role="alert">Could not load verdicts ({error}).</p>}

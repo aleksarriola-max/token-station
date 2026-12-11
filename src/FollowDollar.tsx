@@ -17,7 +17,7 @@ export function FollowDollar({ persona }: { persona: Persona }) {
       <small className="cr-eyebrow">TOKENIZED TREASURIES · SIX FUNDS · ONE GRAPH</small>
       <WinterToggle />
     </div>
-    <h1 id="fd-title" className="fd-title">Follow one dollar.</h1>
+    <h2 id="fd-title" className="fd-title">Follow one dollar.</h2>
     <p className="cr-muted fd-sub">See how money enters a tokenized fund, who holds its assets, and what it costs to exit.</p>
     <div className="platform" style={platform}>
       <div className="snow" aria-hidden="true">{FLAKES.map((s, i) => <i key={i} style={s} />)}</div>

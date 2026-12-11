@@ -353,11 +353,9 @@ def set_limit(conn, audit, bps):
     if not revisions or type(bps) is not int or not 0 <= bps <= 10000:
         raise ValueError("Choose an audit and a limit from 0 to 100 percent.")
     result = revisions[0]["result"]
-    if result["target"] != "ousg" or result["origin"] not in ("buidl", "benji"):
-        raise ValueError("Choose a tracked OUSG holding.")
     weight = next((p["weight_bps"] for p in result["portfolio_positions"]
-                   if p["fund"] == "ousg" and p["underlying"] == result["origin"]), None)
-    pubs = read(conn, "MATCH (p:PortfolioPublication {fund:'ousg'}) WHERE p.replacedBy IS NULL RETURN p.id AS id, p.payload AS payload ORDER BY p.asOf DESC LIMIT 1")
+                   if p["fund"] == result["target"] and p["underlying"] == result["origin"]), None)
+    pubs = read(conn, "MATCH (p:PortfolioPublication {fund:$fund}) WHERE p.replacedBy IS NULL RETURN p.id AS id, p.payload AS payload ORDER BY p.asOf DESC LIMIT 1", fund=result["target"])
     if pubs:
         weight = json.loads(pubs[0]["payload"])["positions"].get(result["origin"])
     read(conn, """
@@ -368,6 +366,16 @@ def set_limit(conn, audit, bps):
             kind:'limit', maximum:$bps, weight:$weight, publication:$publication, auditRevision:a.sequence})
         """, id=audit, bps=bps, weight=weight, publication=pubs[0]["id"] if pubs else None)
     return {"audits": list_audits(conn)}
+
+
+def save_policy_watch(conn, origin, target, persona, maximum):
+    if type(maximum) is not int or not 0 <= maximum <= 10000:
+        raise ValueError("Choose an exposure limit from 0 to 100 percent.")
+    key, _ = record(conn, origin, target, persona)
+    saved = read(conn, "MATCH (a:SwitchAudit {id:$key}) RETURN a.limitBps AS maximum", key=key)
+    if saved[0]["maximum"] != maximum:
+        set_limit(conn, key, maximum)
+    return {"id": key, "revisions": history(conn, key)}
 
 
 def evaluate_limits(conn, pub, identifier):
@@ -412,27 +420,32 @@ def compare_destinations(conn, key):
     rules = read(conn, "MATCH (a:SwitchAudit {id:$key}) RETURN a.origin AS origin, a.persona AS persona, a.limitBps AS maximum", key=key)
     if not rules or rules[0]["maximum"] is None or rules[0]["origin"] != "buidl":
         raise ValueError("Save a BUIDL exposure limit for this audit first.")
-    rule = rules[0]
+    return compare_policy(conn, **rules[0])
+
+
+def compare_policy(conn, origin, persona, maximum):
+    if origin not in FUNDS or type(maximum) is not int or not 0 <= maximum <= 10000:
+        raise ValueError("Choose a tracked holding and an exposure limit from 0 to 100 percent.")
     rows = []
     for target in FUNDS:
-        if target == rule["origin"]:
+        if target == origin:
             continue
-        audit = audit_on(conn, rule["origin"], target, rule["persona"])
+        audit = audit_on(conn, origin, target, persona)
         positions = read(conn, """
             MATCH (:Fund {id:$target})-[r:INVESTS_IN]->(:Fund {id:$origin})
             WHERE r.validUntil IS NULL AND r.status='confirmed'
             RETURN r.weightBps AS weight, r.source AS source, r.asOf AS date ORDER BY date DESC
-            """, target=target, origin=rule["origin"])
+            """, target=target, origin=origin)
         position = positions[0] if positions else None
         pubs = read(conn, "MATCH (p:PortfolioPublication {fund:$fund}) WHERE p.replacedBy IS NULL RETURN p.payload AS payload ORDER BY p.asOf DESC LIMIT 1", fund=target)
         if pubs:
             pub = json.loads(pubs[0]["payload"])
-            position = {"weight": pub["positions"].get(rule["origin"]), "source": pub["source"], "date": pub["as_of"]}
+            position = {"weight": pub["positions"].get(origin), "source": pub["source"], "date": pub["as_of"]}
         if position and not (position["source"] and position["date"]):
             position = None
         rows.append({"target": target, "position": position, "access": audit["access"],
                      "minimums": audit["minimums"], "custody": audit["custody"]})
-    return {**rule, "rows": rows}
+    return {"origin": origin, "persona": persona, "maximum": maximum, "rows": rows}
 
 
 EVIDENCE = (
