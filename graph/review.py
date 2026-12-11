@@ -398,7 +398,7 @@ def compare_destinations(conn, key):
 
 EVIDENCE = (
     {"id": "ondo-portfolio", "fund": "ousg", "kind": "portfolio", "source": "https://ondo.finance/ousg",
-     "date": "2026-12-09", "weight": 3341,
+     "date": "2026-12-09", "underlying": "buidl", "weight": 3341,
      "summary": "Ondo's dated OUSG portfolio identifies BUIDL and reports its portfolio weight."},
     {"id": "superstate-fees", "fund": "ustb", "kind": "fees",
      "source": "https://docs.superstate.com/investors/tokenized-funds/ustb/income-fees-and-yield",
@@ -410,20 +410,32 @@ EVIDENCE = (
 )
 
 
+def dated_position(doc):
+    weight, cutoff, source = doc.get("weight"), doc.get("date"), doc.get("source")
+    if type(weight) is not int or not 0 <= weight <= 10000 or not isinstance(cutoff, str) or not isinstance(source, str):
+        return False
+    try:
+        url = urlsplit(source)
+        return date.fromisoformat(cutoff).isoformat() == cutoff and url.scheme == "https" and bool(url.hostname) and not url.username and not url.password
+    except ValueError:
+        return False
+
+
 def investigate_exposure(conn, target, documents=EVIDENCE):
     if target not in ("ustb", "ousg"):
         raise ValueError("Choose USTB or OUSG.")
     reviewed = read(conn, """
-        MATCH (target:Fund {id:$target}), (:Fund {id:'buidl'})
+        MATCH (target:Fund {id:$target}), (holding:Fund {id:'buidl'})
         UNWIND $documents AS doc
         MATCH (subject:Fund {id:doc.fund})
         RETURN doc.id AS id,
             CASE WHEN subject.id <> target.id THEN 'different_fund'
                  WHEN doc.kind <> 'portfolio' THEN 'wrong_document_type'
-                 WHEN doc.date IS NULL OR doc.weight IS NULL THEN 'insufficient_disclosure'
+                 WHEN doc.underlying IS NOT NULL AND doc.underlying <> holding.id THEN 'different_holding'
+                 WHEN doc.underlying IS NULL OR NOT doc.dated_position THEN 'insufficient_disclosure'
                  ELSE 'supports_weight' END AS reason
         ORDER BY id
-        """, target=target, documents=list(documents))
+        """, target=target, documents=[{**doc, "dated_position": dated_position(doc)} for doc in documents])
     by_id = {doc["id"]: doc for doc in documents}
     findings = [{**by_id[row["id"]], "reason": row["reason"]} for row in reviewed]
     supported = [item for item in findings if item["reason"] == "supports_weight"]
@@ -449,7 +461,8 @@ def monitored_ustb_evidence(monitor):
     summary = ("Superstate's monitored holdings table does not report a BUIDL weight." if weight is None else
                f"Superstate's monitored holdings table reports {weight // 100}.{weight % 100:02d}% in BUIDL. Review is required to update the comparison.")
     return {"id": "superstate-ustb-monitor-" + fingerprint, "fund": "ustb", "kind": "portfolio",
-            "source": source, "date": cutoff, "weight": weight, "summary": summary,
+            "source": source, "date": cutoff, "underlying": "buidl" if weight is not None else None,
+            "weight": weight, "summary": summary,
             "table_sha256": fingerprint}
 
 

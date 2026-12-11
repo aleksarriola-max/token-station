@@ -1,11 +1,13 @@
 """Compare keyword-only acceptance with Relate evidence checks on labeled cases."""
 import argparse
+from datetime import date
 import json
 import platform
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from statistics import median, quantiles
 from time import perf_counter
+from urllib.parse import urlsplit
 
 import relate
 from review import EVIDENCE, apply_on, calculate, curated_publications, history, initialize, investigate_exposure, record, transaction
@@ -14,8 +16,16 @@ from review import EVIDENCE, apply_on, calculate, curated_publications, history,
 def metadata_status(documents):
     weights_by_date = {}
     for doc in documents:
-        if doc["fund"] == "ustb" and doc["kind"] == "portfolio" and doc["date"] and doc["weight"] is not None:
-            weights_by_date.setdefault(doc["date"], set()).add(doc["weight"])
+        if (doc["fund"], doc["kind"], doc.get("underlying")) != ("ustb", "portfolio", "buidl"):
+            continue
+        weight, cutoff, source = doc["weight"], doc["date"], doc["source"]
+        try:
+            valid_date = date.fromisoformat(cutoff).isoformat() == cutoff
+            url = urlsplit(source)
+        except (TypeError, ValueError):
+            continue
+        if valid_date and url.scheme == "https" and url.hostname and not url.username and not url.password and type(weight) is int and 0 <= weight <= 10000:
+            weights_by_date.setdefault(cutoff, set()).add(weight)
     return ("conflict" if any(len(weights) > 1 for weights in weights_by_date.values())
             else "supported" if weights_by_date else "unverified")
 
@@ -31,6 +41,11 @@ def run(rounds, scale):
         ("synthetic conflicting weights", [position, dict(position, id="conflict", weight=900)], "conflict"),
         ("synthetic distinct cutoffs", [position, dict(position, id="older", date="2026-10-05", weight=900)], "supported"),
         ("synthetic partial disclosure", [dict(position, weight=None)], "unverified"),
+        ("synthetic wrong holding", [dict(position, underlying="benji")], "unverified"),
+        ("synthetic unidentified holding", [dict(position, underlying=None)], "unverified"),
+        ("synthetic invalid date", [dict(position, date="2026-02-30")], "unverified"),
+        ("synthetic out-of-range weight", [dict(position, weight=10001)], "unverified"),
+        ("synthetic explicit zero", [dict(position, weight=0)], "supported"),
     ]
     distractors = [dict(issuer, id=f"other-fund-{index}") for index in range(scale)]
     with relate.connect(":memory:") as conn:

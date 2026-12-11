@@ -209,6 +209,7 @@ function EvidenceInvestigation({ auditId, onEvidenceSubmitted }: { auditId: stri
   }
   const reasons: Record<string, string> = {
     different_fund: 'Different fund',
+    different_holding: 'Weight refers to a different holding',
     wrong_document_type: 'Document does not disclose portfolio holdings',
     insufficient_disclosure: 'Missing a dated position weight',
     supports_weight: 'Supports the position weight',
