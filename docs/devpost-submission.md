@@ -37,10 +37,10 @@ Portfolio observations have explicit dates and coverage. A partial disclosure ca
 ## Accomplishments
 25/25 offline golden questions, with expected values computed independently from the raw files, and failures found and fixed along the way.
 
-The synthetic correction benchmark evaluated 50 of 150 saved audits with zero missed or extra revisions versus exhaustive recomputation. The native and WASM custody traversals returned identical canonical results for 5,001 synthetic funds. A separate live-source replay verified the SEC's original and amended BENJI filings in an isolated Relate database.
+The synthetic correction benchmark evaluated 50 of 150 saved audits with zero missed or extra revisions versus exhaustive recomputation. Native and WASM custody traversals returned identical canonical results for up to 10,001 synthetic funds. A separate live-source replay verified the SEC's original and amended BENJI filings in an isolated Relate database.
 
 ## What's next
-Expand dated disclosure coverage to additional funds and publish a versioned input bundle that can reconstruct a decision independently of the original browser.
+Expand dated disclosure coverage to additional funds. The current historical replay already bundles the pinned Relate database, dated observations, verifier and execution instructions.
 
 ## Built with
 Relate (relate-db), Python, Cloudflare Workers and D1, DefiLlama API, Blockscout, TypeScript, React, Vite, vitest, decimal.js, Anthropic API (optional, runtime).
@@ -53,6 +53,10 @@ Token Station and True-Cost Switcher are my own earlier repositories, both start
 
 ## Links
 Interactive working demo, no account or key: https://token-station.aleksarriola.workers.dev/?example=issuer#/switch
+
+Independent replay and downloadable ZIP: https://github.com/aleksarriola-max/token-station/actions/runs/48809320479#artifacts
+
+Latest CI and reproducibility checks: https://github.com/aleksarriola-max/token-station/actions/workflows/evidence-impact.yml
 
 Evidence walkthrough: https://github.com/aleksarriola-max/token-station/blob/main/JUDGE.md
 

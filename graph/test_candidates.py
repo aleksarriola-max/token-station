@@ -15,6 +15,9 @@ class CandidateTest(unittest.TestCase):
         before = history(self.conn, self.related)
         preview, = pending(self.conn)
         self.assertEqual(history(self.conn, self.related), before)
+        self.assertIsNone(preview["prior"])
+        self.assertEqual(preview["baseline_positions"]["buidl"], 3170)
+        self.assertEqual(preview["positions"]["buidl"], 3341)
         predicted = [audit["id"] for audit in preview["affected_audits"]]
         self.assertEqual(predicted, [self.related])
         with transaction(self.conn):

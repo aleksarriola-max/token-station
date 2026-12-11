@@ -17,6 +17,7 @@ interface Candidate extends Publication {
   excerpt?: string
   document: string
   prior: Publication | null
+  baseline_positions?: Record<string, number>
   affected_audits?: { id: string; origin: string; target: string; persona: Persona }[]
 }
 
@@ -79,13 +80,14 @@ export function CandidateReview({ onDecision, approved, needed = [], version = 0
     </div>}
     <div className="desk-grid">
       {items.map(item => {
-        const keys = Array.from(new Set([...Object.keys(item.prior?.positions ?? {}), ...Object.keys(item.positions)]))
+        const baseline = item.baseline_positions ?? item.prior?.positions ?? {}
+        const keys = Array.from(new Set([...Object.keys(baseline), ...Object.keys(item.positions)]))
         return <article key={item.id} className="paper">
           <small>PENDING</small>
           <h3>{item.fund.toUpperCase()} issuer observation</h3>
           <p>Portfolio dated {item.as_of} · {item.coverage}. Waiting for reviewer approval.</p>
           <details><summary>Inspect proposed change</summary>
-            <ul>{keys.map(key => <li key={key}>{key.toUpperCase()} weight in {item.fund.toUpperCase()} · {pct(item.prior?.positions[key])} → {item.positions[key] === undefined ? 'Omitted' : pct(item.positions[key])}</li>)}</ul>
+            <ul>{keys.map(key => <li key={key}>{key.toUpperCase()} weight in {item.fund.toUpperCase()} · {pct(baseline[key])} → {item.positions[key] === undefined ? 'Omitted' : pct(item.positions[key])}</li>)}</ul>
             <p><a href={item.source}>Candidate source</a>{item.prior && ' · replaces an accepted publication for this cutoff'}</p>
             {item.affected_audits && <>
               <p>{item.affected_audits.length ? 'Audits Relate would recheck on approval' : 'No saved audits would be rechecked.'}</p>

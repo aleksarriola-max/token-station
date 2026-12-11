@@ -103,13 +103,20 @@ def pending(conn):
         """):
         pub = json.loads(item.pop("payload"))
         active = read(conn, """
-            MATCH (p:PortfolioPublication {fund:$fund, asOf:$date})
-            WHERE p.replacedBy IS NULL RETURN p.id AS id, p.payload AS payload
-            """, fund=pub["fund"], date=pub["as_of"])
-        prior = None
-        if active:
-            prior = {"id": active[0]["id"], **json.loads(active[0]["payload"])}
-        result.append({**item, **pub, "prior": prior, "affected_audits": publication_impact(conn, pub),
+            MATCH (p:PortfolioPublication {fund:$fund})
+            WHERE p.replacedBy IS NULL
+            RETURN p.id AS id, p.payload AS payload ORDER BY p.asOf DESC
+            """, fund=pub["fund"])
+        publications = [{"id": row["id"], **json.loads(row["payload"])} for row in active]
+        prior = next((row for row in publications if row["as_of"] == pub["as_of"]), None)
+        baseline = {}
+        for row in publications:
+            for fund, weight in row["positions"].items():
+                baseline.setdefault(fund, weight)
+            if row["coverage"] == "complete_tracked":
+                break
+        result.append({**item, **pub, "prior": prior, "baseline_positions": baseline,
+                       "affected_audits": publication_impact(conn, pub),
                        "needs_source_check": needs_source_check(conn, item["id"])})
     return result
 
