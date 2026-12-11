@@ -13,7 +13,7 @@ type ProviderCheck = {
     current: {evidence: {value: string; as_of: string; url: string}}}[]
 }
 type Feed = { observed: { publication: Portfolio; checked_at: string }; candidates: Candidate[]; provider_documents?: Record<string, ProviderCheck>; benji_filing_discovery?: {
-  status: string; last_success?: string; window_size?: number; checked_in_window?: number; documents?: Record<string, {as_of: string; accession: string; url: string}>
+  status: string; last_success?: string; window_size?: number; checked_in_window?: number; documents?: Record<string, {as_of: string; accession: string; url: string; reported_accountant?: {name: string; locator: string}}>
 }; attempts?: {at: string; status: string; cutoff: string | null}[] }
 
 export function IssuerMonitor({ onAuditChange }: { onAuditChange?: () => void }) {
@@ -88,7 +88,10 @@ export function IssuerMonitor({ onAuditChange }: { onAuditChange?: () => void })
         Reviewed {feed.benji_filing_discovery.checked_in_window ?? 0} of {feed.benji_filing_discovery.window_size} recent filings.
       </p>}
       <ul>{Object.values(feed.benji_filing_discovery?.documents ?? {}).sort((a, b) => b.as_of.localeCompare(a.as_of)).slice(0, 8)
-        .map(filing => <li key={filing.accession}><a href={filing.url}>Portfolio filing · {filing.as_of}</a> · Exact series verified</li>)}</ul>
+        .map(filing => <li key={filing.accession}><a href={filing.url}>Portfolio filing · {filing.as_of}</a> · Exact series verified
+          {filing.reported_accountant && <p>Reported public accountant · {filing.reported_accountant.name}
+            {' '}· <code>{filing.reported_accountant.locator}</code></p>}
+        </li>)}</ul>
     </details>}
     {browserReviews && feed?.provider_documents && <section>
       <h3>Local provider evidence reviews</h3>

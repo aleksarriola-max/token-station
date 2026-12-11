@@ -12,6 +12,7 @@ from urllib.request import Request, urlopen
 
 INDEX = "https://data.sec.gov/submissions/CIK0001786958.json"
 SERIES = "S000067043"
+EXTRACTION_VERSION = 2
 FUND_NAME = "Franklin OnChain U.S. Government Money Fund"
 
 
@@ -36,8 +37,14 @@ def verify_document(content):
     if (values["seriesId"], values["nameOfSeries"], values["cik"].lstrip("0")) != (SERIES, FUND_NAME, "1786958"):
         return None
     cutoff = values["reportDate"]
-    return {"fund": "benji", "series": SERIES, "as_of": date.fromisoformat(cutoff).isoformat(),
-            "sha256": hashlib.sha256(content).hexdigest(), "status": "document_identified"}
+    record = {"fund": "benji", "series": SERIES, "as_of": date.fromisoformat(cutoff).isoformat(),
+              "sha256": hashlib.sha256(content).hexdigest(), "status": "document_identified",
+              "extraction_version": EXTRACTION_VERSION}
+    accountants = root.findall("./{*}formData/{*}seriesLevelInfo/{*}indpPubAccountant/{*}name")
+    if len(accountants) == 1 and (accountants[0].text or "").strip():
+        record["reported_accountant"] = {"name": accountants[0].text.strip(),
+                                         "locator": "formData/seriesLevelInfo/indpPubAccountant/name"}
+    return record
 
 
 def discover(state, now, fetch):
@@ -56,7 +63,7 @@ def discover(state, now, fetch):
     known = state.setdefault("examined", {})
     hits = state.setdefault("documents", {})
     for accession in accessions:
-        if accession in known:
+        if accession in known and (not known[accession] or hits.get(accession, {}).get("extraction_version") == EXTRACTION_VERSION):
             state["checked_in_window"] += 1
             continue
         base = "https://www.sec.gov/Archives/edgar/data/1786958/" + accession.replace("-", "")

@@ -94,3 +94,12 @@ class EdgarDiscoveryTest(unittest.TestCase):
             path.write_bytes(document(series="S000000001", related_series=SERIES))
             with self.assertRaisesRegex(ValueError, "does not identify"):
                 inspect_local_filing(path, "0002071691-26-025490")
+
+    def test_extracts_unique_accountant_only_from_series_level(self):
+        source = document()
+        original = verify_document(source)
+        self.assertNotIn("reported_accountant", original)
+        observed = source.replace(b"<feederFund>", b"<indpPubAccountant><name>Example LLP</name></indpPubAccountant><feederFund>")
+        self.assertEqual(verify_document(observed)["reported_accountant"]["name"], "Example LLP")
+        ambiguous = observed.replace(b"</indpPubAccountant>", b"<name>Another LLP</name></indpPubAccountant>")
+        self.assertNotIn("reported_accountant", verify_document(ambiguous))
