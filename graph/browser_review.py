@@ -32,6 +32,8 @@ def dispatch(method, path, args):
     if path == "/api/provider-findings/sync" and method == "POST":
         review.sync_provider_findings(conn, args["providerDocuments"])
         return {"findings": review.provider_findings(conn)}
+    if path == "/api/provider-findings/withdraw" and method == "POST":
+        return review.withdraw_provider_finding(conn, args["id"], args["reviewer"], args["reason"])
     if path == "/api/provider-findings/approve" and method == "POST":
         return review.approve_provider_finding(conn, args["id"], args["reviewer"], args["reason"])
     if path == "/api/provider-findings/review" and method == "POST":

@@ -68,7 +68,7 @@ def calculate(conn, origin, target, persona):
     result["portfolio_positions"] = positions
     auditors = read(conn, """
         MATCH (f:Fund)-[r:AUDITED_BY]->(a:Auditor)
-        WHERE f.id IN $watch AND r.finding IS NOT NULL
+        WHERE f.id IN $watch AND r.finding IS NOT NULL AND r.status='confirmed'
         RETURN f.id AS fund, a.name AS name, r.asOf AS date, r.source AS source, r.finding AS finding
         ORDER BY fund, date, name, finding
         """, watch=watch)
@@ -500,7 +500,8 @@ def provider_findings(conn):
     rows = read(conn, """
         MATCH (f:Fund)-[:HAS_PROVIDER_FINDING]->(n:ProviderDocumentFinding)
         RETURN f.id AS fund, n.id AS id, n.status AS status, n.reason AS reason, n.reviewedAt AS reviewed_at, n.evidence AS evidence,
-               n.approvedBy AS approved_by, n.approvedAt AS approved_at, n.approvalReason AS approval_reason
+               n.approvedBy AS approved_by, n.approvedAt AS approved_at, n.approvalReason AS approval_reason,
+               n.withdrawnBy AS withdrawn_by, n.withdrawalReason AS withdrawal_reason, n.withdrawnAt AS withdrawn_at
         ORDER BY fund, id
         """)
     return [{**row, "evidence": json.loads(row["evidence"])} for row in rows]
@@ -552,14 +553,46 @@ def approve_provider_finding(conn, key, reviewer, reason):
             n.status='approved', n.approvedBy=$reviewer, n.approvalReason=$reason, n.approvedAt=$now
         """, fund=row["fund"], id=key, name=name, cutoff=cutoff, source=source, reviewer=reviewer.strip(),
          reason=reason.strip(), now=datetime.now(UTC).isoformat())
+    revised = revise_provider_audits(conn, row["fund"])
+    return {"findings": provider_findings(conn), "revised": revised, "replayed": False}
+
+
+def revise_provider_audits(conn, fund):
     audits = read(conn, """
         MATCH (a:SwitchAudit)-[:HAS_REVISION]->(r:AuditRevision)-[:WATCHES_PORTFOLIO]->(:Fund {id:$fund})
         WHERE a.head=r.id
         RETURN DISTINCT a.origin AS origin, a.target AS target, a.persona AS persona
-        """, fund=row["fund"])
+        """, fund=fund)
     revised = []
     for audit in audits:
         audit_key, changed = record(conn, audit["origin"], audit["target"], audit["persona"])
         if changed:
             revised.append(audit_key)
+    return revised
+
+
+def withdraw_provider_finding(conn, key, reviewer, reason):
+    if not all(isinstance(value, str) and 0 < len(value.strip()) <= limit
+               for value, limit in ((reviewer, 120), (reason, 500))):
+        raise ValueError("Enter a reviewer name and withdrawal rationale.")
+    rows = read(conn, """
+        MATCH (f:Fund)-[:HAS_PROVIDER_FINDING]->(n:ProviderDocumentFinding {id:$id})
+        RETURN f.id AS fund, n.status AS status
+        """, id=key)
+    if not rows or rows[0]["status"] not in ("approved", "withdrawn"):
+        raise ValueError("Only approved auditor evidence can be withdrawn.")
+    if rows[0]["status"] == "withdrawn":
+        return {"findings": provider_findings(conn), "revised": [], "replayed": True}
+    row = rows[0]
+    edges = read(conn, """
+        MATCH (f:Fund {id:$fund})-[r:AUDITED_BY {finding:$id}]->(:Auditor)
+        MATCH (n:ProviderDocumentFinding {id:$id})
+        SET r.status='withdrawn', n.status='withdrawn', n.withdrawnBy=$reviewer,
+            n.withdrawalReason=$reason, n.withdrawnAt=$now
+        RETURN f.id AS fund
+        """, fund=row["fund"], id=key, reviewer=reviewer.strip(), reason=reason.strip(),
+         now=datetime.now(UTC).isoformat())
+    if not edges:
+        raise ValueError("The approved auditor relationship could not be located.")
+    revised = revise_provider_audits(conn, row["fund"])
     return {"findings": provider_findings(conn), "revised": revised, "replayed": False}

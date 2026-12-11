@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { browserReviews, reviewRequest } from './reviewFetch'
 
-type Finding = {id: string; fund: string; status: string; reason: string | null; reviewed_at: string | null; approved_by?: string; approval_reason?: string;
+type Finding = {id: string; fund: string; status: string; reason: string | null; reviewed_at: string | null; approved_by?: string; approval_reason?: string; withdrawn_by?: string; withdrawal_reason?: string;
   evidence: {previous: {evidence: {value: string}} | null; current: {evidence: {value: string; url: string; as_of?: string}}}}
 
 type Portfolio = { as_of: string; source: string; positions: Record<string, number> }
@@ -21,14 +21,14 @@ export function IssuerMonitor({ onAuditChange }: { onAuditChange?: () => void })
   const [error, setError] = useState('')
   const [findings, setFindings] = useState<Finding[]>()
   const [findingError, setFindingError] = useState('')
-  async function runFindingRequest(action: 'sync' | 'review' | 'approve', args: Record<string, string> = {}) {
+  async function runFindingRequest(action: 'sync' | 'review' | 'approve' | 'withdraw', args: Record<string, string> = {}) {
     setFindingError('')
     try {
       const result = await reviewRequest<{findings: Finding[]}>('/api/provider-findings/' + action, {
         method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(args),
       })
       setFindings(result.findings)
-      if (action === 'approve') onAuditChange?.()
+      if (action === 'approve' || action === 'withdraw') onAuditChange?.()
     } catch (error) { setFindingError(String(error)) }
   }
   useEffect(() => {
@@ -110,6 +110,20 @@ export function IssuerMonitor({ onAuditChange }: { onAuditChange?: () => void })
           <label>Review note<input name="reason" required maxLength={500} /></label>
           <button>Mark finding reviewed</button>
         </form>}
+        {finding.withdrawn_by && <p>Withdrawn by {finding.withdrawn_by} · {finding.withdrawal_reason}</p>}
+        {finding.status === 'approved' && <details>
+          <summary>Withdraw approved auditor evidence</summary>
+          <form onSubmit={event => {
+            event.preventDefault()
+            const fields = new FormData(event.currentTarget)
+            void runFindingRequest('withdraw', {id: finding.id, reviewer: String(fields.get('reviewer') ?? ''),
+              reason: String(fields.get('withdrawalReason') ?? '')})
+          }}>
+            <label>Reviewer<input name="reviewer" required maxLength={120} /></label>
+            <label>Withdrawal rationale<input name="withdrawalReason" required maxLength={500} /></label>
+            <button>Record withdrawal</button>
+          </form>
+        </details>}
         {finding.status === 'reviewed' && <form onSubmit={event => {
           event.preventDefault()
           const fields = new FormData(event.currentTarget)

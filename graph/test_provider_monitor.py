@@ -35,7 +35,7 @@ class ProviderMonitorTest(unittest.TestCase):
     def test_graph_review_survives_feed_reimport_and_does_not_mutate_audits(self):
         from test_review import ReviewTest
         from review import (acknowledge_provider_finding, audit_packet, list_audits,
-                            provider_findings, record, sync_provider_findings, transaction)
+                            provider_findings, record, sync_provider_findings, transaction, withdraw_provider_finding)
 
         case = ReviewTest()
         self.addCleanup(case.doCleanups)
@@ -89,7 +89,7 @@ class ProviderMonitorTest(unittest.TestCase):
     def test_promotion_requires_review_and_revises_only_related_audits(self):
         from test_review import ReviewTest
         from review import (acknowledge_provider_finding, approve_provider_finding, history,
-                            provider_findings, record, sync_provider_findings, transaction)
+                            provider_findings, record, sync_provider_findings, transaction, withdraw_provider_finding)
         case = ReviewTest()
         self.addCleanup(case.doCleanups)
         case.setUp()
@@ -114,5 +114,19 @@ class ProviderMonitorTest(unittest.TestCase):
         self.assertEqual(after["result"]["reviewed_auditors"][0]["name"], "Fixture auditor")
         with transaction(conn):
             replay = approve_provider_finding(conn, finding["id"], "QA", "Retry")
+        self.assertTrue(replay["replayed"])
+        self.assertEqual(replay["revised"], [])
+        with transaction(conn):
+            withdrawn = withdraw_provider_finding(conn, finding["id"], "QA", "Fixture disclosure withdrawn")
+            sync_provider_findings(conn, docs)
+        self.assertIn(related, withdrawn["revised"])
+        self.assertNotIn(case.unrelated, withdrawn["revised"])
+        newest, preserved, original = history(conn, related)
+        self.assertEqual([row["sequence"] for row in (newest, preserved, original)], [3, 2, 1])
+        self.assertNotIn("reviewed_auditors", newest["result"])
+        self.assertEqual(preserved["result"]["reviewed_auditors"][0]["name"], "Fixture auditor")
+        self.assertEqual(provider_findings(conn)[0]["withdrawal_reason"], "Fixture disclosure withdrawn")
+        with transaction(conn):
+            replay = withdraw_provider_finding(conn, finding["id"], "QA", "Retry")
         self.assertTrue(replay["replayed"])
         self.assertEqual(replay["revised"], [])
