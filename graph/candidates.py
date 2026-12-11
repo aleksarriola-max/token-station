@@ -6,7 +6,7 @@ from decimal import Decimal, InvalidOperation
 from io import StringIO
 import json
 
-from review import apply_on, canonical, digest, read, validate
+from review import apply_on, canonical, digest, publication_impact, read, validate
 
 FIELDS = ["fund", "as_of", "underlying", "weight_percent"]
 
@@ -104,7 +104,8 @@ def pending(conn):
         prior = None
         if active:
             prior = {"id": active[0]["id"], **json.loads(active[0]["payload"])}
-        result.append({**item, **pub, "prior": prior, "needs_source_check": needs_source_check(conn, item["id"])})
+        result.append({**item, **pub, "prior": prior, "affected_audits": publication_impact(conn, pub),
+                       "needs_source_check": needs_source_check(conn, item["id"])})
     return result
 
 

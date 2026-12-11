@@ -1,5 +1,5 @@
-from review import read, transaction
-from candidates import stage, decide
+from review import history, read, transaction
+from candidates import stage, decide, pending
 import test_review
 import unittest
 
@@ -12,9 +12,15 @@ class CandidateTest(unittest.TestCase):
         with transaction(self.conn):
             candidate = stage(self.conn, table, "https://ondo.finance/ousg")
             self.assertEqual(candidate, stage(self.conn, table, "https://ondo.finance/ousg"))
+        before = history(self.conn, self.related)
+        preview, = pending(self.conn)
+        self.assertEqual(history(self.conn, self.related), before)
+        predicted = [audit["id"] for audit in preview["affected_audits"]]
+        self.assertEqual(predicted, [self.related])
         with transaction(self.conn):
             approved = decide(self.conn, candidate["id"], True, "test reviewer", "Matched issuer table.")
         self.assertEqual(approved["result"]["revised"], [self.related])
+        self.assertEqual(approved["result"]["evaluated"], predicted)
         traced = read(self.conn, """
             MATCH (:PortfolioPublication {id:$id})-[:VERIFIED_FROM]->(:Candidate)-[:EXTRACTED]->(r:SourceRow)
             RETURN r.line AS line, r.instrument AS instrument

@@ -169,6 +169,29 @@ def validate(publication):
     return {"fund": origin, "as_of": as_of, "source": source, "coverage": coverage, "positions": positions}
 
 
+def publication_impact(conn, pub):
+    """Find saved audits that approval would evaluate against this publication."""
+    fund = pub["fund"]
+    previous_rows = read(conn, """
+        MATCH (:Fund {id:$fund})-[r:INVESTS_IN]->(u:Fund) WHERE r.validUntil IS NULL
+        RETURN DISTINCT u.id AS underlying
+        """, fund=fund)
+    existing = {row["underlying"] for row in previous_rows}
+    observed = set(pub["positions"])
+    fresh = {u for u, weight in pub["positions"].items() if weight > 0} - existing
+    changed = existing if pub["coverage"] == "complete_tracked" else existing & observed
+    return read(conn, """
+        MATCH (a:SwitchAudit)-[:HAS_REVISION]->(v:AuditRevision)
+              -[:WATCHES_PORTFOLIO]->(:Fund {id:$fund})
+        WHERE a.head = v.id AND ($discovery OR
+            EXISTS { MATCH (v)-[:WATCHES_POSITION]->(p:TrackedPosition {fund:$fund})
+                     WHERE p.underlying IN $changed } OR
+            ($legacy AND NOT EXISTS { MATCH (v)-[:WATCHES_POSITION]->() }))
+        RETURN DISTINCT a.id AS id, a.origin AS origin, a.target AS target, a.persona AS persona
+        ORDER BY id
+        """, fund=fund, discovery=bool(fresh), changed=sorted(changed), legacy=bool(changed))
+
+
 def apply_on(conn, publication):
     pub = validate(publication)
     fund, as_of = pub["fund"], pub["as_of"]
@@ -188,24 +211,7 @@ def apply_on(conn, publication):
             raise ValueError("Correction must identify the active publication at the latest cutoff.")
     elif last is not None and as_of <= last:
         raise ValueError("Publication must be newer than the last accepted snapshot.")
-    previous_rows = read(conn, """
-        MATCH (:Fund {id:$fund})-[r:INVESTS_IN]->(u:Fund) WHERE r.validUntil IS NULL
-        RETURN DISTINCT u.id AS underlying
-        """, fund=fund)
-    existing = {row["underlying"] for row in previous_rows}
-    observed = set(pub["positions"])
-    fresh = {u for u, weight in pub["positions"].items() if weight > 0} - existing
-    changed = existing if pub["coverage"] == "complete_tracked" else existing & observed
-    impacted = read(conn, """
-        MATCH (a:SwitchAudit)-[:HAS_REVISION]->(v:AuditRevision)
-              -[:WATCHES_PORTFOLIO]->(:Fund {id:$fund})
-        WHERE a.head = v.id AND ($discovery OR
-            EXISTS { MATCH (v)-[:WATCHES_POSITION]->(p:TrackedPosition {fund:$fund})
-                     WHERE p.underlying IN $changed } OR
-            ($legacy AND NOT EXISTS { MATCH (v)-[:WATCHES_POSITION]->() }))
-        RETURN DISTINCT a.id AS id, a.origin AS origin, a.target AS target, a.persona AS persona
-        ORDER BY id
-        """, fund=fund, discovery=bool(fresh), changed=sorted(changed), legacy=bool(changed))
+    impacted = publication_impact(conn, pub)
     read(conn, """
         CREATE (p:PortfolioPublication {id:$id, fund:$fund, asOf:$date, payload:$payload})
         MERGE (s:Source {url:$source, date:$date})

@@ -1,6 +1,7 @@
 import { reviewFetch } from './reviewFetch'
 import { usePlayOnChange } from './winter'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { PERSONAS, type Persona } from './api'
 
 interface Publication {
   id: string
@@ -16,6 +17,7 @@ interface Candidate extends Publication {
   excerpt?: string
   document: string
   prior: Publication | null
+  affected_audits?: { id: string; origin: string; target: string; persona: Persona }[]
 }
 
 export type Approved = { fund: string; date: string; source: string; revision: number; origin?: string; weight?: number | null }
@@ -85,6 +87,12 @@ export function CandidateReview({ onDecision, approved, needed = [], version = 0
           <details><summary>Inspect proposed change</summary>
             <ul>{keys.map(key => <li key={key}>{key.toUpperCase()} weight in {item.fund.toUpperCase()} · {pct(item.prior?.positions[key])} → {item.positions[key] === undefined ? 'Omitted' : pct(item.positions[key])}</li>)}</ul>
             <p><a href={item.source}>Candidate source</a>{item.prior && ' · replaces an accepted publication for this cutoff'}</p>
+            {item.affected_audits && <>
+              <p>{item.affected_audits.length ? 'Audits Relate would recheck on approval' : 'No saved audits would be rechecked.'}</p>
+              {item.affected_audits.length > 0 && <ul>{item.affected_audits.map(audit => <li key={audit.id}>
+                {audit.origin.toUpperCase()} → {audit.target.toUpperCase()} · {PERSONAS.find(persona => persona.id === audit.persona)?.label ?? audit.persona}
+              </li>)}</ul>}
+            </>}
             <details><summary>Submitted source rows</summary><pre>{item.document}</pre></details>
           </details>
           <details><summary>Record a decision</summary>
