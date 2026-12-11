@@ -90,6 +90,7 @@ export interface SwitchInput {
   /** Annual net holding-cost rates as decimal fractions. A real zero is "0". */
   fX: string;
   fY: string;
+  feeTiers?: Partial<Record<'X' | 'Y', { thresholdUsd: string; rateAbove: string }>>;
   sell?: Partial<Record<SellId, LineSpec>>;
   buy?: Partial<Record<BuyId, LineSpec>>;
   tax: TaxInput;

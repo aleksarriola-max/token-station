@@ -360,9 +360,20 @@ function runScenario(input: SwitchInput, side: 0 | 1): Scenario {
   const C = sumCostLines(out.lines);
   out.C = C;
 
-  const fX = dec(input.fX, "fX");
-  const fY = dec(input.fY, "fY");
-  const S = cents(fX.minus(fY).mul(VY));
+  const annualFee = (side: 'X' | 'Y', base: Dec) => {
+    const tier = input.feeTiers?.[side];
+    if (!tier) return { annual: base.mul(VY), effective: base, formula: `${pct(base)} × ${plain(VY)}` };
+    const threshold = dec(tier.thresholdUsd, "annual fee threshold");
+    const above = dec(tier.rateAbove, "annual fee above threshold");
+    const excess = D.max(0, VY.minus(threshold));
+    const first = VY.minus(excess);
+    const annual = base.mul(first).plus(above.mul(excess));
+    return { annual, effective: VY.gt(0) ? annual.div(VY) : base,
+      formula: `(${pct(base)} × ${plain(first)} + ${pct(above)} × ${plain(excess)})` };
+  };
+  const feeX = annualFee('X', dec(input.fX, "fX"));
+  const feeY = annualFee('Y', dec(input.fY, "fY"));
+  const S = cents(feeX.annual.minus(feeY.annual));
   out.S = S;
 
   const rateLine = (id: string, label: string, rate: Dec, meta: (LineMeta & { label?: string }) | undefined): ReceiptLine => {
@@ -382,8 +393,8 @@ function runScenario(input: SwitchInput, side: 0 | 1): Scenario {
     };
   };
   const rateLines = [
-    rateLine("F_X", "Annual holding cost of X", fX, input.feeMeta?.fX),
-    rateLine("F_Y", "Annual holding cost of Y", fY, input.feeMeta?.fY),
+    rateLine("F_X", "Annual holding cost of X", feeX.effective, input.feeMeta?.fX),
+    rateLine("F_Y", "Annual holding cost of Y", feeY.effective, input.feeMeta?.fY),
   ];
 
   out.derived = [
@@ -391,7 +402,9 @@ function runScenario(input: SwitchInput, side: 0 | 1): Scenario {
     derivedLine("CASH_Y", "Cash for Y", cashY, `${plain(P)} − ${plain(T.gt(0) ? T : 0)} (tax paid from proceeds)`, { P: money(P), tax_paid: money(T.gt(0) ? T : 0) }, asOfDefault),
     derivedLine("V_Y", "Invested in Y", VY, `${plain(cashY)} − ${plain(entry)} (entry costs Y1 to Y5)`, { cash_for_Y: money(cashY), entry_costs: money(entry) }, asOfDefault),
     derivedLine("C", "Total switch cost", C, "Sum of the lines in state value or zero", { lines: out.lines.filter((l) => l.state === "value" || l.state === "zero").map((l) => l.id).join("+") }, asOfDefault),
-    derivedLine("S", "Annual saving", S, `(${pct(fX)} − ${pct(fY)}) × ${plain(VY)}`, { f_X: pct(fX), f_Y: pct(fY), V_Y: money(VY) }, asOfDefault),
+    derivedLine("S", "Annual saving", S, input.feeTiers ? `${feeX.formula} − ${feeY.formula}` :
+      `(${pct(feeX.effective)} − ${pct(feeY.effective)}) × ${plain(VY)}`,
+      { f_X: pct(feeX.effective), f_Y: pct(feeY.effective), V_Y: money(VY) }, asOfDefault),
     ...rateLines,
   ];
   return out;

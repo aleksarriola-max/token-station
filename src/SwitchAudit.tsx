@@ -107,6 +107,10 @@ function Receipt({ audit, recordedAt, auditId, latest }: {
   // Curated annual fees and private execution estimates have separate provenance.
   built.input.sell = { ...built.input.sell, X2: cost(exit) }
   built.input.buy = { ...built.input.buy, Y5: cost(entry) }
+  const ustbTier = (term: Term | undefined) => term?.fund === 'ustb' && term.value === 0.15 &&
+    term.scope === 'first 25M USD; 0.05% above' ? { thresholdUsd: '25000000', rateAbove: '0.0005' } : undefined
+  const originTier = ustbTier(a), destinationTier = ustbTier(b)
+  if (originTier || destinationTier) built.input.feeTiers = { X: originTier, Y: destinationTier }
   if (built.input.feeMeta?.fX && !a) built.input.feeMeta.fX = { kind: 'user', label: 'Origin annual fee estimate' }
   if (built.input.feeMeta?.fY && !b) built.input.feeMeta.fY = { kind: 'user', label: 'Destination annual fee estimate' }
   const canPrice = !built.errors.length && (!form.tax.enabled || !form.tax.niit || ruleRows.length > 0)
@@ -122,7 +126,7 @@ function Receipt({ audit, recordedAt, auditId, latest }: {
     </select></label>
     {value === 'estimate' && <label>{label} estimate (%)<input type="number" min="0" step="any" value={estimate}
       onChange={event => changeEstimate(event.target.value)} /></label>}</div>
-  const feeText = (term: Term | undefined, tier: string, estimate: string) => term ? `${term.value}% · sourced ${term.date}`
+  const feeText = (term: Term | undefined, tier: string, estimate: string) => term ? `${term.value}% · ${ustbTier(term) ? `${term.scope} · ` : ''}sourced ${term.date}`
     : tier === 'estimate' && nonnegative(estimate) ? `${estimate}% · your estimate` : 'Select sourced tier'
   const usdText = (v: string) => nonnegative(v) ? '$' + Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 }) : 'Unknown'
   const switchCost = Number(verdict?.C), saving = Number(verdict?.S)
@@ -148,6 +152,7 @@ function Receipt({ audit, recordedAt, auditId, latest }: {
       </details>
     </div></div>
     <p className="cr-muted">Apply a private cost scenario to the evidence in this revision. Inputs stay on your device.</p>
+    {(originTier || destinationTier) && <p className="cr-muted">The USTB tier models a constant position. The issuer calculates rebates using average daily holdings.</p>}
     <SwitcherForm form={form} setForm={setForm} curated={curated} now={now} fixedPair />
     {minimum?.status === 'confirmed' && typeof minimum.value === 'number' && nonnegative(form.amount) &&
       new D(form.amount).lt(minimum.value) && <p>The position is below the documented entry minimum before costs.</p>}
