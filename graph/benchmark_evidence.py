@@ -78,21 +78,37 @@ def benchmark_correction():
             started = perf_counter()
             result = apply_on(conn, correction)
             selective_ms = (perf_counter() - started) * 1000
-            started = perf_counter()
-            exhaustive = {key for key, args in audits.items() if calculate(conn, *args)[0] != before[key]}
-            exhaustive_ms = (perf_counter() - started) * 1000
+            def recompute(keys):
+                return {key for key in keys if calculate(conn, *audits[key])[0] != before[key]}
+
+            selected_keys = result["evaluated"]
+            samples = {"selected": [], "exhaustive": []}
+            workloads = [("selected", selected_keys), ("exhaustive", audits)]
+            for iteration in range(6):
+                for mode, keys in (workloads if iteration % 2 == 0 else reversed(workloads)):
+                    started = perf_counter()
+                    observed = recompute(keys)
+                    samples[mode].append((perf_counter() - started) * 1000)
+                    if mode == "exhaustive":
+                        exhaustive = observed
+                    elif observed != set(result["revised"]):
+                        raise ValueError("Read-only recomputation disagrees with saved revisions")
+            selected_read_ms = median(samples["selected"])
+            exhaustive_ms = median(samples["exhaustive"])
             actual = set(result["revised"])
             false_positives = len(actual - exhaustive)
             missed = len(exhaustive - actual)
             replay = apply_on(conn, correction)
             print(f"Correction: {len(audits)} saved audits, {len(result['evaluated'])} selectively evaluated, "
                   f"{len(actual)} revised, {false_positives} extra, {missed} missed.")
-            print(f"Selective ingestion and revisions: {selective_ms:.2f} ms; exhaustive read-only check: {exhaustive_ms:.2f} ms.")
+            print(f"Selective ingestion and revisions: {selective_ms:.2f} ms.")
+            print(f"Read-only recomputation median: selected {selected_read_ms:.2f} ms, exhaustive {exhaustive_ms:.2f} ms (6 runs each).")
             if false_positives or missed or replay["revised"] or not replay["replayed"]:
                 raise SystemExit(1)
             return {"audits": len(audits), "evaluated": len(result["evaluated"]), "revised": len(actual),
                     "extra": false_positives, "missed": missed, "replayed": replay["replayed"],
-                    "ingest_and_revision_ms": selective_ms, "exhaustive_read_ms": exhaustive_ms}
+                    "ingest_and_revision_ms": selective_ms, "selected_read_ms": selected_read_ms,
+                    "exhaustive_read_ms": exhaustive_ms, "read_samples_per_mode": len(samples["selected"])}
 
 
 def benchmark_provider_lifecycle():
