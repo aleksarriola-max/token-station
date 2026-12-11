@@ -38,7 +38,7 @@ def valid_plan(plan):
     tool = plan.get("tool")
     if tool in ("out_of_scope", "custody_concentration", "freshness"):
         return True
-    if tool in ("exposure", "yield", "gaps"):
+    if tool in ("exposure", "yield", "gaps", "market_change"):
         return plan.get("fund") in FUNDS
     if tool == "pair":
         a, b = plan.get("a"), plan.get("b")
@@ -60,6 +60,9 @@ def route(question: str, use_llm: bool):
     if not valid_plan(plan):
         if any(w in qlow for w in ["custod", "concentrat", "single point", "bny", "bank of new york"]):
             plan = {"tool": "custody_concentration"}
+        elif (len(funds) == 1 and re.search(r"\b(aum|apy|yield|assets under management)\b", qlow)
+              and re.search(r"\b(change\w*|delta|trend|between|over time)\b", qlow)):
+            plan = {"tool": "market_change", "fund": funds[0]}
         elif any(w in qlow for w in ["fresh", "stale", "how old", "up to date", "as of", "when was"]):
             plan = {"tool": "freshness"}
         elif len(funds) >= 2 and any(w in qlow for w in ["compare", " vs", "versus", "differ", "share", "common", "overlap"]):
@@ -88,7 +91,7 @@ def _llm_route(question: str):
         c = anthropic.Anthropic(api_key=key)
         msg = c.messages.create(
             model=MODEL, max_tokens=200,
-            system="Pick one tool for a question about six tokenized Treasury funds (buidl, benji, ousg, usdy, usyc, ustb). Reply with JSON only. Tools: exposure{fund}, custody_concentration{}, yield{fund}, pair{a,b}, eligibility{who: us_retail|us_accredited|us_qualified_purchaser|non_us_individual|non_us_institution}, freshness{}, gaps{fund}, cypher{} (a question about the graph's facts that none of the other tools covers), out_of_scope{} (price predictions, buy/sell advice, tax advice, anything the graph cannot hold).",
+            system="Pick one tool for a question about six tokenized Treasury funds (buidl, benji, ousg, usdy, usyc, ustb). Reply with JSON only. Tools: exposure{fund}, custody_concentration{}, yield{fund}, market_change{fund} (latest two observations of AUM and APY), pair{a,b}, eligibility{who: us_retail|us_accredited|us_qualified_purchaser|non_us_individual|non_us_institution}, freshness{}, gaps{fund}, cypher{} (a question about the graph's facts that none of the other tools covers), out_of_scope{} (price predictions, buy/sell advice, tax advice, anything the graph cannot hold).",
             messages=[{"role": "user", "content": question}],
         )
         return json.loads(re.search(r"\{.*\}", msg.content[0].text, re.S).group(0))
@@ -105,6 +108,8 @@ def retrieve(g, plan):
         return {"rows": Q.q_custody_concentration(g), "all_aum": Q.q_all_aum(g)}
     if t == "yield":
         return Q.q_yield(g, plan["fund"]) | {"gaps": Q.q_gaps(g, plan["fund"])}
+    if t == "market_change":
+        return Q.q_change(g, plan["fund"])
     if t == "pair":
         return Q.q_pair(g, plan["a"], plan["b"])
     if t == "eligibility":
@@ -162,6 +167,10 @@ def critic(plan, v):
         notes.append("Displayed APY comes from DefiLlama; gross yield is not sourced, so I do not split it into fees and net.")
         if any(f["status"] != "confirmed" for f in v.get("fees", [])):
             notes.append("At least one fee for this fund is conflicting or unconfirmed.")
+    if t == "market_change":
+        abstain = all(entry["delta"] is None for entry in v.values())
+        notes.extend(f"{label}: {v[key]['unknown']}" for key, label in (("aum_usd", "AUM"), ("apy_defillama", "APY"))
+                     if v[key]["unknown"])
     if t == "pair":
         if not any(v["shared"].values()):
             notes.append("No shared custodian, chain, obligor or auditor was found in the graph. That means none is on record, not that none exists.")
@@ -198,6 +207,16 @@ def write_offline(plan, v, notes):
         L.append(f"Displayed APY: {a[0]['apy']}% as of {a[0]['asOf']} (DefiLlama)." if a else "The graph has no APY for this fund.")
         for f in v["fees"]:
             L.append(f"- {f['kind']}: {f['ratePct']}% ({f['scope'] or 'all'}; {f['status']})")
+    elif t == "market_change":
+        L.append(f"{plan['fund'].upper()} latest two sourced observation dates per metric.")
+        for key, label in (("aum_usd", "AUM"), ("apy_defillama", "APY")):
+            entry = v[key]
+            if entry["delta"] is not None:
+                L.append(f"- {label} change: {entry['delta']:+,g} {entry['unit']}" if key == "apy_defillama"
+                         else f"- {label} change: {entry['delta']:+,.2f} USD")
+            unit = "%" if key == "apy_defillama" else " USD"
+            for row in entry["observations"]:
+                L.append(f"  {row['asOf']}: {row['value']:,}{unit} ({row['source']})")
     elif t == "pair":
         s = v["shared"]
         L.append("Shared nodes between the two funds: " + "; ".join(f"{k}: {', '.join(x['name'] for x in vals) or 'none on record'}" for k, vals in s.items()))

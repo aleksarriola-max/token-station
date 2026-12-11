@@ -19,6 +19,15 @@ and APY separately with `queries.q_change(g, "buidl")`, which returns both
 source observations and the delta, or an explanation when evidence is missing
 or conflicting.
 
+To ask the offline agent for the comparison, run:
+
+```sh
+python graph/agent.py "How did BUIDL AUM and APY change?" --offline
+```
+
+The reply identifies the two dates and their sources. It reports AUM deltas in
+USD and APY deltas in percentage points.
+
 Run `python graph/eval.py` before publishing a rebuilt store. The December 9
 and December 10 snapshots verify real temporal comparisons. The offline
 evaluation reads the latest sourced value available for each metric.

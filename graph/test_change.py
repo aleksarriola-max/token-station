@@ -5,6 +5,7 @@ from pathlib import Path
 import unittest
 
 import queries
+from agent import answer
 
 
 class ChangeTest(unittest.TestCase):
@@ -29,6 +30,24 @@ class ChangeTest(unittest.TestCase):
             else:
                 self.assertIsNone(entry["delta"])
                 self.assertEqual(entry["unknown"], "Fewer than two sourced observation dates.")
+
+        response = answer("How did BUIDL AUM and APY change?", offline=True)
+        self.assertEqual(response["plan"], {"tool": "market_change", "fund": "buidl"})
+        self.assertFalse(response["llm"])
+        if result["aum_usd"]["delta"] is not None:
+            self.assertIn(f"{result['aum_usd']['delta']:+,.2f} USD", response["answer"])
+            for observation in result["aum_usd"]["observations"]:
+                self.assertIn(observation["asOf"], response["answer"])
+                self.assertIn(observation["source"], response["answer"])
+
+    def test_agent_abstains_when_neither_metric_can_be_compared(self):
+        from unittest.mock import patch
+
+        unavailable = {"delta": None, "observations": [], "unknown": "Fewer than two sourced observation dates."}
+        with patch.object(queries, "q_change", return_value={"aum_usd": unavailable, "apy_defillama": unavailable}):
+            response = answer("How did BENJI AUM change?", offline=True)
+        self.assertTrue(response["abstained"])
+        self.assertIn("Fewer than two sourced observation dates", response["answer"])
 
 
 if __name__ == "__main__":
