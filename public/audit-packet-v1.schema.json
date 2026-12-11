@@ -15,6 +15,22 @@
         "revisions": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/revision" } },
         "investigation": { "anyOf": [{ "type": "null" }, { "$ref": "#/$defs/investigation" }] },
         "provider_findings": { "type": "array", "items": { "type": "object" } },
+        "publication_approvals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["sequence", "publication", "candidate", "reviewer", "reason", "decided_at", "source_checked"],
+            "properties": {
+              "sequence": { "$ref": "#/$defs/sequence" },
+              "publication": { "$ref": "#/$defs/hash" },
+              "candidate": { "$ref": "#/$defs/hash" },
+              "reviewer": { "type": "string", "minLength": 1 },
+              "reason": { "type": "string", "minLength": 1 },
+              "decided_at": { "type": "string", "minLength": 1 },
+              "source_checked": { "type": "boolean" }
+            }
+          }
+        },
         "exposure_events": { "type": "array", "items": { "$ref": "#/$defs/exposureEvent" } }
       }
     }

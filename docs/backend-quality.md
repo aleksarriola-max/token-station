@@ -28,3 +28,5 @@ New revisions include `rules_sha256`, a SHA-256 fingerprint of the Python module
 New revisions also pin `evidence_sha256` per evidence category. These fingerprints cover the recorded facts, including their observation dates and cited URLs. Each source keeps its own date. The fingerprint does not certify source bytes or imply a common cutoff across issuers.
 
 The CI artifact also includes `switch-audit-replay.zip`. It packages the exact Relate seed, curated positions, audit code, pinned dependency, schema, export, and file checksums. Extract it, install the pinned dependency from `graph/requirements.txt`, and run `python graph/replay_switch_audit.py switch-audit.json --verify`. CI verifies the replay using the extracted files.
+
+Audit packets also carry publication approvals recorded in the local review desk. Each entry identifies the candidate and revision and preserves the reviewer, rationale, decision time, and source-check status. The verifier checks that the approval references the publication that triggered the revision. Direct historical imports may have no local approval entry.

@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 import relate
 
+from candidates import decide, stage
 from dependencies import LINKS
 from review import apply_on, audit_packet, digest, curated_publications, history, initialize, list_audits, read, record, set_limit, sync_publications, transaction
 
@@ -39,6 +40,24 @@ class ReviewTest(unittest.TestCase):
         revision["result"]["portfolio_positions"][0]["date"] = "2026-01-01"
         packet["sha256"] = digest(packet["payload"])
         with self.assertRaisesRegex(ValueError, "evidence fingerprints"):
+            verify(packet)
+
+    def test_export_links_review_decision_to_publication(self):
+        pub = publication("2026-12-09")
+        rows = ["fund,as_of,underlying,weight_percent"]
+        rows.extend(f"ousg,{pub['as_of']},{fund},{weight / 100:.2f}"
+                    for fund, weight in pub["positions"].items())
+        with transaction(self.conn):
+            candidate = stage(self.conn, "\n".join(rows), pub["source"])
+            decide(self.conn, candidate["id"], True, "QA", "Compared issuer observation")
+        packet = audit_packet(self.conn, self.related)
+        approval, = packet["payload"]["publication_approvals"]
+        self.assertEqual(approval["candidate"], candidate["id"])
+        self.assertEqual(approval["reviewer"], "QA")
+        self.assertEqual(verify(packet)["revision"], 2)
+        approval["sequence"] = 1
+        packet["sha256"] = digest(packet["payload"])
+        with self.assertRaisesRegex(ValueError, "publication approval or revision link"):
             verify(packet)
 
     def accept(self, pub):

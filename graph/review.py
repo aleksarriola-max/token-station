@@ -566,8 +566,15 @@ def audit_packet(conn, key):
         """, id=key)
     for event in exposure_events:
         event["disclosure"] = json.loads(event["disclosure"]) if event["disclosure"] else None
+    approvals = read(conn, """
+        MATCH (:SwitchAudit {id:$id})-[:HAS_REVISION]->(v:AuditRevision)
+        MATCH (p:PortfolioPublication {id:v.publication})-[:VERIFIED_FROM]->(c:Candidate {status:'accepted'})
+        RETURN v.sequence AS sequence, p.id AS publication, c.id AS candidate, c.reviewer AS reviewer,
+               c.reason AS reason, c.decidedAt AS decided_at, c.sourceChecked AS source_checked
+        ORDER BY sequence, candidate
+        """, id=key)
     payload = {"schema": 1, "audit": audit, "revisions": history(conn, key), "investigation": investigation,
-               "provider_findings": findings, "exposure_events": exposure_events}
+               "provider_findings": findings, "exposure_events": exposure_events, "publication_approvals": approvals}
     return {"payload": payload, "sha256": digest(payload)}
 
 

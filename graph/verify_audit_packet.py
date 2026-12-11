@@ -52,6 +52,16 @@ def verify(packet):
     revisions = payload["revisions"]
     if not revisions or audit["revisions"] != revisions[0]["sequence"]:
         raise ValueError("Audit header differs from revision history.")
+    triggers = {(revision["sequence"], revision["publication"]) for revision in revisions if revision["trigger"]}
+    approval_keys = set()
+    for approval in payload.get("publication_approvals", []):
+        link = (approval["sequence"], approval["publication"])
+        candidate = approval["candidate"]
+        if (link not in triggers or (link, candidate) in approval_keys or
+                not re.fullmatch(r"[0-9a-f]{64}", candidate) or
+                any(not approval[key].strip() for key in ("reviewer", "reason", "decided_at"))):
+            raise ValueError("Invalid publication approval or revision link.")
+        approval_keys.add((link, candidate))
     sequences = list(range(audit["revisions"], 0, -1))
     if [revision["sequence"] for revision in revisions] != sequences:
         raise ValueError("Revision sequences must be complete and descending.")
