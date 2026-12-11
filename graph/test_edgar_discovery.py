@@ -4,7 +4,14 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from scripts.edgar_discovery import FUND_NAME, INDEX, SERIES, discover
+from scripts.edgar_discovery import FUND_NAME, INDEX, SERIES, discover, verify_document
+
+
+def document(series=SERIES, related_series="S000000999", cik="0001786958"):
+    return (f'<edgarSubmission xmlns="urn:fixture"><formData><generalInfo><seriesId>{series}</seriesId>'
+            f'<nameOfSeries>{FUND_NAME}</nameOfSeries><reportDate>2026-10-31</reportDate><cik>{cik}</cik>'
+            '</generalInfo><seriesLevelInfo><feederFund>'
+            f'<seriesId>{related_series}</seriesId></feederFund></seriesLevelInfo></formData></edgarSubmission>').encode()
 
 
 class EdgarDiscoveryTest(unittest.TestCase):
@@ -21,8 +28,7 @@ class EdgarDiscoveryTest(unittest.TestCase):
                 return json.dumps({"filings": {"recent": source}}).encode()
             exact = other.replace("-", "") not in url
             series = SERIES if exact else "S000000001"
-            return (f"<filing><seriesId>{series}</seriesId><nameOfSeries>{FUND_NAME}</nameOfSeries>"
-                    "<reportDate>2026-10-31</reportDate></filing>").encode()
+            return document(series=series)
 
         state = {}
         discover(state, "first", fetch)
@@ -54,8 +60,7 @@ class EdgarDiscoveryTest(unittest.TestCase):
                     "form": ["N-MFP3", "N-MFP3"], "accessionNumber": [stale, good]}}}).encode()
             if stale.replace("-", "") in url and not repaired:
                 return b"<html/>"
-            return (f"<filing><seriesId>{SERIES}</seriesId><nameOfSeries>{FUND_NAME}</nameOfSeries>"
-                    "<reportDate>2026-10-31</reportDate></filing>").encode()
+            return document()
 
         discover(state, "partial", fetch)
         self.assertEqual(state["status"], "partial")
@@ -67,3 +72,10 @@ class EdgarDiscoveryTest(unittest.TestCase):
         self.assertEqual(state["checked_in_window"], 2)
         self.assertEqual(state["last_success"], "recovered")
         self.assertEqual(set(state["documents"]), {stale, good})
+
+    def test_uses_filing_identity_and_ignores_related_series(self):
+        self.assertEqual(verify_document(document())["series"], SERIES)
+        self.assertIsNone(verify_document(document(series="S000000001", related_series=SERIES)))
+        self.assertIsNone(verify_document(document(cik="0001000000")))
+        with self.assertRaisesRegex(ValueError, "generalInfo"):
+            verify_document(b"<edgarSubmission/>")
