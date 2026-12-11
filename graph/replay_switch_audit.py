@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 import relate
 
 from review import apply_on, audit_packet, curated_publications, history, initialize, record, set_limit, transaction
-from verify_audit_packet import replay_crossings, replay_exposure_events
+from verify_audit_packet import replay_crossings, replay_exposure_events, verify
 
 
 def run():
@@ -34,9 +34,32 @@ def run():
     return packet
 
 
+def verify_against_rebuilt_audit(packet):
+    summary = verify(packet)
+    replay_exposure_events(packet)
+    expected = run()["payload"]
+    supplied = packet["payload"]
+
+    def states(revisions):
+        return [{field: value for field, value in revision.items() if field != "recorded_at"}
+                for revision in revisions]
+
+    if (supplied["audit"] != expected["audit"] or supplied["exposure_events"] != expected["exposure_events"] or
+            states(supplied["revisions"]) != states(expected["revisions"])):
+        raise ValueError("Export differs from a fresh Relate replay of the committed OUSG observations.")
+    return summary
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("output", type=Path)
+    parser.add_argument("packet", type=Path)
+    parser.add_argument("--verify", action="store_true", help="Compare an existing export with an independent replay")
     args = parser.parse_args()
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(run(), indent=2) + "\n", encoding="utf-8")
+    if args.verify:
+        try:
+            print(json.dumps(verify_against_rebuilt_audit(json.loads(args.packet.read_text(encoding="utf-8"))), indent=2))
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            parser.exit(1, f"Historical audit verification failed: {error}\n")
+    else:
+        args.packet.parent.mkdir(parents=True, exist_ok=True)
+        args.packet.write_text(json.dumps(run(), indent=2) + "\n", encoding="utf-8")

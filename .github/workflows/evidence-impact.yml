@@ -81,7 +81,7 @@ jobs:
       - name: Reproduce and export the historical switch audit
         run: |
           python graph/replay_switch_audit.py reports/switch-audit.json
-          python graph/verify_audit_packet.py reports/switch-audit.json --replay-exposure-history
+          python graph/replay_switch_audit.py reports/switch-audit.json --verify
       - run: python -m unittest discover -s graph/crew
       - name: Run crew tests on a store with existing history
         run: |
