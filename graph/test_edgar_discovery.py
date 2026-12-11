@@ -8,8 +8,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from scripts.edgar_discovery import FUND_NAME, INDEX, SERIES, discover, inspect_local_filing, verify_document
 
 
-def document(series=SERIES, related_series="S000000999", cik="0001786958"):
-    return (f'<edgarSubmission xmlns="urn:fixture"><formData><generalInfo><seriesId>{series}</seriesId>'
+def document(series=SERIES, related_series="S000000999", cik="0001786958", form="N-MFP3"):
+    return (f'<edgarSubmission xmlns="urn:fixture"><headerData><submissionType>{form}</submissionType>'
+            f'</headerData><formData><generalInfo><seriesId>{series}</seriesId>'
             f'<nameOfSeries>{FUND_NAME}</nameOfSeries><reportDate>2026-10-31</reportDate><cik>{cik}</cik>'
             '</generalInfo><seriesLevelInfo><feederFund>'
             f'<seriesId>{related_series}</seriesId></feederFund></seriesLevelInfo></formData></edgarSubmission>').encode()
@@ -29,7 +30,8 @@ class EdgarDiscoveryTest(unittest.TestCase):
                 return json.dumps({"filings": {"recent": source}}).encode()
             exact = other.replace("-", "") not in url
             series = SERIES if exact else "S000000001"
-            return document(series=series)
+            form = "N-MFP3/A" if amendment.replace("-", "") in url else "N-MFP3"
+            return document(series=series, form=form)
 
         state = {}
         discover(state, "first", fetch)
@@ -40,6 +42,13 @@ class EdgarDiscoveryTest(unittest.TestCase):
         source["accessionNumber"].insert(0, amendment)
         discover(state, "amendment", fetch)
         self.assertEqual(set(state["documents"]), {target, amendment})
+        self.assertEqual(state["documents"][amendment]["form"], "N-MFP3/A")
+        source["form"][1] = "N-MFP3/A"
+        source["form"][2] = "N-MFP3/A"
+        discover(state, "mismatch", fetch)
+        self.assertEqual(state["status"], "partial")
+        self.assertEqual(state["failures"], [{"accession": target, "kind": "ValueError"}])
+        self.assertEqual(state["documents"][target]["form"], "N-MFP3")
 
         def outage(_):
             raise OSError("simulated source block")

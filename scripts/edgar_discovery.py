@@ -13,7 +13,7 @@ from urllib.request import Request, urlopen
 
 INDEX = "https://data.sec.gov/submissions/CIK0001786958.json"
 SERIES = "S000067043"
-EXTRACTION_VERSION = 3
+EXTRACTION_VERSION = 4
 FUND_NAME = "Franklin OnChain U.S. Government Money Fund"
 
 
@@ -37,10 +37,14 @@ def verify_document(content):
         values[field] = nodes[0].text.strip()
     if (values["seriesId"], values["nameOfSeries"], values["cik"].lstrip("0")) != (SERIES, FUND_NAME, "1786958"):
         return None
+    forms = root.findall("./{*}headerData/{*}submissionType")
+    form = (forms[0].text or "").strip() if len(forms) == 1 else ""
+    if form not in ("N-MFP3", "N-MFP3/A"):
+        raise ValueError("Expected one supported EDGAR submission type.")
     cutoff = values["reportDate"]
     record = {"fund": "benji", "series": SERIES, "as_of": date.fromisoformat(cutoff).isoformat(),
               "sha256": hashlib.sha256(content).hexdigest(), "status": "document_identified",
-              "extraction_version": EXTRACTION_VERSION}
+              "extraction_version": EXTRACTION_VERSION, "form": form}
     accountants = root.findall("./{*}formData/{*}seriesLevelInfo/{*}indpPubAccountant/{*}name")
     if len(accountants) == 1 and (accountants[0].text or "").strip():
         record["reported_accountant"] = {"name": accountants[0].text.strip(),
@@ -87,14 +91,16 @@ def discover(state, now, fetch):
     known = state.setdefault("examined", {})
     hits = state.setdefault("documents", {})
     for accession, form in accessions.items():
-        if accession in known and (not known[accession] or hits.get(accession, {}).get("extraction_version") == EXTRACTION_VERSION):
-            if accession in hits:
-                hits[accession]["form"] = form
+        cached = hits.get(accession, {})
+        if accession in known and (not known[accession] or (
+                cached.get("extraction_version") == EXTRACTION_VERSION and cached.get("form") == form)):
             state["checked_in_window"] += 1
             continue
         base = "https://www.sec.gov/Archives/edgar/data/1786958/" + accession.replace("-", "")
         try:
             record = verify_document(fetch(base + "/primary_doc.xml"))
+            if record and record["form"] != form:
+                raise ValueError("EDGAR index disagrees with the filing submission type.")
         except (OSError, ValueError, KeyError, ET.ParseError) as error:
             state["failures"].append({"accession": accession, "kind": type(error).__name__})
             if isinstance(error, HTTPError) and error.code in (403, 429):
@@ -103,7 +109,7 @@ def discover(state, now, fetch):
         known[accession] = bool(record)
         state["checked_in_window"] += 1
         if record:
-            hits[accession] = {**record, "accession": accession, "form": form, "url": base + "/" + accession + "-index.htm"}
+            hits[accession] = {**record, "accession": accession, "url": base + "/" + accession + "-index.htm"}
     state["window_size"] = len(accessions)
     state["status"] = "partial" if state["failures"] else "checked"
     if not state["failures"]:
