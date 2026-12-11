@@ -26,6 +26,19 @@ const label = (p: Persona) => PERSONAS.find(x => x.id === p)?.label ?? p
 export function ControlRoom({ item, revisions, onOpen, onEvidenceSubmitted, example, version = 0 }: {
   item: ControlAudit; revisions: RevisionLike[]; onOpen: (id: string) => void; onEvidenceSubmitted: () => void; example: string | null; version?: number
 }) {
+  const [exportError, setExportError] = useState('')
+  async function exportAudit() {
+    setExportError('')
+    try {
+      const packet = await reviewRequest<unknown>('/api/audit-packet?audit=' + item.id)
+      const url = URL.createObjectURL(new Blob([JSON.stringify(packet, null, 2)], {type: 'application/json'}))
+      const link = document.createElement('a')
+      link.href = url
+      link.download = 'token-station-audit-' + item.id.slice(0, 12) + '.json'
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch (error) { setExportError(String(error)) }
+  }
   const O = item.origin.toUpperCase(), T = item.target.toUpperCase()
   const latest = revisions[0]
   const latestPos = positionOf(latest?.result.portfolio_positions, item.target, item.origin)
@@ -88,6 +101,8 @@ export function ControlRoom({ item, revisions, onOpen, onEvidenceSubmitted, exam
           <p><a href={approved.source}>View issuer source</a></p>
         </> : <p className="cr-gap">No approved portfolio publication reports this position yet.</p>}
         <p className="cr-muted">Audit revision {revision}</p>
+        <button type="button" onClick={() => void exportAudit()}>Download audit evidence</button>
+        {exportError && <p role="alert">{exportError}</p>}
         {pending.map(c => {
           const next = c.positions[item.origin]
           return <div key={c.id} className="cr-pending">

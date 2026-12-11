@@ -102,3 +102,17 @@ class ExposureTest(ReviewTest):
                 with transaction(self.conn):
                     stage_ustb_evidence(self.conn, **{**base, **invalid})
         self.assertEqual(pending(self.conn), [])
+
+    def test_export_matches_saved_audit_and_detects_alteration(self):
+        from review import audit_packet
+        from verify_audit_packet import verify
+        with transaction(self.conn):
+            set_limit(self.conn, self.related, 3200)
+        self.accept(publication("2026-12-09"))
+        before = list_audits(self.conn)
+        packet = audit_packet(self.conn, self.related)
+        self.assertEqual(verify(packet)["alerts"], 1)
+        self.assertEqual(list_audits(self.conn), before)
+        packet["payload"]["audit"]["limitBps"] = 3500
+        with self.assertRaisesRegex(ValueError, "checksum"):
+            verify(packet)

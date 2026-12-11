@@ -432,3 +432,17 @@ def exposure_investigation(conn, audit_id, *, save=False):
         """, audit=audit_id, id=key)
     return {**(json.loads(saved[0]["result"]) if saved else result), "submissions": submissions,
             "saved": bool(saved), "maximum": audits[0]["maximum"]}
+
+
+def audit_packet(conn, key):
+    """Export a consistent snapshot of one audit and its saved investigation."""
+    audit = next((item for item in list_audits(conn) if item["id"] == key), None)
+    if audit is None:
+        raise ValueError("Audit not found.")
+    investigation = None
+    if audit["origin"] == "buidl" and audit["limitBps"] is not None:
+        item = exposure_investigation(conn, key)
+        if item["saved"]:
+            investigation = item
+    payload = {"schema": 1, "audit": audit, "revisions": history(conn, key), "investigation": investigation}
+    return {"payload": payload, "sha256": digest(payload)}

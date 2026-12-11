@@ -42,13 +42,19 @@ class Handler(SimpleHTTPRequestHandler):
             except ValueError as exc:
                 self.send_json({"error": str(exc)}, 400)
             return
-        if url.path in ("/api/investigate", "/api/destinations", "/api/fees", "/api/candidates", "/api/reviews") or url.path.startswith("/api/reviews/"):
+        if url.path in ("/api/audit-packet", "/api/investigate", "/api/destinations", "/api/fees", "/api/candidates", "/api/reviews") or url.path.startswith("/api/reviews/"):
             if self.workspace is None:
                 self.send_json({"error": "Review workspace unavailable."}, 503)
                 return
             key = url.path.removeprefix("/api/reviews/")
             with WORKSPACE_LOCK, relate.connect(str(self.workspace), read_only=True) as conn:
-                if url.path == "/api/investigate":
+                if url.path == "/api/audit-packet":
+                    from review import audit_packet
+                    try:
+                        self.send_json(audit_packet(conn, parse_qs(url.query).get("audit", [""])[0]))
+                    except ValueError as exc:
+                        self.send_json({"error": str(exc)}, 404)
+                elif url.path == "/api/investigate":
                     from review import exposure_investigation
                     try:
                         self.send_json(exposure_investigation(conn, parse_qs(url.query).get("audit", [""])[0]))
