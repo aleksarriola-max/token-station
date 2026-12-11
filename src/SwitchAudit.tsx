@@ -182,9 +182,24 @@ function PortfolioChanges({ before, after }: { before: Audit; after: Audit }) {
     JSON.stringify(old.get(id)) !== JSON.stringify(next.get(id)))
   const describe = (p: Audit['portfolio_positions'][number] | undefined) =>
     p ? <a href={p.source}>{(p.weight_bps / 100).toFixed(2)}% on {p.date}</a> : 'No active observation'
-  return changed.length > 0 && <ul>{changed.map(id => <li key={id}>
+  return changed.length > 0 && <section><h3>Portfolio evidence changes</h3><ul>{changed.map(id => <li key={id}>
     {id.replace('/', ' → ').toUpperCase()} · {describe(old.get(id))} → {describe(next.get(id))}
-  </li>)}</ul>
+  </li>)}</ul></section>
+}
+
+function AuditorChanges({ before, after }: { before: Audit; after: Audit }) {
+  const old = new Map((before.reviewed_auditors ?? []).map(row => [row.finding, row]))
+  const current = new Map((after.reviewed_auditors ?? []).map(row => [row.finding, row]))
+  const added = [...current.values()].filter(row => !old.has(row.finding))
+  const removed = [...old.values()].filter(row => !current.has(row.finding))
+  if (!added.length && !removed.length) return null
+  return <section>
+    <h3>Auditor evidence changes</h3>
+    <ul>{[...added, ...removed].map(row => <li key={row.finding}>
+      {row.fund.toUpperCase()} · {row.name} · {current.has(row.finding) ? 'Added' : 'Withdrawn'}
+      {' '}· <a href={row.source}>{row.date}</a>
+    </li>)}</ul>
+  </section>
 }
 
 const seenKey = issuerExample ? 'token-station.issuer-reviewed' : replay ? 'token-station.ousg-example.reviewed' : 'token-station.reviewed-revisions'
@@ -424,7 +439,8 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
             {row.fund.toUpperCase()} · {row.name} · <a href={row.source}>{row.date}</a>
           </li>)}</ul>
         </section> : null}
-        {previous && <><h3>Portfolio evidence changes</h3><PortfolioChanges before={previous.result} after={audit} /></>}
+        {previous && <><AuditorChanges before={previous.result} after={audit} />
+          <PortfolioChanges before={previous.result} after={audit} /></>}
       </section>
       <section><h2>Destination access · {audit.access.status}</h2>
         <EvidenceList rows={audit.access.evidence} />
