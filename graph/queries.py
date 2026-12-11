@@ -96,15 +96,17 @@ def q_gaps(g, fund: str):
     ).data
 
 
+MARKET_CHANGE_QUERY = (
+    "MATCH (:Fund {id:$fund})-[:HAS_METRIC]->(m:Metric) "
+    "WHERE m.name IN ['aum_usd', 'apy_defillama'] "
+    "RETURN m.name AS name, m.value AS value, m.asOf AS asOf, m.source AS source "
+    "ORDER BY m.asOf DESC"
+)
+
+
 def q_change(g, fund: str) -> dict:
     """Compare the two latest distinct observation dates for AUM and APY."""
-    rows = g.execute(
-        "MATCH (:Fund {id:$fund})-[:HAS_METRIC]->(m:Metric) "
-        "WHERE m.name IN ['aum_usd', 'apy_defillama'] "
-        "RETURN m.name AS name, m.value AS value, m.asOf AS asOf, m.source AS source "
-        "ORDER BY m.asOf DESC",
-        {"fund": fund},
-    ).data
+    rows = g.execute(MARKET_CHANGE_QUERY, {"fund": fund}).data
     result = {}
     for name, unit in (("aum_usd", "USD"), ("apy_defillama", "percentage points")):
         by_date = {}
