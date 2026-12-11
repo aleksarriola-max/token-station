@@ -7,7 +7,7 @@ import { usePlayOnChange, WinterToggle } from './winter'
 import type { Needed } from './CandidateReview'
 import { IssuerCaptureDetails, IssuerMonitor, type IssuerCapture } from './IssuerMonitor'
 import { CandidateReview } from './CandidateReview'
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { PERSONAS, type Persona } from './api'
 import { evaluate, type LineSpec } from './switcher'
 import { Receipt as FullReceipt } from './switcher/Receipt'
@@ -307,16 +307,24 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
     finally { setBusy(false) }
   }
 
+  const reviewRequestVersion = useRef(0)
   const openReview = useCallback(async (id: string) => {
+    const requestVersion = ++reviewRequestVersion.current
     setCostContext(null)
     setState('Loading revisions…')
     try {
       const response = await reviewRequest<{ revisions: Revision[] }>('/api/reviews/' + id)
+      if (requestVersion !== reviewRequestVersion.current) return
+      if (!response.revisions.length) throw new Error('This saved audit is unavailable in this workspace. Select an audit from the review queue.')
       setSelectedRevision(0)
       setComparisonRevision(null)
       setRevisions(response.revisions)
       setState('')
     } catch (error) {
+      if (requestVersion !== reviewRequestVersion.current) return
+      setRevisions([])
+      setSelectedRevision(0)
+      setComparisonRevision(null)
       setState(error instanceof Error ? error.message : 'Could not load revisions.')
     }
   }, [])
@@ -340,6 +348,7 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
   }
 
   async function runAudit(origin: string, target: string, profile: string) {
+    const requestVersion = ++reviewRequestVersion.current
     setState('Checking the Relate graph…')
     try {
       const response = await reviewRequest<{ revisions: Revision[] }>('/api/reviews', {
@@ -347,13 +356,15 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ origin, target, persona: profile }),
       })
+      void refresh()
+      if (requestVersion !== reviewRequestVersion.current) return
       setSelectedRevision(0)
+      setComparisonRevision(null)
       setRevisions(response.revisions)
       setState('')
-      void refresh()
       return response.revisions[0]
     } catch (error) {
-      setState(error instanceof Error ? error.message : 'The audit failed.')
+      if (requestVersion === reviewRequestVersion.current) setState(error instanceof Error ? error.message : 'The audit failed.')
     }
   }
   const [costContext, setCostContext] = useState<{id: string; maximum: number; weight: number | null} | null>(null)
