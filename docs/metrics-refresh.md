@@ -28,6 +28,18 @@ python graph/agent.py "How did BUIDL AUM and APY change?" --offline
 The reply identifies the two dates and their sources. It reports AUM deltas in
 USD and APY deltas in percentage points.
 
+To retain a question and its verified evidence across graph rebuilds, choose a
+private ledger path outside the checkout and run:
+
+```sh
+python graph/answer_memory.py /tmp/token-station-answers.rl "How did BUIDL AUM and APY change?"
+python graph/answer_memory.py /tmp/token-station-answers.rl
+```
+
+The second command reruns the saved offline tool and returns the original and
+current evidence with a freshness status. Questions are saved only when the
+ledger command is used. The ledger is a separate local Relate file.
+
 Run `python graph/eval.py` before publishing a rebuilt store. The December 9
 and December 10 snapshots verify real temporal comparisons. The offline
 evaluation reads the latest sourced value available for each metric.

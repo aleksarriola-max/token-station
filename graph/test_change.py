@@ -2,10 +2,14 @@
 from decimal import Decimal
 import json
 from pathlib import Path
+from shutil import copyfile
+from tempfile import TemporaryDirectory
 import unittest
 
+import relate
 import queries
 from agent import answer
+from answer_memory import recheck, remember
 
 
 class ChangeTest(unittest.TestCase):
@@ -48,6 +52,30 @@ class ChangeTest(unittest.TestCase):
             response = answer("How did BENJI AUM change?", offline=True)
         self.assertTrue(response["abstained"])
         self.assertIn("Fewer than two sourced observation dates", response["answer"])
+
+    def test_saved_market_answer_rechecks_without_overwriting_history(self):
+        with TemporaryDirectory() as directory:
+            source = Path(directory) / "snapshot.rl"
+            copyfile(queries.DB_PATH, source)
+            graph = relate.Database(str(source))
+            ledger = relate.Database(str(Path(directory) / "answers.rl"))
+            try:
+                question = "How did BUIDL AUM and APY change?"
+                saved = remember(graph, ledger, question)
+                self.assertEqual(remember(graph, ledger, question)["id"], saved["id"])
+                self.assertEqual([item["status"] for item in recheck(graph, ledger)], ["fresh"])
+                graph.execute("""
+                    MATCH (:Fund {id:'buidl'})-[:HAS_METRIC]->(m:Metric {name:'aum_usd'})
+                    SET m.value=m.value+1
+                    """)
+                result, = recheck(graph, ledger)
+                self.assertEqual(result["status"], "stale")
+                self.assertEqual(result["previous"]["evidence"], saved["evidence"])
+                self.assertNotEqual(result["current"]["evidence"], saved["evidence"])
+                self.assertTrue(ledger.execute("MATCH (:Answer)-[:USED]->(s:Source) RETURN s.date AS date").data)
+            finally:
+                ledger.close()
+                graph.close()
 
 
 if __name__ == "__main__":
