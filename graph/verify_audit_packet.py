@@ -35,6 +35,25 @@ def verify(packet):
                    and trigger["as_of"] == alert["date"] and trigger["positions"].get(audit["origin"]) == weight
                    for trigger in triggers):
             raise ValueError("Alert does not match a recorded publication and its weight.")
+    findings = {finding["id"]: finding for finding in payload.get("provider_findings", [])}
+    if len(findings) != len(payload.get("provider_findings", [])):
+        raise ValueError("Duplicate provider finding.")
+    for revision in revisions:
+        for auditor in revision["result"].get("reviewed_auditors", []):
+            finding = findings.get(auditor["finding"])
+            if not finding or finding["status"] not in ("approved", "withdrawn"):
+                raise ValueError("Auditor disclosure lacks a recorded approval.")
+            if not all(finding.get(field) for field in ("approved_by", "approved_at", "approval_reason")):
+                raise ValueError("Auditor approval is missing its decision record.")
+            evidence = finding["evidence"]["current"]["evidence"]
+            if (auditor["fund"], auditor["name"], auditor["date"], auditor["source"]) != (
+                    evidence["fund"], evidence["value"], evidence["as_of"], evidence["url"]):
+                raise ValueError("Auditor disclosure differs from the approved source.")
+            if finding["status"] == "withdrawn":
+                if not all(finding.get(field) for field in ("withdrawn_by", "withdrawn_at", "withdrawal_reason")):
+                    raise ValueError("Auditor withdrawal is missing its decision record.")
+                if revision["sequence"] == revisions[0]["sequence"]:
+                    raise ValueError("The latest revision still uses withdrawn auditor evidence.")
     return {
         "pair": [audit["origin"], audit["target"]],
         "revision": revisions[0]["sequence"],
