@@ -638,16 +638,20 @@ def approve_regulatory_schedule(conn, filing, reviewer, reason, checked, replace
     elif replaces:
         raise ValueError("There is no active approved filing to replace for this cutoff.")
     now = datetime.now(UTC).isoformat()
-    read(conn, """
-        MATCH (f:Fund {id:'benji'})
-        CREATE (f)-[:HAS_REVIEWED_SCHEDULE]->(:ReviewedRegulatorySchedule {
-            id:$id, asOf:$date, evidence:$evidence, approvedBy:$reviewer, rationale:$reason, approvedAt:$at})
-        """, id=key, date=cutoff, evidence=canonical(filing), reviewer=reviewer.strip(),
-         reason=reason.strip(), at=now)
+    values = dict(id=key, date=cutoff, evidence=canonical(filing), reviewer=reviewer.strip(),
+                  reason=reason.strip(), at=now)
     if active:
         read(conn, """
-            MATCH (p:ReviewedRegulatorySchedule {id:$id}), (previous:ReviewedRegulatorySchedule {id:$prior})
+            MATCH (f:Fund {id:'benji'})-[:HAS_REVIEWED_SCHEDULE]->(previous:ReviewedRegulatorySchedule {id:$prior})
+            CREATE (f)-[:HAS_REVIEWED_SCHEDULE]->(p:ReviewedRegulatorySchedule {
+                id:$id, asOf:$date, evidence:$evidence, approvedBy:$reviewer, rationale:$reason, approvedAt:$at})
             SET previous.supersededAt=$at
             CREATE (p)-[:SUPERSEDES_SCHEDULE]->(previous)
-            """, id=key, prior=active[0]["id"], at=now)
+            """, prior=active[0]["id"], **values)
+    else:
+        read(conn, """
+            MATCH (f:Fund {id:'benji'})
+            CREATE (f)-[:HAS_REVIEWED_SCHEDULE]->(:ReviewedRegulatorySchedule {
+                id:$id, asOf:$date, evidence:$evidence, approvedBy:$reviewer, rationale:$reason, approvedAt:$at})
+            """, **values)
     return {"revised": revise_provider_audits(conn, "benji"), "replayed": False}
