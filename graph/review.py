@@ -66,6 +66,14 @@ def calculate(conn, origin, target, persona):
         ORDER BY fund, underlying, date
         """, watch=watch)
     result["portfolio_positions"] = positions
+    auditors = read(conn, """
+        MATCH (f:Fund)-[r:AUDITED_BY]->(a:Auditor)
+        WHERE f.id IN $watch AND r.finding IS NOT NULL
+        RETURN f.id AS fund, a.name AS name, r.asOf AS date, r.source AS source, r.finding AS finding
+        ORDER BY fund, date, name, finding
+        """, watch=watch)
+    if auditors:
+        result["reviewed_auditors"] = auditors
     # Stable ordering prevents changes in physical graph row order from creating revisions.
     for key in ("terms", "minimums", "redemption", "tax_rules"):
         result[key].sort(key=canonical)
@@ -491,7 +499,8 @@ def sync_provider_findings(conn, documents):
 def provider_findings(conn):
     rows = read(conn, """
         MATCH (f:Fund)-[:HAS_PROVIDER_FINDING]->(n:ProviderDocumentFinding)
-        RETURN f.id AS fund, n.id AS id, n.status AS status, n.reason AS reason, n.reviewedAt AS reviewed_at, n.evidence AS evidence
+        RETURN f.id AS fund, n.id AS id, n.status AS status, n.reason AS reason, n.reviewedAt AS reviewed_at, n.evidence AS evidence,
+               n.approvedBy AS approved_by, n.approvedAt AS approved_at, n.approvalReason AS approval_reason
         ORDER BY fund, id
         """)
     return [{**row, "evidence": json.loads(row["evidence"])} for row in rows]
@@ -508,3 +517,49 @@ def acknowledge_provider_finding(conn, key, reason):
     if not rows:
         raise ValueError("Only pending provider findings can be reviewed.")
     return provider_findings(conn)
+
+
+def approve_provider_finding(conn, key, reviewer, reason):
+    """Promote a reviewed auditor disclosure as a dated relationship."""
+    if not all(isinstance(value, str) and 0 < len(value.strip()) <= limit
+               for value, limit in ((reviewer, 120), (reason, 500))):
+        raise ValueError("Enter an approver name and approval rationale.")
+    rows = read(conn, """
+        MATCH (f:Fund)-[:HAS_PROVIDER_FINDING]->(n:ProviderDocumentFinding {id:$id})
+        RETURN f.id AS fund, n.status AS status, n.evidence AS evidence
+        """, id=key)
+    if not rows or rows[0]["status"] not in ("reviewed", "approved"):
+        raise ValueError("Review the original document before approving the finding.")
+    row = rows[0]
+    if row["status"] == "approved":
+        return {"findings": provider_findings(conn), "revised": [], "replayed": True}
+    evidence = json.loads(row["evidence"])["current"]["evidence"]
+    name, cutoff, source = (evidence[field] for field in ("value", "as_of", "url"))
+    if not name.strip() or date.fromisoformat(cutoff).isoformat() != cutoff:
+        raise ValueError("A named auditor and dated disclosure are required.")
+    conflicts = read(conn, """
+        MATCH (:Fund {id:$fund})-[r:AUDITED_BY]->(a:Auditor)
+        WHERE r.status='confirmed' AND r.asOf=$cutoff AND a.name <> $name
+        RETURN a.name AS name
+        """, fund=row["fund"], cutoff=cutoff, name=name)
+    if conflicts:
+        raise ValueError("Conflicting auditor evidence at this cutoff must be resolved first.")
+    read(conn, """
+        MATCH (f:Fund {id:$fund})-[:HAS_PROVIDER_FINDING]->(n:ProviderDocumentFinding {id:$id})
+        MERGE (a:Auditor {name:$name})
+        MERGE (f)-[r:AUDITED_BY {finding:$id}]->(a)
+        SET r.asOf=$cutoff, r.source=$source, r.status='confirmed',
+            n.status='approved', n.approvedBy=$reviewer, n.approvalReason=$reason, n.approvedAt=$now
+        """, fund=row["fund"], id=key, name=name, cutoff=cutoff, source=source, reviewer=reviewer.strip(),
+         reason=reason.strip(), now=datetime.now(UTC).isoformat())
+    audits = read(conn, """
+        MATCH (a:SwitchAudit)-[:HAS_REVISION]->(r:AuditRevision)-[:WATCHES_PORTFOLIO]->(:Fund {id:$fund})
+        WHERE a.head=r.id
+        RETURN DISTINCT a.origin AS origin, a.target AS target, a.persona AS persona
+        """, fund=row["fund"])
+    revised = []
+    for audit in audits:
+        audit_key, changed = record(conn, audit["origin"], audit["target"], audit["persona"])
+        if changed:
+            revised.append(audit_key)
+    return {"findings": provider_findings(conn), "revised": revised, "replayed": False}

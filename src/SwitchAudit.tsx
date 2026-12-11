@@ -31,6 +31,7 @@ type Audit = {
   terms: Term[]
   lookthrough: ProviderScenario[]
   tax_rules?: CuratedRow[]
+  reviewed_auditors?: {fund: string; name: string; date: string; source: string; finding: string}[]
   portfolio_positions: { fund: string; underlying: string; date: string; source: string; weight_bps: number }[]
 }
 
@@ -355,7 +356,7 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
       {issuerExample ? <button disabled={busy || !saved.length} onClick={() => void detectExample()}>Detect December 9 issuer publication</button>
         : <button disabled={busy || !saved.length} onClick={() => void historical(true)}>Apply December 9 OUSG publication</button>}
       <a href="/#/switch">Return to personal audits</a></div>
-    </section> : <div className="audit-bar"><IssuerMonitor /><a href="?example=ousg#/switch">Try the historical OUSG change</a></div>}
+    </section> : <div className="audit-bar"><IssuerMonitor onAuditChange={() => void refresh()} /><a href="?example=ousg#/switch">Try the historical OUSG change</a></div>}
     <p role="status" className="audit-status">{state}</p>
     <section className="audit-queue"><h2>Review queue</h2>
       <p className="cr-muted">Checks Token Station’s reviewed portfolio publications when you open your personal audits.</p>
@@ -417,6 +418,12 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
           {revision.trigger.coverage === 'partial' && ' · Partial coverage'}</p>}
         {revision.sequence === newest && revision.sequence > 1 && (reviewed[revision.id.split(':')[0]] ?? 1) < revision.sequence &&
           <button type="button" onClick={markReviewed}>Mark update reviewed</button>}
+        {audit.reviewed_auditors?.length ? <section>
+          <h3>Reviewed auditor disclosures</h3>
+          <ul>{audit.reviewed_auditors.map(row => <li key={row.finding}>
+            {row.fund.toUpperCase()} · {row.name} · <a href={row.source}>{row.date}</a>
+          </li>)}</ul>
+        </section> : null}
         {previous && <><h3>Portfolio evidence changes</h3><PortfolioChanges before={previous.result} after={audit} /></>}
       </section>
       <section><h2>Destination access · {audit.access.status}</h2>

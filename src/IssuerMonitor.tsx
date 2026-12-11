@@ -16,18 +16,19 @@ type Feed = { observed: { publication: Portfolio; checked_at: string }; candidat
   status: string; last_success?: string; window_size?: number; checked_in_window?: number; documents?: Record<string, {as_of: string; accession: string; url: string}>
 }; attempts?: {at: string; status: string; cutoff: string | null}[] }
 
-export function IssuerMonitor() {
+export function IssuerMonitor({ onAuditChange }: { onAuditChange?: () => void }) {
   const [feed, setFeed] = useState<Feed>()
   const [error, setError] = useState('')
   const [findings, setFindings] = useState<Finding[]>()
   const [findingError, setFindingError] = useState('')
-  async function runFindingRequest(action: 'sync' | 'review', args: Record<string, string> = {}) {
+  async function runFindingRequest(action: 'sync' | 'review' | 'approve', args: Record<string, string> = {}) {
     setFindingError('')
     try {
       const result = await reviewRequest<{findings: Finding[]}>('/api/provider-findings/' + action, {
         method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(args),
       })
       setFindings(result.findings)
+      if (action === 'approve') onAuditChange?.()
     } catch (error) { setFindingError(String(error)) }
   }
   useEffect(() => {
@@ -107,6 +108,16 @@ export function IssuerMonitor() {
         }}>
           <label>Review note<input name="reason" required maxLength={500} /></label>
           <button>Mark finding reviewed</button>
+        </form>}
+        {finding.status === 'reviewed' && <form onSubmit={event => {
+          event.preventDefault()
+          const fields = new FormData(event.currentTarget)
+          void runFindingRequest('approve', {id: finding.id, reviewer: String(fields.get('reviewer') ?? ''),
+            reason: String(fields.get('approvalReason') ?? '')})
+        }}>
+          <label>Approver<input name="reviewer" required maxLength={120} /></label>
+          <label>Approval rationale<input name="approvalReason" required maxLength={500} /></label>
+          <button>Approve dated auditor evidence</button>
         </form>}
       </div>)}
     </section>}

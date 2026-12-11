@@ -85,3 +85,34 @@ class ProviderMonitorTest(unittest.TestCase):
         self.assertEqual(finding["status"], "pending")
         self.assertIsNone(finding["evidence"]["previous"])
         self.assertEqual(finding["evidence"]["changed"], ["audit_evidence_gap"])
+
+    def test_promotion_requires_review_and_revises_only_related_audits(self):
+        from test_review import ReviewTest
+        from review import (acknowledge_provider_finding, approve_provider_finding, history,
+                            provider_findings, record, sync_provider_findings, transaction)
+        case = ReviewTest()
+        self.addCleanup(case.doCleanups)
+        case.setUp()
+        conn = case.conn
+        docs = {"benji": {"verified": {"sha256": "fixture-report", "checked_at": "2026-12-11",
+                "evidence": {"fund": "benji", "role": "auditor", "url": REPORTS["benji"],
+                             "value": "Fixture auditor", "as_of": "2026-03-31"}}}}
+        with transaction(conn):
+            related, _ = record(conn, "benji", "ustb", "us_qualified_purchaser")
+            sync_provider_findings(conn, docs)
+        finding, = provider_findings(conn)
+        with self.assertRaisesRegex(ValueError, "Review the original"):
+            with transaction(conn):
+                approve_provider_finding(conn, finding["id"], "QA", "Fixture approval")
+        with transaction(conn):
+            acknowledge_provider_finding(conn, finding["id"], "Checked fixture")
+            approved = approve_provider_finding(conn, finding["id"], "QA", "Fixture approval")
+        self.assertIn(related, approved["revised"])
+        self.assertNotIn(case.unrelated, approved["revised"])
+        before, after = reversed(history(conn, related))
+        self.assertNotIn("reviewed_auditors", before["result"])
+        self.assertEqual(after["result"]["reviewed_auditors"][0]["name"], "Fixture auditor")
+        with transaction(conn):
+            replay = approve_provider_finding(conn, finding["id"], "QA", "Retry")
+        self.assertTrue(replay["replayed"])
+        self.assertEqual(replay["revised"], [])
