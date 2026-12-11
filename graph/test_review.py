@@ -73,12 +73,18 @@ class ReviewTest(unittest.TestCase):
             set_limit(self.conn, self.related, 3200)
             sync_publications(self.conn, curated_publications())
         baseline = list_audits(self.conn)
-        update(feed, candidate, "scan")
+        detection = {"source": candidate["source"], "body_sha256": "a" * 64, "body_bytes": 100,
+                     "locator": "Portfolio Overview"}
+        update(feed, candidate, "scan", capture=detection)
+        self.assertEqual(feed["candidates"][0]["detection_capture"]["captured_at"], "scan")
         with transaction(self.conn):
             pending = sync_publications(self.conn, curated_publications() + feed["approved"])
         self.assertEqual(pending["changes"], [])
         self.assertEqual(pending["audits"], baseline)
-        update(feed, candidate, "private test approval", "approve", fingerprint(candidate), "QA", "Test feed synchronization")
+        update(feed, candidate, "private test approval", "approve", fingerprint(candidate), "QA", "Test feed synchronization",
+               capture={**detection, "body_sha256": "b" * 64})
+        self.assertEqual(feed["candidates"][0]["decision_capture"]["body_sha256"], "b" * 64)
+        self.assertEqual(feed["candidates"][0]["id"], fingerprint(candidate))
         with transaction(self.conn):
             approved = sync_publications(self.conn, curated_publications() + feed["approved"])
             repeated = sync_publications(self.conn, curated_publications() + feed["approved"])

@@ -11,6 +11,7 @@ import re
 from urllib.request import Request, urlopen
 
 SOURCE = "https://ondo.finance/ousg"
+MAX_SOURCE_BYTES = 6_000_000
 ROOT = Path(__file__).resolve().parents[1]
 NAMES = {"BlackRock USD Institutional Digital Liquidity Fund BUIDL": "buidl",
          "Franklin OnChain U.S. Government Money Fund BENJI": "benji"}
@@ -70,7 +71,15 @@ def observe():
     with urlopen(Request(SOURCE, headers={"User-Agent":"TokenStation/1.0 (portfolio monitor)"}), timeout=30) as r:
         if r.geturl().rstrip("/") != SOURCE:
             raise ValueError("Unexpected issuer URL")
-        return extract(r.read(6_000_000).decode())
+        body = r.read(MAX_SOURCE_BYTES + 1)
+        if len(body) > MAX_SOURCE_BYTES:
+            raise ValueError("Issuer response exceeds the capture limit")
+        return extract(body.decode()), {
+            "source": r.geturl(),
+            "body_sha256": hashlib.sha256(body).hexdigest(),
+            "body_bytes": len(body),
+            "locator": "Portfolio Overview",
+        }
 
 
 def baseline():
@@ -81,15 +90,19 @@ def baseline():
             "positions":{r["underlying"]:r["weight_bps"] for r in latest}}
 
 
-def update(state, pub, now, action="scan", candidate="", reviewer="", reason=""):
+def update(state, pub, now, action="scan", candidate="", reviewer="", reason="", *, capture=None):
     current = state["approved"][-1] if state["approved"] else baseline()
     identity = fingerprint(pub)
     state["observed"] = {"publication":pub, "checked_at":now, "id":identity}
+    if capture:
+        state["observed"]["capture"] = {**capture, "captured_at": now}
     found = next((item for item in state["candidates"] if item["id"] == identity), None)
     if pub["as_of"] < current["as_of"]:
         raise ValueError("Issuer cutoff predates the approved portfolio")
     if (pub["as_of"], pub["positions"]) != (current["as_of"], current["positions"]) and not found:
         found = {"id":identity, "publication":pub,"prior":current,"status":"pending","detected_at":now}
+        if capture:
+            found["detection_capture"] = state["observed"]["capture"]
         state["candidates"].append(found)
     for item in state["candidates"]:
         if item["status"] == "pending" and item["id"] != identity:
@@ -99,6 +112,8 @@ def update(state, pub, now, action="scan", candidate="", reviewer="", reason="")
     if action not in ("approve", "reject") or not found or found["status"] != "pending" or candidate != identity or not reviewer or not reason.strip():
         raise ValueError("Decision requires a current pending fingerprint, reviewer and rationale")
     found.update(status="approved" if action == "approve" else "rejected", reviewer=reviewer, reason=reason, decided_at=now)
+    if capture:
+        found["decision_capture"] = state["observed"]["capture"]
     if action == "approve":
         event = dict(pub)
         if current["as_of"] == pub["as_of"]:
@@ -120,14 +135,14 @@ if __name__ == "__main__":
     now = datetime.now(timezone.utc).isoformat()
     action = os.getenv("DECISION") or "scan"
     try:
-        pub = observe()
+        pub, capture = observe()
     except Exception as exc:
         record_attempt(state, now, "source_failed")
         args.file.write_text(json.dumps(state, indent=2)+"\n")
         raise SystemExit("Issuer source check failed: " + type(exc).__name__) from exc
     previous_pending = {item["id"] for item in state["candidates"] if item["status"] == "pending"}
     update(state, pub, now, action,
-           os.getenv("CANDIDATE",""), os.getenv("GITHUB_ACTOR",""), os.getenv("RATIONALE",""))
+           os.getenv("CANDIDATE",""), os.getenv("GITHUB_ACTOR",""), os.getenv("RATIONALE",""), capture=capture)
     pending_ids = {item["id"] for item in state["candidates"] if item["status"] == "pending"}
     status = "new_pending" if pending_ids - previous_pending else "pending_review" if pending_ids else "no_change"
     record_attempt(state, now, status if action == "scan" else action, pub["as_of"])
