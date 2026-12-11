@@ -25,11 +25,27 @@ class Rows(list):
 
 
 class Connection:
+    def __init__(self, database=reviewDb):
+        self.database = database
+
     def execute(self, statement, params=None):
-        value = json.loads(reviewDb.execute(statement, json.dumps(params or {})))
+        value = json.loads(self.database.execute(statement, json.dumps(params or {})))
         if value["error"]:
             raise ValueError(value["error"])
         return Rows(Row(r) for r in value["rows"])
+
+
+def restore_workspace(database, backup_json):
+    from review_backup import restore_backup
+
+    try:
+        return {"restored": restore_backup(Connection(database), json.loads(backup_json))}
+    except json.JSONDecodeError:
+        return {"error": "This file is not a valid JSON backup."}
+    except ValueError as error:
+        return {"error": str(error)}
+    except (KeyError, TypeError):
+        return {"error": "This backup does not contain a valid workspace."}
 
 
 def dispatch(method, path, args):

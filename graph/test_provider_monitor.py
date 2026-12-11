@@ -1,7 +1,13 @@
+from functools import partial
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
+from zipfile import ZipFile
 
 from scripts.provider_monitor import REPORTS, scan
-from scripts.ustb_holdings import extract, scan as scan_ustb
+from scripts.ustb_holdings import extract, fetch, scan as scan_ustb
 
 
 class ProviderMonitorTest(unittest.TestCase):
@@ -22,6 +28,31 @@ class ProviderMonitorTest(unittest.TestCase):
         self.assertEqual(state["attempt"]["status"], "unavailable")
         self.assertEqual(state["verified"]["checked_at"], "repeated")
         self.assertEqual(state["verified"]["evidence"]["capture"], {**capture, "captured_at": "repeated"})
+
+        output = Path(self.enterContext(TemporaryDirectory()))
+        first = "2026-12-11T10:00:00Z"
+        with patch("scripts.ustb_holdings.fetch_response", return_value=table.encode()) as download:
+            scan_ustb(state, first, partial(fetch, archive_dir=output, captured_at=first))
+            download.assert_called_once()
+        archived, = output.glob("*.zip")
+        original = state["verified"]
+        with ZipFile(archived) as bundle:
+            manifest = json.loads(bundle.read("observation.json"))
+            self.assertEqual(bundle.read("response.html"), table.encode())
+            self.assertEqual(manifest["capture"], original["evidence"]["capture"])
+            self.assertEqual(manifest["observation"], extract(table))
+        with patch("scripts.ustb_holdings.fetch_response", return_value=b"<p>Issuer layout changed</p>"):
+            scan_ustb(state, "2026-12-11T11:00:00Z", partial(fetch, archive_dir=output))
+        self.assertEqual(state["attempt"]["status"], "unavailable")
+        self.assertEqual(state["verified"], original)
+        self.assertEqual(list(output.glob("*.zip")), [archived])
+        now = "2026-12-11T12:00:00Z"
+        with patch("scripts.ustb_holdings.fetch_response", return_value=(table + "<footer>changed</footer>").encode()):
+            scan_ustb(state, now, partial(fetch, archive_dir=output, captured_at=now))
+        self.assertEqual(state["attempt"]["status"], "unchanged")
+        self.assertIsNone(state["verified"]["evidence"]["buidl_weight_bps"])
+        self.assertEqual(len(list(output.glob("*.zip"))), 2)
+        self.assertNotEqual(state["verified"]["evidence"]["capture"]["body_sha256"], manifest["capture"]["body_sha256"])
 
     def test_partial_outage_and_returning_document_are_independent(self):
         state = {}

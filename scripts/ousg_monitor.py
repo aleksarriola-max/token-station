@@ -67,19 +67,33 @@ def fingerprint(obj):
     return hashlib.sha256(json.dumps(obj, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
-def observe():
+def fetch_response():
     with urlopen(Request(SOURCE, headers={"User-Agent":"TokenStation/1.0 (portfolio monitor)"}), timeout=30) as r:
         if r.geturl().rstrip("/") != SOURCE:
             raise ValueError("Unexpected issuer URL")
         body = r.read(MAX_SOURCE_BYTES + 1)
         if len(body) > MAX_SOURCE_BYTES:
             raise ValueError("Issuer response exceeds the capture limit")
-        return extract(body.decode()), {
-            "source": SOURCE,
-            "body_sha256": hashlib.sha256(body).hexdigest(),
-            "body_bytes": len(body),
-            "locator": "Portfolio Overview",
-        }
+        return body
+
+
+def observe(*, archive_dir=None, captured_at=None):
+    body = fetch_response()
+    observation = extract(body.decode())
+    capture = {
+        "source": SOURCE,
+        "body_sha256": hashlib.sha256(body).hexdigest(),
+        "body_bytes": len(body),
+        "locator": "Portfolio Overview",
+    }
+    if archive_dir is not None:
+        if __package__:
+            from .archive_issuer import write_archive
+        else:
+            from archive_issuer import write_archive
+        capture["captured_at"] = captured_at or datetime.now(timezone.utc).isoformat()
+        write_archive(observation, body, capture, archive_dir)
+    return observation, capture
 
 
 def baseline():
@@ -139,12 +153,13 @@ def record_attempt(state, at, status, cutoff=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("file", type=Path)
+    parser.add_argument("--archive-dir", type=Path)
     args = parser.parse_args()
     state = json.loads(args.file.read_text()) if args.file.exists() else {"schema":1,"candidates":[],"approved":[]}
     now = datetime.now(timezone.utc).isoformat()
     action = os.getenv("DECISION") or "scan"
     try:
-        pub, capture = observe()
+        pub, capture = observe(archive_dir=args.archive_dir, captured_at=now)
     except Exception as exc:
         record_attempt(state, now, "source_failed")
         args.file.write_text(json.dumps(state, indent=2)+"\n")

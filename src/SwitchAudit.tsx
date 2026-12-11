@@ -1,5 +1,6 @@
-import { demoRun, issuerExample, replay, browserReviews, reviewRequest } from './reviewFetch'
+import { recovery, demoRun, issuerExample, replay, browserReviews, reviewRequest } from './reviewFetch'
 import { ControlRoom, EvidenceList, type Evidence } from './ControlRoom'
+import { WorkspaceBackup } from './WorkspaceBackup'
 import { SharedVault } from './SharedVault'
 import { pickAudit } from './controlRoomModel'
 import { usePlayOnChange, WinterToggle } from './winter'
@@ -213,7 +214,7 @@ const seenKey = issuerExample ? 'token-station.issuer-reviewed' : replay ? 'toke
 
 function loadReviewed(): Record<string, number> {
   try {
-    const value = JSON.parse(localStorage.getItem(replay && demoRun ? seenKey + demoRun : seenKey) ?? '{}')
+    const value = JSON.parse(localStorage.getItem(seenKey + (replay ? demoRun : recovery)) ?? '{}')
     return value && typeof value === 'object' && !Array.isArray(value) ? value : {}
   } catch {
     return {}
@@ -351,7 +352,7 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
     const id = latest.id.split(':')[0]
     const next = { ...reviewed, [id]: latest.sequence }
     setReviewed(next)
-    try { localStorage.setItem(replay && demoRun ? seenKey + demoRun : seenKey, JSON.stringify(next)) } catch { /* session state still works */ }
+    try { localStorage.setItem(seenKey + (replay ? demoRun : recovery), JSON.stringify(next)) } catch { /* session state still works */ }
   }
   const selected = pickAudit(saved, activeId)
   const T = audit?.target.toUpperCase() ?? '', O = audit?.origin.toUpperCase() ?? ''
@@ -386,7 +387,7 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
       {issuerExample ? <button disabled={busy || !saved.length} onClick={() => void detectExample()}>Detect December 9 issuer publication</button>
         : <button disabled={busy || !saved.length} onClick={() => void historical(true)}>Apply December 9 OUSG publication</button>}
       <a href="/#/switch">Return to personal audits</a></div>
-    </section> : <div className="audit-bar"><IssuerMonitor onAuditChange={() => void refresh()} /><a href="?example=ousg#/switch">Try the historical OUSG change</a></div>}
+    </section> : <div className="audit-bar"><IssuerMonitor onAuditChange={() => void refresh()} />{browserReviews && <WorkspaceBackup />}<a href="?example=ousg#/switch">Try the historical OUSG change</a></div>}
     <p role="status" className="audit-status">{state}</p>
     <section className="audit-queue"><h2>Review queue</h2>
       <p className="cr-muted">Checks Token Station’s reviewed portfolio publications when you open your personal audits.</p>

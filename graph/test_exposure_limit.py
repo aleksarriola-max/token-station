@@ -144,11 +144,26 @@ class ExposureTest(ReviewTest):
 
     def test_live_monitor_evidence_requires_explicit_save_and_preserves_approved_weights(self):
         from review import audit_packet, compare_destinations, digest, exposure_investigation
+        from hashlib import sha256
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from verify_audit_packet import verify_issuer_response
+
+        from scripts.ustb_holdings import extract
+
+        body = b"""<h3 id="holdings">Holdings</h3><p>As of 12/10/2026</p>
+        <table><tr><th>Security Name</th><th>Base Value/Cost</th><th>Maturity</th>
+        <th>Current Yld</th><th>% of Fund</th></tr>
+        <tr><td>BlackRock BUIDL</td><td>$100</td><td>Dec 24</td><td>4%</td><td>12.50%</td></tr></table>"""
+        observation = extract(body.decode())
+        table_hash = observation["table_sha256"]
+        response = Path(self.enterContext(TemporaryDirectory())) / "source.html"
+        response.write_bytes(body)
 
         monitor = {"verified": {"evidence": {"fund": "ustb", "as_of": "2026-12-10",
                     "source": "https://superstate.com/assets/ustb", "buidl_weight_bps": 1250,
-                    "table_sha256": "a" * 64, "capture": {"source": "https://superstate.com/assets/ustb",
-                    "body_sha256": "b" * 64, "body_bytes": 1000, "locator": "Holdings",
+                    "table_sha256": table_hash, "capture": {"source": "https://superstate.com/assets/ustb",
+                    "body_sha256": sha256(body).hexdigest(), "body_bytes": len(body), "locator": "Holdings",
                     "captured_at": "2026-12-11T00:00:00Z"}}}, "attempt": {"status": "checked"}}
         with transaction(self.conn):
             set_limit(self.conn, self.related, 3200)
@@ -162,7 +177,7 @@ class ExposureTest(ReviewTest):
             monitor["verified"]["evidence"]["capture"]["body_sha256"] = "c" * 64
             refreshed = exposure_investigation(self.conn, self.related, save=True, monitor=monitor)
             observed = next(item for item in refreshed["findings"] if item.get("table_sha256"))
-            self.assertEqual(observed["issuer_capture"]["body_sha256"], "b" * 64)
+            self.assertEqual(observed["issuer_capture"]["body_sha256"], sha256(body).hexdigest())
             self.assertEqual(len(refreshed["revisions"]), 2)
             outage = exposure_investigation(self.conn, self.related, save=True, monitor={"attempt": {"status": "unavailable"}})
         self.assertEqual(outage["status"], "supported")
@@ -172,6 +187,29 @@ class ExposureTest(ReviewTest):
         from verify_audit_packet import verify
         packet = audit_packet(self.conn, self.related)
         verify(packet)
+        reconstructed = verify_issuer_response(packet, response)
+        self.assertEqual(reconstructed["body_sha256"], sha256(body).hexdigest())
+        self.assertEqual(reconstructed["observations"]["ustb"]["buidl_weight_bps"], 1250)
+        from replay_ustb_investigation import rebuild
+        from scripts.archive_issuer import write_archive
+        capture = observed["issuer_capture"]
+        archive = write_archive(observation, body, capture, response.parent)
+        rebuilt = rebuild(archive, "us_qualified_purchaser", 3200)["payload"]["investigation"]
+        self.assertEqual(rebuilt["findings"], packet["payload"]["investigation"]["findings"])
+        self.assertEqual(rebuilt["status"], "supported")
+        response.write_bytes(body.replace(b"12.50%", b"13.50%"))
+        with self.assertRaisesRegex(ValueError, "Response bytes do not match"):
+            verify_issuer_response(packet, response)
+        response.write_bytes(body)
+        investigation = packet["payload"]["investigation"]
+        latest_saved = investigation["revisions"][-1]
+        for findings in (investigation["findings"], latest_saved["result"]["findings"]):
+            next(item for item in findings if item.get("issuer_capture"))["weight"] = 1350
+        latest_saved["sha256"] = digest(latest_saved["result"])
+        packet["sha256"] = digest(packet["payload"])
+        verify(packet)
+        with self.assertRaisesRegex(ValueError, "Extracted holdings differ"):
+            verify_issuer_response(packet, response)
         packet["payload"]["investigation"]["revisions"][0]["result"]["status"] = "supported"
         packet["sha256"] = digest(packet["payload"])
         with self.assertRaisesRegex(ValueError, "Investigation revision sequence or fingerprint"):

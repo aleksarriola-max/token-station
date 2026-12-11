@@ -31,6 +31,44 @@ class ReviewTest(unittest.TestCase):
             self.related = record(self.conn, "buidl", "ousg", PERSONA)[0]
             self.unrelated = record(self.conn, "buidl", "ustb", PERSONA)[0]
 
+    def test_private_backup_recovers_history_and_rolls_back_tampering(self):
+        from review_backup import export_backup, restore_backup
+
+        with transaction(self.conn):
+            read(self.conn, "CREATE (:BrowserSeed {version:1})")
+            set_limit(self.conn, self.related, 3200)
+            apply_on(self.conn, publication("2026-12-09"))
+        original = audit_packet(self.conn, self.related)
+        backup = export_backup(self.conn)
+        with relate.connect(":memory:") as restored:
+            tampered = json.loads(json.dumps(backup))
+            tampered["payload"]["edges"][-1]["b"] = -1
+            with self.assertRaisesRegex(ValueError, "checksum"):
+                with transaction(restored):
+                    restore_backup(restored, tampered)
+            tampered["sha256"] = digest(tampered["payload"])
+            with self.assertRaisesRegex(ValueError, "unknown node"):
+                with transaction(restored):
+                    restore_backup(restored, tampered)
+            self.assertEqual(read(restored, "MATCH (n) RETURN count(n) AS total"), [{"total": 0}])
+            with transaction(restored):
+                self.assertEqual(restore_backup(restored, backup)["audits"], 2)
+            self.assertEqual(audit_packet(restored, self.related), original)
+            with transaction(restored):
+                changed = original["payload"]["revisions"][0]
+                changed["result"]["portfolio_positions"][0]["weight_bps"] = 99
+                read(restored, "MATCH (v:AuditRevision {id:$id}) SET v.result=$result",
+                     id=changed["id"], result=json.dumps(changed["result"]))
+            internally_inconsistent = export_backup(restored)
+            with self.assertRaisesRegex(ValueError, "empty workspace"):
+                with transaction(restored):
+                    restore_backup(restored, backup)
+        with relate.connect(":memory:") as empty:
+            with self.assertRaisesRegex(ValueError, "evidence fingerprints"):
+                with transaction(empty):
+                    restore_backup(empty, internally_inconsistent)
+            self.assertEqual(read(empty, "MATCH (n) RETURN count(n) AS total"), [{"total": 0}])
+
     def test_evidence_fingerprints_detect_changed_observations(self):
         packet = audit_packet(self.conn, self.related)
         revision = packet["payload"]["revisions"][0]

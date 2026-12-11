@@ -20,6 +20,8 @@ INPUTS = (
     "graph/switch_audit.py",
     "graph/verify_audit_packet.py",
     "public/audit-packet-v1.schema.json",
+    "scripts/ousg_monitor.py",
+    "scripts/ustb_holdings.py",
 )
 
 

@@ -2,6 +2,7 @@
 import argparse
 from hashlib import sha256
 import json
+import platform
 from statistics import median, quantiles
 from time import perf_counter
 
@@ -50,14 +51,24 @@ def benchmark(width, repeats):
         return {"engine": relate.__version__, "synthetic": True, "fund_count": len(expected),
                 "result_sha256": fingerprint, "direct_only": 1, "with_lookthrough": len(seen), "measured_runs": repeats,
                 "load_ms": round(load_ms, 2), "median_ms": round(median(timings), 2),
-                "p95_ms": round(quantiles(timings, n=20, method="inclusive")[18], 2)}
+                "p95_ms": round(quantiles(timings, n=20, method="inclusive")[18], 2),
+                "samples_ms": [round(sample, 2) for sample in timings]}
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--width", type=int, default=500)
+    size = parser.add_mutually_exclusive_group()
+    size.add_argument("--width", type=int, default=500)
+    size.add_argument("--widths", type=int, nargs="+", help="Measure several synthetic graph sizes")
     parser.add_argument("--runs", type=int, default=20)
     args = parser.parse_args()
-    if args.width < 1 or args.runs < 2:
+    widths = args.widths or [args.width]
+    if any(width < 1 for width in widths) or args.runs < 2:
         parser.error("width must be positive and runs must be at least two")
-    print(json.dumps(benchmark(args.width, args.runs), indent=2))
+    if args.widths:
+        report = {"engine": relate.__version__, "python": platform.python_version(),
+                  "platform": platform.system(), "architecture": platform.machine(),
+                  "workloads": [{"width": width, **benchmark(width, args.runs)} for width in widths]}
+    else:
+        report = benchmark(args.width, args.runs)
+    print(json.dumps(report, indent=2))

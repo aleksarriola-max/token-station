@@ -8,7 +8,7 @@ for (const name of ['relate.js','relate_bg.wasm','snippets']) {
 for (const name of ['pyodide.mjs','pyodide.asm.mjs','pyodide.asm.wasm','python_stdlib.zip','pyodide-lock.json']) {
   await cp('node_modules/pyodide/' + name, output + '/' + name)
 }
-for (const name of ['queries','review','switch_audit','dependencies','fee_watch','candidates','browser_review']) {
+for (const name of ['queries','review','switch_audit','dependencies','fee_watch','candidates','browser_review','review_backup','verify_audit_packet']) {
   await cp('graph/' + name + '.py', output + '/' + name + '.py')
 }
 

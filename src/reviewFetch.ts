@@ -2,6 +2,7 @@ const local = ['localhost', '127.0.0.1'].includes(location.hostname)
 export const issuerExample = new URLSearchParams(location.search).get("example") === "issuer"
 export const replay = issuerExample || new URLSearchParams(location.search).get("example") === "ousg"
 export const browserReviews = replay || !local || new URLSearchParams(location.search).has('browser-reviews')
+export const recovery = new URLSearchParams(location.search).get('recovery') ?? ''
 export const demoRun = new URLSearchParams(location.search).get('demoRun') ?? ''
 let worker: Worker | undefined
 let nextId = 0
@@ -14,6 +15,8 @@ export async function reviewFetch(path: string, options?: RequestInit): Promise<
     if (replay) {
       workerUrl.searchParams.set('example', issuerExample ? 'issuer' : 'ousg')
       workerUrl.searchParams.set('demoRun', demoRun)
+    } else if (recovery) {
+      workerUrl.searchParams.set('recovery', recovery)
     }
     worker = new Worker(workerUrl, { type: 'module' })
     worker.onmessage = ({data}) => {

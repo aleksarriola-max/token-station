@@ -2,9 +2,11 @@
 import argparse
 from datetime import date
 from decimal import Decimal, InvalidOperation
+from hashlib import sha256
 import json
 from pathlib import Path
 import re
+import sys
 
 from review import audit_id, digest, evidence_fingerprints, validate, validate_issuer_capture
 
@@ -219,6 +221,59 @@ def replay_exposure_events(packet):
             "events": len(events), "crossings": crossing_count}
 
 
+def verify_issuer_response(packet, response):
+    """Match an independently retained response against captures in the audit."""
+    verify(packet)
+    payload = packet["payload"]
+    investigation = payload["investigation"] or {}
+    findings = list(investigation.get("findings", []))
+    for revision in investigation.get("revisions", []):
+        findings.extend(revision["result"]["findings"])
+    entries = [entry for entry in [*payload["revisions"], *findings] if entry.get("issuer_capture")]
+    if not entries:
+        raise ValueError("This audit records no issuer captures.")
+    with response.open("rb") as stream:
+        body = stream.read(8_000_001)
+    if len(body) > 8_000_000:
+        raise ValueError("Issuer response exceeds the supported size.")
+    fingerprint = sha256(body).hexdigest()
+    matches = [entry for entry in entries if entry["issuer_capture"]["body_sha256"] == fingerprint
+               and entry["issuer_capture"]["body_bytes"] == len(body)]
+    if not matches:
+        raise ValueError("Response bytes do not match any recorded issuer capture.")
+
+    # Direct CLI execution puts graph/ on the import path.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    try:
+        from scripts.ousg_monitor import extract as extract_ousg
+        from scripts.ustb_holdings import extract as extract_ustb
+    finally:
+        sys.path.pop(0)
+    html = body.decode("utf-8")
+    observations = {}
+    captures = set()
+    for entry in matches:
+        capture = entry["issuer_capture"]
+        trigger = entry.get("trigger")
+        fund = trigger["fund"] if trigger else entry["fund"]
+        if fund not in observations:
+            observations[fund] = (extract_ousg if fund == "ousg" else extract_ustb)(html)
+        extracted = observations[fund]
+        if trigger:
+            recorded = validate(trigger)
+            if fund != "ousg" or recorded != extracted:
+                raise ValueError("Extracted portfolio differs from the recorded publication.")
+        elif (extracted["as_of"], extracted["source"], extracted["buidl_weight_bps"], extracted["table_sha256"]) != (
+            entry["date"], entry["source"], entry["weight"], entry.get("table_sha256")
+        ):
+            raise ValueError("Extracted holdings differ from the recorded investigation.")
+        captures.add((capture["source"], capture["locator"], capture["captured_at"]))
+    return {"body_sha256": fingerprint, "body_bytes": len(body), "captures": [
+        {"source": source, "locator": locator, "captured_at": timestamp}
+        for source, locator, timestamp in sorted(captures)
+    ], "observations": observations}
+
+
 def explain(packet):
     summary = verify(packet)
     payload = packet["payload"]
@@ -256,10 +311,13 @@ if __name__ == "__main__":
     mode.add_argument("--explain", action="store_true", help="Show decision evidence and missing coverage")
     mode.add_argument("--replay-crossings", action="store_true", help="Recompute recorded exposure crossings")
     mode.add_argument("--replay-exposure-history", action="store_true", help="Replay the recorded limit and exposure events")
+    mode.add_argument("--issuer-response", type=Path, help="Compare a saved issuer response with the recorded captures")
     args = parser.parse_args()
     try:
         packet = json.loads(args.packet.read_text(encoding="utf-8"))
-        if args.explain:
+        if args.issuer_response is not None:
+            result = verify_issuer_response(packet, args.issuer_response)
+        elif args.explain:
             result = explain(packet)
         elif args.replay_exposure_history:
             result = replay_exposure_events(packet)
@@ -268,5 +326,5 @@ if __name__ == "__main__":
         else:
             result = verify(packet)
         print(json.dumps(result, indent=2))
-    except (ValueError, KeyError, TypeError) as error:
+    except (OSError, ValueError, KeyError, TypeError) as error:
         parser.exit(1, f"Invalid audit packet: {error}\n")

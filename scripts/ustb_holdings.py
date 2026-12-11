@@ -1,5 +1,5 @@
 """Read the dated holdings table on the official Superstate USTB page."""
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 from hashlib import sha256
 from html.parser import HTMLParser
@@ -70,7 +70,7 @@ def extract(html):
             "buidl_weight_bps": buidl[0] if buidl else None, "table_sha256": fingerprint}
 
 
-def fetch():
+def fetch_response():
     request = Request(SOURCE, headers={"User-Agent": "TokenStation/1.0 (public holdings monitor)"})
     with urlopen(request, timeout=12) as response:
         if response.geturl().rstrip("/") != SOURCE:
@@ -78,9 +78,20 @@ def fetch():
         data = response.read(8_000_001)
     if len(data) > 8_000_000:
         raise ValueError("USTB response exceeds the supported size.")
+    return data
+
+
+def fetch(*, archive_dir=None, captured_at=None):
+    data = fetch_response()
     evidence = extract(data.decode())
     evidence["capture"] = {"source": SOURCE, "locator": "Holdings",
                            "body_sha256": sha256(data).hexdigest(), "body_bytes": len(data)}
+    if archive_dir is not None:
+        from .archive_issuer import write_archive
+
+        capture = evidence["capture"]
+        capture["captured_at"] = captured_at or datetime.now(UTC).isoformat()
+        write_archive({key: value for key, value in evidence.items() if key != "capture"}, data, capture, archive_dir)
     return evidence
 
 

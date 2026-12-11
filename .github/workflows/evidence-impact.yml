@@ -48,11 +48,14 @@ jobs:
           mkdir -p validation
           python graph/benchmark_evidence.py --rounds 5 --distractors 1000 --report validation/evidence.json
       - name: Verify look-through traversal at scale
-        run: python graph/benchmark_dependencies.py --width 2500 --runs 5 > validation/dependencies.json
+        run: |
+          python graph/benchmark_dependencies.py --widths 500 2500 5000 --runs 5 > validation/dependencies-scaling.json
+          python -c 'import json; from pathlib import Path; report = json.loads(Path("validation/dependencies-scaling.json").read_text()); print(json.dumps(report["workloads"][1]))' > validation/dependencies.json
       - name: Compare native and WASM custody results
         run: |
           node scripts/benchmark-wasm.mjs 2500 5 > validation/dependencies-wasm.json
-          python -c 'import json; from pathlib import Path; native, wasm = [json.loads(Path(name).read_text()) for name in ("validation/dependencies.json", "validation/dependencies-wasm.json")]; assert native["result_sha256"] == wasm["result_sha256"], "Native and WASM custody results differ"'
+          node scripts/benchmark-wasm.mjs 5000 5 > validation/dependencies-wasm-large.json
+          python -c 'import json; from pathlib import Path; read = lambda name: json.loads(Path("validation", name).read_text()); native = {row["fund_count"]: row["result_sha256"] for row in read("dependencies-scaling.json")["workloads"]}; assert all(native[row["fund_count"]] == row["result_sha256"] for row in (read("dependencies-wasm.json"), read("dependencies-wasm-large.json"))), "Native and WASM custody results differ"'
       - uses: actions/upload-artifact@v4
         with:
           name: relate-validation-${{ github.sha }}

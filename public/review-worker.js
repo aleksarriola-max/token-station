@@ -17,13 +17,16 @@ function identifier(value) {
 }
 const example = new URL(self.location.href).searchParams.get('example')
 const replay = ['ousg', 'issuer'].includes(example)
+const recovery = new URL(self.location.href).searchParams.get('recovery') ?? ''
 const run = new URL(self.location.href).searchParams.get('demoRun') ?? ''
 async function boot() {
   const [, python] = await Promise.all([init(), loadPyodide({indexURL:'/review-runtime/'})])
   const workspace = example === 'issuer' ? 'token-station-issuer-example-v1' : replay ? 'token-station-ousg-example-v1' : 'token-station-audits-v1'
   const suffix = replay && /^[a-f0-9-]{36}$/.test(run) ? '-' + run : ''
-  const db = await RelateDb.open('opfs://' + (suffix ? example + '-demo' + suffix : workspace))
+  const recovered = !replay && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(recovery)
+  const db = await RelateDb.open('opfs://' + (recovered ? 'station-recovery-' + recovery : suffix ? example + '-demo' + suffix : workspace))
   if (!execute(db, 'MATCH (m:BrowserSeed) RETURN m.version AS version', {}).length) {
+    if (recovered) throw new Error('This recovered workspace is unavailable. Open your main workspace.')
     const { nodes, edges } = await (await resource(replay ? '/ousg-october.json' : '/review-seed.json')).json()
     db.begin()
     try {
@@ -40,7 +43,7 @@ async function boot() {
   self.reviewDb = db
   self.ousgReplay = replay
   if (replay) python.FS.writeFile("/home/pyodide/positions.json", await (await resource("/review-runtime/positions.json")).text())
-  for (const name of ['queries','review','switch_audit','dependencies','fee_watch','candidates','browser_review']) {
+  for (const name of ['queries','review','switch_audit','dependencies','fee_watch','candidates','browser_review','review_backup','verify_audit_packet']) {
     python.FS.writeFile('/home/pyodide/' + name + '.py', await (await resource('/review-runtime/' + name + '.py')).text())
   }
   python.runPython("import sys, types, json\nsys.modules['relate'] = types.ModuleType('relate')\nfrom browser_review import dispatch")
@@ -52,6 +55,36 @@ self.onmessage = ({data}) => {
   queue = queue.then(async () => {
     try {
       const { db, python } = await ready
+      if (!replay && data.path === '/api/workspace-backup' && data.method === 'GET') {
+        const backup = python.runPython('from review_backup import export_backup\nfrom browser_review import Connection\njson.dumps(export_backup(Connection()))')
+        self.postMessage({id:data.id, result:{backup}})
+        return
+      }
+      if (!replay && data.path === '/api/workspace-restore' && data.method === 'POST') {
+        const backup = data.args.backup
+        if (typeof backup !== 'string' || backup.length > 16_000_000) throw new Error('Choose a JSON backup up to 16 MB.')
+        const workspace = crypto.randomUUID()
+        const target = await RelateDb.open('opfs://station-recovery-' + workspace)
+        try {
+          python.globals.set('restore_db', target)
+          python.globals.set('backup_json', backup)
+          target.begin()
+          try {
+            const { restored, error } = JSON.parse(python.runPython('from browser_review import restore_workspace\njson.dumps(restore_workspace(restore_db, backup_json))'))
+            if (error) throw new Error(error)
+            target.commit()
+            self.postMessage({id:data.id, result:{workspace, ...restored}})
+          } catch (error) {
+            target.rollback()
+            throw error
+          }
+        } finally {
+          python.globals.delete('restore_db')
+          python.globals.delete('backup_json')
+          target.free()
+        }
+        return
+      }
       const write = data.method === 'POST'
       let args = data.args
       let issuerFeedUnavailable = false
