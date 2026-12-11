@@ -367,7 +367,7 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
   ]
   const example = issuerExample ? 'ISSUER APPROVAL EXAMPLE' : replay ? 'HISTORICAL EXAMPLE' : null
   const [deskVersion, setDeskVersion] = useState(0)
-  const desk = <CandidateReview version={candidateVersion + deskVersion} onDecision={() => { setCandidateVersion(value => value + 1); void refresh() }} approved={approved} needed={needed} />
+  const desk = <CandidateReview expanded={issuerExample} version={candidateVersion + deskVersion} onDecision={() => { setCandidateVersion(value => value + 1); void refresh() }} approved={approved} needed={needed} />
   return <div className="audit">
     <header className="audit-head">
       <small className="cr-eyebrow">TOKEN STATION · AUDIT A SWITCH</small>
@@ -382,7 +382,7 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
         url.searchParams.set('demoRun', crypto.randomUUID())
         location.assign(url.href)
       }}>Restart example</button>
-      {issuerExample && <button disabled={busy} onClick={() => void historical(false, true)}>Prepare judge walkthrough</button>}
+      {issuerExample && <button disabled={busy} onClick={() => void historical(false, true)}>Review the OUSG publication</button>}
       <button disabled={busy} onClick={() => void historical(false)}>Open example audits</button>
       {issuerExample ? <button disabled={busy || !saved.length} onClick={() => void detectExample()}>Detect December 9 issuer publication</button>
         : <button disabled={busy || !saved.length} onClick={() => void historical(true)}>Apply December 9 OUSG publication</button>}

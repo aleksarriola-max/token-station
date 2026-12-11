@@ -9,7 +9,7 @@ import { currentAlert, currentWeight, gauge, pct, positionOf, previousWeight, pu
 export type Evidence = { fund: string; value: string | number | null; status: string; source: string; date: string }
 export type ControlAudit = WatchedAudit & { persona: Persona }
 type RevisionLike = { sequence: number; trigger?: { fund: string; as_of: string; source: string } | null; result: { portfolio_positions: Position[] } }
-type Candidate = { id: string; fund: string; as_of: string; source: string; positions: Record<string, number>; prior: { positions: Record<string, number> } | null }
+type Candidate = { id: string; fund: string; as_of: string; source: string; positions: Record<string, number>; baseline_positions?: Record<string, number>; prior: { positions: Record<string, number> } | null }
 
 export function EvidenceList({ rows }: { rows: Evidence[] }) {
   if (!rows.length) return <p className="cr-gap">No evidence on record.</p>
@@ -107,11 +107,18 @@ export function ControlRoom({ item, revisions, onOpen, onEvidenceSubmitted, onPr
         {exportError && <p role="alert">{exportError}</p>}
         {pending.map(c => {
           const next = c.positions[item.origin]
+          const before = (c.baseline_positions ?? c.prior?.positions)?.[item.origin]
+          const limit = item.limitBps
+          const crossesLimit = before != null && next != null && limit != null && before <= limit && next > limit
           return <div key={c.id} className="cr-pending">
             <small className="cr-eyebrow">PENDING · NOT APPLIED</small>
             <p>{publisher(c.source)} · portfolio dated {c.as_of}</p>
-            <p>{next == null ? `${O} weight not reported` : `${O} ${pct(next)} proposed`}</p>
-            <p><a href={c.source}>Candidate source</a> · decide in Publication review below</p>
+            <p>{next == null ? `${O} weight not reported` : <><strong>{O} weight · {before == null ? 'Unreported' : pct(before)} → {pct(next)}</strong> proposed</>}</p>
+            {crossesLimit && <p>Would cross your {pct(limit)} limit if approved.</p>}
+            <p><a href={c.source}>Candidate source</a> · <a href="#desk-title" onClick={event => {
+              event.preventDefault()
+              document.getElementById('desk-title')?.scrollIntoView({block: 'start'})
+            }}>Go to publication review</a></p>
           </div>
         })}
         {latest == null && <button type="button" onClick={() => onOpen(item.id)}>Open this audit</button>}

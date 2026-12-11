@@ -30,7 +30,7 @@ const prefix = (v: unknown) => String(v).split(':').slice(0, 2).join(':')
 const sameRow = (prev: unknown, next: unknown) => prev != null && next != null && prefix(prev) === prefix(next)
 const sameRowAdvanced = (prev: unknown, next: unknown) => sameRow(prev, next) && Number(String(next).split(':')[2]) > Number(String(prev).split(':')[2])
 
-export function CandidateReview({ onDecision, approved, needed = [], version = 0 }: {
+export function CandidateReview({ onDecision, expanded, approved, needed = [], version = 0 }: {
   onDecision: () => void; expanded?: boolean; approved?: Approved | null; needed?: Needed[]; version?: number }) {
   const [items, setItems] = useState<Candidate[]>([])
   const [message, setMessage] = useState('')
@@ -86,7 +86,7 @@ export function CandidateReview({ onDecision, approved, needed = [], version = 0
           <small>PENDING</small>
           <h3>{item.fund.toUpperCase()} issuer observation</h3>
           <p>Portfolio dated {item.as_of} · {item.coverage}. Waiting for reviewer approval.</p>
-          <details><summary>Inspect proposed change</summary>
+          <details open={expanded}><summary>Inspect proposed change</summary>
             <ul>{keys.map(key => <li key={key}>{key.toUpperCase()} weight in {item.fund.toUpperCase()} · {pct(baseline[key])} → {item.positions[key] === undefined ? 'Omitted' : pct(item.positions[key])}</li>)}</ul>
             <p><a href={item.source}>Candidate source</a>{item.prior && ' · replaces an accepted publication for this cutoff'}</p>
             {item.affected_audits && <>
