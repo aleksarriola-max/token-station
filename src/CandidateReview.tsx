@@ -14,7 +14,12 @@ interface Candidate extends Publication {
   prior: Publication | null
 }
 
-export function CandidateReview({ onDecision, expanded = false }: { onDecision: () => void; expanded?: boolean }) {
+export type Approved = { fund: string; date: string; source: string; revision: number }
+export type Needed = { title: string; text: string }
+
+/** The evidence desk: pending issuer publications (with the existing decision flow), the approved one, and gaps. */
+export function CandidateReview({ onDecision, approved, needed = [] }: {
+  onDecision: () => void; expanded?: boolean; approved?: Approved | null; needed?: Needed[] }) {
   const [items, setItems] = useState<Candidate[]>([])
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
@@ -47,25 +52,48 @@ export function CandidateReview({ onDecision, expanded = false }: { onDecision: 
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Decision failed.') }
     finally { setBusy(false) }
   }
-  return <details open={expanded || undefined}><summary>Publication review ({items.length} pending)</summary>
-    <button type="button" onClick={() => void refresh()}>Refresh publications</button>
+  const pct = (bps: number | undefined) => bps === undefined ? 'Unreported' : (bps / 100).toFixed(2) + '%'
+  return <section className="desk" aria-labelledby="desk-title">
+    <small className="cr-eyebrow">PUBLICATION REVIEW</small>
+    <h2 id="desk-title" className="cr-title">The evidence desk</h2>
+    <p className="cr-muted">{items.length} pending · <button type="button" className="linkbtn" onClick={() => void refresh()}>Refresh publications</button></p>
     <p role="status">{message}</p>
-    {items.map(item => <form key={item.id} onSubmit={event => void submit(event, item)}>
-      <h3>{item.fund.toUpperCase()} · {item.as_of}</h3>
-      <p><a href={item.source}>Candidate source</a> · {item.coverage}</p>
-      {item.prior && <p>Publication already accepted for this cutoff · <a href={item.prior.source}>Current source</a></p>}
-      <table><thead><tr><th>Underlying</th><th>Current publication</th><th>Candidate</th></tr></thead>
-        <tbody>{Array.from(new Set([...Object.keys(item.prior?.positions ?? {}), ...Object.keys(item.positions)])).map(key =>
-          <tr key={key}><td>{key.toUpperCase()}</td>
-            <td>{item.prior?.positions[key] === undefined ? 'Unreported' : item.prior.positions[key] / 100 + '%'}</td>
-            <td>{item.positions[key] === undefined ? 'Omitted' : item.positions[key] / 100 + '%'}</td></tr>)}</tbody></table>
-      <details><summary>Submitted source rows</summary><pre>{item.document}</pre></details>
-      <label>Reviewer<input name="reviewer" required /></label>
-      <label>Decision rationale<input name="reason" required /></label>
-      <label>Decision<select name="decision" defaultValue="" required><option value="">Choose a decision</option>
-        <option value="accept">{item.prior ? 'Accept as correction' : 'Accept publication'}</option>
-        <option value="reject">Reject candidate</option></select></label>
-      <button disabled={busy}>Record decision</button>
-    </form>)}
-  </details>
+    <div className="desk-grid">
+      {items.map(item => {
+        const keys = Array.from(new Set([...Object.keys(item.prior?.positions ?? {}), ...Object.keys(item.positions)]))
+        return <article key={item.id} className="paper">
+          <small>PENDING</small>
+          <h3>{item.fund.toUpperCase()} issuer observation</h3>
+          <p>Portfolio dated {item.as_of} · {item.coverage}. Waiting for reviewer approval.</p>
+          <details><summary>Inspect proposed change</summary>
+            <ul>{keys.map(key => <li key={key}>{key.toUpperCase()} weight in {item.fund.toUpperCase()} · {pct(item.prior?.positions[key])} → {item.positions[key] === undefined ? 'Omitted' : pct(item.positions[key])}</li>)}</ul>
+            <p><a href={item.source}>Candidate source</a>{item.prior && ' · replaces an accepted publication for this cutoff'}</p>
+            <details><summary>Submitted source rows</summary><pre>{item.document}</pre></details>
+          </details>
+          <details><summary>Record a decision</summary>
+            <form onSubmit={event => void submit(event, item)}>
+              <label>Reviewer<input name="reviewer" required /></label>
+              <label>Decision rationale<input name="reason" required /></label>
+              <label>Decision<select name="decision" defaultValue="" required><option value="">Choose a decision</option>
+                <option value="accept">{item.prior ? 'Accept as correction' : 'Accept publication'}</option>
+                <option value="reject">Reject candidate</option></select></label>
+              <button disabled={busy}>Record decision</button>
+            </form>
+          </details>
+        </article>
+      })}
+      {approved && <article className="paper">
+        <small>APPROVED</small>
+        <h3>{approved.fund.toUpperCase()} portfolio</h3>
+        <p>{approved.date} · Behind audit revision {approved.revision}.</p>
+        <a href={approved.source}>Open the issuer source</a>
+      </article>}
+      {needed.map(n => <article key={n.title} className="paper need">
+        <small>EVIDENCE NEEDED</small>
+        <h3>{n.title}</h3>
+        <p>{n.text}</p>
+      </article>)}
+      {!items.length && !approved && !needed.length && <p className="cr-muted">Nothing on the desk. Open an audit to see its evidence.</p>}
+    </div>
+  </section>
 }

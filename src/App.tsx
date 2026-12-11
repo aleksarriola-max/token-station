@@ -13,6 +13,7 @@ import { Ride } from './Ride'
 import { Network } from './GraphView'
 import { Anatomy } from './Anatomy'
 import { Board } from './Board'
+import { FollowDollar } from './FollowDollar'
 import { Controls, CopyLink, Page, PersonaNav } from './Shell'
 import { INSTITUTION } from './xray'
 
@@ -71,6 +72,7 @@ function Overview({ persona, extras }: { persona: Persona; extras: Extras }) {
 
   return (
     <>
+      <FollowDollar persona={persona} />
       <Ride persona={persona} extras={extras} embedded />
       <section id="board" className="board-wrap" aria-labelledby="board-title">
       <header>

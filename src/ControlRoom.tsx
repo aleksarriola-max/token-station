@@ -1,0 +1,133 @@
+import { useEffect, useState } from 'react'
+import './station.css'
+import { PERSONAS, type Persona } from './api'
+import { reviewFetch, reviewRequest } from './reviewFetch'
+import { currentAlert, gauge, pct, positionOf, previousWeight, publisher, type Position, type WatchedAudit } from './controlRoom'
+
+export type Evidence = { fund: string; value: string | number | null; status: string; source: string; date: string }
+export type ControlAudit = WatchedAudit & { persona: Persona }
+type RevisionLike = { sequence: number; trigger?: { fund: string; as_of: string; source: string } | null; result: { portfolio_positions: Position[] } }
+type Candidate = { id: string; fund: string; as_of: string; source: string; positions: Record<string, number>; prior: { positions: Record<string, number> } | null }
+
+export function EvidenceList({ rows }: { rows: Evidence[] }) {
+  if (!rows.length) return <p className="cr-gap">No evidence on record.</p>
+  return <ul>{rows.map((row, index) => <li key={index}>
+    {row.fund.toUpperCase()} → {row.value ?? 'Amount unresolved'} · {row.status} · <a href={row.source}>{row.date}</a>
+  </li>)}</ul>
+}
+
+const label = (p: Persona) => PERSONAS.find(x => x.id === p)?.label ?? p
+
+/**
+ * The selected audit in one place: saved limit, previous and current weight, the approved source behind them,
+ * any pending issuer publication, and the destination comparison. Values come from the persisted audit only.
+ */
+export function ControlRoom({ item, revisions, onOpen, example, version = 0 }: {
+  item: ControlAudit; revisions: RevisionLike[]; onOpen: (id: string) => void; example: string | null; version?: number
+}) {
+  const O = item.origin.toUpperCase(), T = item.target.toUpperCase()
+  const latest = revisions[0]
+  const latestPos = positionOf(latest?.result.portfolio_positions, item.target, item.origin)
+  const current = item.weight ?? latestPos?.weight_bps ?? null
+  const previous = previousWeight(item, revisions[1]?.result.portfolio_positions)
+  const alert = currentAlert(item)
+  const g = item.limitBps != null ? gauge(item.limitBps, current, previous) : null
+  const approved = alert ? { source: alert.source, date: alert.date }
+    : latestPos ? { source: latestPos.source, date: latestPos.date }
+    : latest?.trigger ? { source: latest.trigger.source, date: latest.trigger.as_of } : null
+  const revision = latest?.sequence ?? item.revisions
+
+  const [pending, setPending] = useState<Candidate[]>([])
+  useEffect(() => {
+    let live = true
+    reviewFetch('/api/candidates').then(r => r.ok ? r.json() : { candidates: [] })
+      .then((b: { candidates?: Candidate[] }) => { if (live) setPending((b.candidates ?? []).filter(c => c.fund === item.target)) })
+      .catch(() => { if (live) setPending([]) })
+    return () => { live = false }
+  }, [item.target, item.revisions, item.weight, version])
+
+  return <section className="cr" aria-labelledby="cr-title">
+    <small className="cr-eyebrow">CONTROL ROOM{example ? ' · ' + example : ''}</small>
+    <h2 id="cr-title" className="cr-title">{O} → {T}</h2>
+    <p className="cr-muted">{label(item.persona)} · {item.limitBps != null ? `Saved maximum ${O} weight in ${T} portfolio` : `No exposure limit saved for ${O} in ${T}`}</p>
+    <div className="cr-split">
+      <div className="cr-card">
+        {g ? <>
+          <h3>{g.headline}</h3>
+          {g.state === 'unknown'
+            ? <p>The approved evidence does not report {O}'s weight in {T}. A dated {T} portfolio disclosure is needed before this limit can be checked.</p>
+            : <p><strong className="cr-big">{pct(current!)}</strong> {g.deltaText}{previous != null && <span className="cr-muted"> · was {pct(previous)} in the prior approved publication</span>}</p>}
+          <div className="cr-meter" role="img" aria-label={
+            [previous != null && `Previous weight ${pct(previous)}`, `limit ${g.limitLabel.replace(' limit', '')}`, current != null && `current weight ${pct(current)}`].filter(Boolean).join(', ')}>
+            <i className="cr-limit"><span>{g.limitLabel}</span></i>
+            {g.markers.map(m => <i key={m.kind} className={`cr-marker ${m.kind} ${g.state}`} style={{ left: m.left + '%' }}>
+              <span className={m.row ? 'low' : undefined}>{m.kind === 'previous' ? 'was ' : ''}{m.label}</span></i>)}
+          </div>
+        </> : <><h3>Set a limit to watch</h3><p>Open this audit and save a maximum {O} weight to track it against each approved {T} publication.</p></>}
+        {item.origin === 'buidl' && item.limitBps != null && <Destinations key={item.id + ':' + item.limitBps + ':' + item.revisions} item={item} />}
+      </div>
+      <aside className="cr-card cr-aside">
+        <small className="cr-eyebrow">APPROVED PUBLICATION</small>
+        {approved ? <>
+          <h3>{publisher(approved.source)}</h3>
+          <p>Portfolio dated {approved.date}</p>
+          <p><a href={approved.source}>View issuer source</a></p>
+        </> : <p className="cr-gap">No approved portfolio publication reports this position yet.</p>}
+        <p className="cr-muted">Audit revision {revision}</p>
+        {pending.map(c => {
+          const next = c.positions[item.origin]
+          return <div key={c.id} className="cr-pending">
+            <small className="cr-eyebrow">PENDING · NOT APPLIED</small>
+            <p>{publisher(c.source)} · portfolio dated {c.as_of}</p>
+            <p>{next == null ? `${O} weight not reported` : `${O} ${pct(next)} proposed`}</p>
+            <p><a href={c.source}>Candidate source</a> · decide in Publication review below</p>
+          </div>
+        })}
+        {latest == null && <button type="button" onClick={() => onOpen(item.id)}>Open this audit</button>}
+      </aside>
+    </div>
+  </section>
+}
+
+type Destination = { target: string; access: { status: string; evidence: Evidence[] }; minimums: Evidence[]
+  custody: { status: string; shared: string[]; evidence: Evidence[] }; position: { weight: number | null; source: string; date: string } | null }
+type Comparison = { persona: Persona; maximum: number; rows: Destination[] }
+
+/** Loads the Relate comparison when opened. Each row keeps exposure, access and missing evidence visible. */
+function Destinations({ item }: { item: ControlAudit }) {
+  const [data, setData] = useState<Comparison>()
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  async function load() {
+    if (data || busy) return
+    setBusy(true); setError('')
+    try { setData(await reviewRequest<Comparison>('/api/destinations?audit=' + item.id)) }
+    catch (err) { setError(String(err)) } finally { setBusy(false) }
+  }
+  const O = item.origin.toUpperCase()
+  return <details className="cr-compare" onToggle={e => { if ((e.currentTarget as HTMLDetailsElement).open) void load() }}>
+    <summary>Compare destinations with my limit</summary>
+    {busy && <p className="cr-muted">Comparing destinations…</p>}
+    {error && <p role="alert">{error}</p>}
+    {data && <>
+      <p className="cr-muted">{label(data.persona)} · Maximum direct {O} holding: {data.maximum / 100}% of each destination portfolio.</p>
+      <ul className="cr-rows">{data.rows.map(row => {
+        const w = row.position?.weight
+        const over = w != null && w > data.maximum
+        return <li key={row.target}>
+          <strong>{row.target.toUpperCase()}</strong>{row.target === item.target && ' · current destination'}
+          <span className={w == null ? 'cr-gap' : over ? 'cr-over' : 'cr-ok'}>
+            {w == null ? `Needs dated portfolio evidence for ${O} weight` : `${pct(w)} ${O} · ${over ? 'above limit' : 'within limit'}`}
+            {row.position && <> · <a href={row.position.source}>{row.position.date}</a></>}</span>
+          <span className={row.access.status === 'matched' ? 'cr-ok' : 'cr-gap'}>
+            {row.access.status === 'matched' ? 'Documented profile match' : 'Needs issuer eligibility terms for this profile'}</span>
+          <details><summary>Evidence</summary>
+            <h4>Investor eligibility</h4><EvidenceList rows={row.access.evidence} />
+            <h4>Entry minimum</h4><EvidenceList rows={row.minimums} />
+            <h4>Custody</h4><EvidenceList rows={row.custody.evidence} />
+          </details>
+        </li>
+      })}</ul>
+    </>}
+  </details>
+}

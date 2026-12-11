@@ -32,3 +32,14 @@ export async function reviewFetch(path: string, options?: RequestInit): Promise<
   })
   return Response.json(data)
 }
+
+/** JSON request through the review engine (browser worker or server); throws with the service's own message. */
+export async function reviewRequest<T>(path: string, options?: RequestInit): Promise<T> {
+  const response = await reviewFetch(path, options)
+  if (!response.headers.get('content-type')?.includes('application/json')) {
+    throw new Error('The Relate review service is unavailable.')
+  }
+  const payload = await response.json()
+  if (!response.ok) throw new Error(payload.error ?? 'Could not load the review.')
+  return payload
+}
