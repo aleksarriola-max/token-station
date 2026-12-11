@@ -23,8 +23,9 @@ const label = (p: Persona) => PERSONAS.find(x => x.id === p)?.label ?? p
  * The selected audit in one place: saved limit, previous and current weight, the approved source behind them,
  * any pending issuer publication, and the destination comparison. Values come from the persisted audit only.
  */
-export function ControlRoom({ item, revisions, onOpen, onEvidenceSubmitted, example, version = 0 }: {
-  item: ControlAudit; revisions: RevisionLike[]; onOpen: (id: string) => void; onEvidenceSubmitted: () => void; example: string | null; version?: number
+export function ControlRoom({ item, revisions, onOpen, onEvidenceSubmitted, onPriceDestination, example, version = 0 }: {
+  item: ControlAudit; revisions: RevisionLike[]; onOpen: (id: string) => void; onEvidenceSubmitted: () => void
+  onPriceDestination: (target: string, maximum: number, weight: number | null) => Promise<void>; example: string | null; version?: number
 }) {
   const [exportError, setExportError] = useState('')
   async function exportAudit() {
@@ -91,7 +92,7 @@ export function ControlRoom({ item, revisions, onOpen, onEvidenceSubmitted, exam
             <li>The new weight exceeded this audit's saved {pct(alert.maximum)} limit.</li>
           </ol>
         </details>}
-        {item.origin === 'buidl' && item.limitBps != null && <Destinations key={item.id + ':' + item.limitBps + ':' + item.revisions + ':' + version} item={item} onEvidenceSubmitted={onEvidenceSubmitted} />}
+        {item.origin === 'buidl' && item.limitBps != null && <Destinations key={item.id + ':' + item.limitBps + ':' + item.revisions + ':' + version} item={item} onEvidenceSubmitted={onEvidenceSubmitted} onPrice={onPriceDestination} />}
       </div>
       <aside className="cr-card cr-aside">
         <small className="cr-eyebrow">APPROVED PUBLICATION</small>
@@ -123,10 +124,13 @@ type Destination = { target: string; access: { status: string; evidence: Evidenc
 type Comparison = { persona: Persona; maximum: number; rows: Destination[] }
 
 /** Loads the Relate comparison when opened. Each row keeps exposure, access and missing evidence visible. */
-function Destinations({ item, onEvidenceSubmitted }: { item: ControlAudit; onEvidenceSubmitted: () => void }) {
+function Destinations({ item, onEvidenceSubmitted, onPrice }: {
+  item: ControlAudit; onEvidenceSubmitted: () => void; onPrice: (target: string, maximum: number, weight: number | null) => Promise<void>
+}) {
   const [data, setData] = useState<Comparison>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [pricing, setPricing] = useState(false)
   async function load() {
     if (data || busy) return
     setBusy(true); setError('')
@@ -150,6 +154,11 @@ function Destinations({ item, onEvidenceSubmitted }: { item: ControlAudit; onEvi
             {row.position && <> · <a href={row.position.source}>{row.position.date}</a></>}</span>
           <span className={row.access.status === 'matched' ? 'cr-ok' : 'cr-gap'}>
             {row.access.status === 'matched' ? 'Documented profile match' : 'Needs issuer eligibility terms for this profile'}</span>
+          {row.access.status === 'matched' && row.target !== item.target && <button type="button" disabled={pricing}
+            onClick={async () => {
+              setPricing(true)
+              try { await onPrice(row.target, data.maximum, w ?? null) } finally { setPricing(false) }
+            }}>Model costs for {row.target.toUpperCase()}</button>}
           {row.target === 'ustb' && <EvidenceInvestigation auditId={item.id} onEvidenceSubmitted={onEvidenceSubmitted} />}
           <details><summary>Evidence</summary>
             <h4>Investor eligibility</h4><EvidenceList rows={row.access.evidence} />

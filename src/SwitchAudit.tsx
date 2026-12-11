@@ -292,6 +292,7 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
   }
 
   async function openReview(id: string) {
+    setCostContext(null)
     setState('Loading revisions…')
     try {
       const response = await reviewRequest<{ revisions: Revision[] }>('/api/reviews/' + id)
@@ -307,21 +308,28 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
     const get = (key: string) => String(form.get(key) ?? '')
+    setCostContext(null)
+    await runAudit(get('origin'), get('target'), get('persona'))
+  }
+
+  async function runAudit(origin: string, target: string, profile: string) {
     setState('Checking the Relate graph…')
     try {
       const response = await reviewRequest<{ revisions: Revision[] }>('/api/reviews', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ origin: get('origin'), target: get('target'), persona: get('persona') }),
+        body: JSON.stringify({ origin, target, persona: profile }),
       })
       setSelectedRevision(0)
       setRevisions(response.revisions)
       setState('')
       void refresh()
+      return response.revisions[0]
     } catch (error) {
       setState(error instanceof Error ? error.message : 'The audit failed.')
     }
   }
+  const [costContext, setCostContext] = useState<{id: string; maximum: number; weight: number | null} | null>(null)
   const revision = revisions[selectedRevision]
   const activeId = revision?.id.split(':')[0]
   const active = saved.find(item => item.id === activeId)
@@ -400,7 +408,14 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
       </div>
       <button type="submit" disabled={state === 'Checking the Relate graph…'}>Run audit</button>
     </form>}
-    {selected && <ControlRoom item={selected} revisions={selected.id === activeId ? revisions : []} onOpen={id => void openReview(id)} onEvidenceSubmitted={() => setDeskVersion(value => value + 1)} example={example} version={candidateVersion} />}
+    {selected && <ControlRoom item={selected} revisions={selected.id === activeId ? revisions : []} onOpen={id => void openReview(id)} onEvidenceSubmitted={() => setDeskVersion(value => value + 1)} example={example} version={candidateVersion}
+      onPriceDestination={async (target, maximum, weight) => {
+        const next = await runAudit(selected.origin, target, selected.persona)
+        if (next) {
+          setCostContext({id: next.id, maximum, weight})
+          requestAnimationFrame(() => document.getElementById('ticket-title')?.scrollIntoView({block: 'start'}))
+        }
+      }} />}
     {audit && revision && <>
       {active && revision.sequence === newest && active.target === 'ousg' && ['buidl','benji'].includes(active.origin) &&
         <form key={active.id} className="audit-limit" onSubmit={async event => {
@@ -420,7 +435,11 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
       <SharedVault audit={audit} />
     </>}
     {desk}
-    {audit && revision && <Receipt key={revision.id.split(':')[0]} audit={audit} recordedAt={revision.recorded_at} auditId={revision.id.split(':')[0]} latest={revision.sequence === newest} />}
+    {audit && revision && <>
+      {costContext?.id === revision.id && <p className="cr-muted">Comparison at selection · BUIDL limit {costContext.maximum / 100}% · {costContext.weight == null
+        ? 'destination weight unknown' : `${costContext.weight / 100}% reported weight${costContext.weight > costContext.maximum ? ' · above your limit' : ''}`}.</p>}
+      <Receipt key={revision.id.split(':')[0]} audit={audit} recordedAt={revision.recorded_at} auditId={revision.id.split(':')[0]} latest={revision.sequence === newest} />
+    </>}
     {audit && revision && <details className="audit-more"><summary>Audit history, access and redemption evidence</summary>
       <section><h2>Audit history</h2>
         {activeId && newest > revisions[0].sequence && <button onClick={() => void openReview(activeId)}>Open updated audit</button>}
