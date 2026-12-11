@@ -39,7 +39,7 @@
         "benji": 881
       }
     },
-    "checked_at": "2026-12-11T06:01:54.916965+00:00",
+    "checked_at": "2026-12-11T06:03:19.360021+00:00",
     "id": "6aa3323cb4c2298eba006fbf12dea20cd18b7ac4b019795e74764e8287fe8a51"
   },
   "attempts": [
@@ -67,6 +67,11 @@
       "at": "2026-12-11T06:01:54.916965+00:00",
       "status": "pending_review",
       "cutoff": "2026-12-10"
+    },
+    {
+      "at": "2026-12-11T06:03:19.360021+00:00",
+      "status": "pending_review",
+      "cutoff": "2026-12-10"
     }
   ],
   "provider_documents": {
@@ -87,6 +92,10 @@
         {
           "at": "2026-12-11T06:01:59.769108+00:00",
           "status": "unchanged"
+        },
+        {
+          "at": "2026-12-11T06:03:24.080207+00:00",
+          "status": "unchanged"
         }
       ],
       "verified": {
@@ -101,7 +110,7 @@
           "scope": "Financial statements and financial highlights for the fiscal year ended March 31, 2026."
         },
         "sha256": "71cf8259d5f56807ec13108d01a5e008c1eeefde06243809eb42091f86002738",
-        "checked_at": "2026-12-11T06:01:59.769108+00:00"
+        "checked_at": "2026-12-11T06:03:24.080207+00:00"
       }
     },
     "ousg": {
@@ -121,6 +130,10 @@
         {
           "at": "2026-12-11T06:01:59.769108+00:00",
           "status": "unchanged"
+        },
+        {
+          "at": "2026-12-11T06:03:24.080207+00:00",
+          "status": "unchanged"
         }
       ],
       "verified": {
@@ -135,13 +148,13 @@
           "scope": "Auditing firm listed in Ondo Capital Management's Form ADV dated 2026-05-13 for Ondo I LP."
         },
         "sha256": "9bdfa42e96dd67c84bfddc763e445bc93f4061d4d16999900d6daa77a7278813",
-        "checked_at": "2026-12-11T06:01:59.769108+00:00"
+        "checked_at": "2026-12-11T06:03:24.080207+00:00"
       }
     }
   },
   "benji_filing_discovery": {
     "status": "checked",
-    "last_attempt": "2026-12-11T06:01:59.769108+00:00",
+    "last_attempt": "2026-12-11T06:03:24.080207+00:00",
     "failures": [],
     "checked_in_window": 12,
     "examined": {
@@ -165,10 +178,42 @@
         "as_of": "2026-11-30",
         "sha256": "8286d01558e55d1c683e702f4c2d69851df56e5319d7f2546b66c1a8aa6e551d",
         "status": "document_identified",
-        "extraction_version": 2,
+        "extraction_version": 3,
         "reported_accountant": {
           "name": "PricewaterhouseCoopers LLP",
           "locator": "formData/seriesLevelInfo/indpPubAccountant/name"
+        },
+        "portfolio_schedule": {
+          "rows": 113,
+          "incomplete_rows": 0,
+          "value_field": "includingValueOfAnySponsorSupport",
+          "categories": [
+            {
+              "name": "U.S. Government Agency Debt (if categorized as coupon-paying notes)",
+              "rows": 63,
+              "reported_value_usd": "413185095.13"
+            },
+            {
+              "name": "U.S. Government Agency Debt (if categorized as no-coupon discount notes)",
+              "rows": 3,
+              "reported_value_usd": "20167392.12"
+            },
+            {
+              "name": "U.S. Government Agency Repurchase Agreement, collateralized only by U.S. Government Agency securities, U.S. Treasuries, and cash",
+              "rows": 2,
+              "reported_value_usd": "200000000.00"
+            },
+            {
+              "name": "U.S. Treasury Debt",
+              "rows": 42,
+              "reported_value_usd": "499917825.32"
+            },
+            {
+              "name": "U.S. Treasury Repurchase Agreement, if collateralized only by U.S. Treasuries (including Strips) and cash",
+              "rows": 3,
+              "reported_value_usd": "250000000.00"
+            }
+          ]
         },
         "accession": "0002071691-26-029333",
         "url": "https://www.sec.gov/Archives/edgar/data/1786958/000207169126029333/0002071691-26-029333-index.htm"
@@ -179,10 +224,42 @@
         "as_of": "2026-10-31",
         "sha256": "04ee3848c6b56270a4efe60b1045e02bd62663216a70e69cccf7880e906b025e",
         "status": "document_identified",
-        "extraction_version": 2,
+        "extraction_version": 3,
         "reported_accountant": {
           "name": "PricewaterhouseCoopers LLP",
           "locator": "formData/seriesLevelInfo/indpPubAccountant/name"
+        },
+        "portfolio_schedule": {
+          "rows": 91,
+          "incomplete_rows": 0,
+          "value_field": "includingValueOfAnySponsorSupport",
+          "categories": [
+            {
+              "name": "U.S. Government Agency Debt (if categorized as coupon-paying notes)",
+              "rows": 49,
+              "reported_value_usd": "233803531.25"
+            },
+            {
+              "name": "U.S. Government Agency Debt (if categorized as no-coupon discount notes)",
+              "rows": 5,
+              "reported_value_usd": "34462623.43"
+            },
+            {
+              "name": "U.S. Government Agency Repurchase Agreement, collateralized only by U.S. Government Agency securities, U.S. Treasuries, and cash",
+              "rows": 2,
+              "reported_value_usd": "120000000.00"
+            },
+            {
+              "name": "U.S. Treasury Debt",
+              "rows": 32,
+              "reported_value_usd": "198975989.62"
+            },
+            {
+              "name": "U.S. Treasury Repurchase Agreement, if collateralized only by U.S. Treasuries (including Strips) and cash",
+              "rows": 3,
+              "reported_value_usd": "150000000.00"
+            }
+          ]
         },
         "accession": "0002071691-26-025490",
         "url": "https://www.sec.gov/Archives/edgar/data/1786958/000207169126025490/0002071691-26-025490-index.htm"
@@ -193,10 +270,42 @@
         "as_of": "2026-09-30",
         "sha256": "ab64fc4b57d95efbfcc476cff6b6111fc522ab96d1edbb27fb5cc00f0d5610ca",
         "status": "document_identified",
-        "extraction_version": 2,
+        "extraction_version": 3,
         "reported_accountant": {
           "name": "PricewaterhouseCoopers LLP",
           "locator": "formData/seriesLevelInfo/indpPubAccountant/name"
+        },
+        "portfolio_schedule": {
+          "rows": 83,
+          "incomplete_rows": 0,
+          "value_field": "includingValueOfAnySponsorSupport",
+          "categories": [
+            {
+              "name": "U.S. Government Agency Debt (if categorized as coupon-paying notes)",
+              "rows": 40,
+              "reported_value_usd": "182335254.66"
+            },
+            {
+              "name": "U.S. Government Agency Debt (if categorized as no-coupon discount notes)",
+              "rows": 8,
+              "reported_value_usd": "64527713.95"
+            },
+            {
+              "name": "U.S. Government Agency Repurchase Agreement, collateralized only by U.S. Government Agency securities, U.S. Treasuries, and cash",
+              "rows": 2,
+              "reported_value_usd": "90000000.00"
+            },
+            {
+              "name": "U.S. Treasury Debt",
+              "rows": 31,
+              "reported_value_usd": "251410671.11"
+            },
+            {
+              "name": "U.S. Treasury Repurchase Agreement, if collateralized only by U.S. Treasuries (including Strips) and cash",
+              "rows": 2,
+              "reported_value_usd": "80000000.00"
+            }
+          ]
         },
         "accession": "0002071691-26-023634",
         "url": "https://www.sec.gov/Archives/edgar/data/1786958/000207169126023634/0002071691-26-023634-index.htm"
@@ -207,10 +316,37 @@
         "as_of": "2026-08-31",
         "sha256": "95d9a389e3797514144c8adaac6b77829e24bac80d15431eafeadf2c60dc8ac7",
         "status": "document_identified",
-        "extraction_version": 2,
+        "extraction_version": 3,
         "reported_accountant": {
           "name": "PricewaterhouseCoopers LLP",
           "locator": "formData/seriesLevelInfo/indpPubAccountant/name"
+        },
+        "portfolio_schedule": {
+          "rows": 82,
+          "incomplete_rows": 0,
+          "value_field": "includingValueOfAnySponsorSupport",
+          "categories": [
+            {
+              "name": "U.S. Government Agency Debt (if categorized as coupon-paying notes)",
+              "rows": 37,
+              "reported_value_usd": "172193018.30"
+            },
+            {
+              "name": "U.S. Government Agency Debt (if categorized as no-coupon discount notes)",
+              "rows": 12,
+              "reported_value_usd": "85061616.61"
+            },
+            {
+              "name": "U.S. Treasury Debt",
+              "rows": 31,
+              "reported_value_usd": "324135101.98"
+            },
+            {
+              "name": "U.S. Treasury Repurchase Agreement, if collateralized only by U.S. Treasuries (including Strips) and cash",
+              "rows": 2,
+              "reported_value_usd": "100000000.00"
+            }
+          ]
         },
         "accession": "0002071691-26-021281",
         "url": "https://www.sec.gov/Archives/edgar/data/1786958/000207169126021281/0002071691-26-021281-index.htm"
@@ -221,10 +357,37 @@
         "as_of": "2026-07-31",
         "sha256": "763d0116755049f97f804ca41b05a2f297f000d10229088658ef45a023995c5a",
         "status": "document_identified",
-        "extraction_version": 2,
+        "extraction_version": 3,
         "reported_accountant": {
           "name": "PricewaterhouseCoopers LLP",
           "locator": "formData/seriesLevelInfo/indpPubAccountant/name"
+        },
+        "portfolio_schedule": {
+          "rows": 81,
+          "incomplete_rows": 0,
+          "value_field": "includingValueOfAnySponsorSupport",
+          "categories": [
+            {
+              "name": "U.S. Government Agency Debt (if categorized as coupon-paying notes)",
+              "rows": 27,
+              "reported_value_usd": "137470852.93"
+            },
+            {
+              "name": "U.S. Government Agency Debt (if categorized as no-coupon discount notes)",
+              "rows": 19,
+              "reported_value_usd": "118433578.58"
+            },
+            {
+              "name": "U.S. Treasury Debt",
+              "rows": 34,
+              "reported_value_usd": "399960278.47"
+            },
+            {
+              "name": "U.S. Treasury Repurchase Agreement, if collateralized only by U.S. Treasuries (including Strips) and cash",
+              "rows": 1,
+              "reported_value_usd": "50000000.00"
+            }
+          ]
         },
         "accession": "0002071691-26-017542",
         "url": "https://www.sec.gov/Archives/edgar/data/1786958/000207169126017542/0002071691-26-017542-index.htm"
@@ -235,10 +398,37 @@
         "as_of": "2026-06-30",
         "sha256": "76a01b730b8ec8960659a0ee8578292e16c4a49af9243ced5a2deeae8d43e9d3",
         "status": "document_identified",
-        "extraction_version": 2,
+        "extraction_version": 3,
         "reported_accountant": {
           "name": "PricewaterhouseCoopers LLP",
           "locator": "formData/seriesLevelInfo/indpPubAccountant/name"
+        },
+        "portfolio_schedule": {
+          "rows": 81,
+          "incomplete_rows": 0,
+          "value_field": "includingValueOfAnySponsorSupport",
+          "categories": [
+            {
+              "name": "U.S. Government Agency Debt (if categorized as coupon-paying notes)",
+              "rows": 25,
+              "reported_value_usd": "127470781.23"
+            },
+            {
+              "name": "U.S. Government Agency Debt (if categorized as no-coupon discount notes)",
+              "rows": 19,
+              "reported_value_usd": "131581485.18"
+            },
+            {
+              "name": "U.S. Treasury Debt",
+              "rows": 36,
+              "reported_value_usd": "411674791.70"
+            },
+            {
+              "name": "U.S. Treasury Repurchase Agreement, if collateralized only by U.S. Treasuries (including Strips) and cash",
+              "rows": 1,
+              "reported_value_usd": "75000000.00"
+            }
+          ]
         },
         "accession": "0002071691-26-015662",
         "url": "https://www.sec.gov/Archives/edgar/data/1786958/000207169126015662/0002071691-26-015662-index.htm"
@@ -249,10 +439,37 @@
         "as_of": "2026-05-31",
         "sha256": "a0d9a80a0635ab4e1dbde66df4a2f69ab5dfc4ad3007e12912824fce3ddac8a0",
         "status": "document_identified",
-        "extraction_version": 2,
+        "extraction_version": 3,
         "reported_accountant": {
           "name": "PricewaterhouseCoopers LLP",
           "locator": "formData/seriesLevelInfo/indpPubAccountant/name"
+        },
+        "portfolio_schedule": {
+          "rows": 75,
+          "incomplete_rows": 0,
+          "value_field": "includingValueOfAnySponsorSupport",
+          "categories": [
+            {
+              "name": "U.S. Government Agency Debt (if categorized as coupon-paying notes)",
+              "rows": 20,
+              "reported_value_usd": "101374386.30"
+            },
+            {
+              "name": "U.S. Government Agency Debt (if categorized as no-coupon discount notes)",
+              "rows": 16,
+              "reported_value_usd": "122036887.82"
+            },
+            {
+              "name": "U.S. Treasury Debt",
+              "rows": 38,
+              "reported_value_usd": "468693413.47"
+            },
+            {
+              "name": "U.S. Treasury Repurchase Agreement, if collateralized only by U.S. Treasuries (including Strips) and cash",
+              "rows": 1,
+              "reported_value_usd": "75000000.00"
+            }
+          ]
         },
         "accession": "0002071691-26-013228",
         "url": "https://www.sec.gov/Archives/edgar/data/1786958/000207169126013228/0002071691-26-013228-index.htm"
@@ -263,10 +480,37 @@
         "as_of": "2026-04-30",
         "sha256": "da9443ada32df072b6f7ca3ba32b2096216d0f8044b0b60cfed7bc3cbfa4145a",
         "status": "document_identified",
-        "extraction_version": 2,
+        "extraction_version": 3,
         "reported_accountant": {
           "name": "PricewaterhouseCoopers LLP",
           "locator": "formData/seriesLevelInfo/indpPubAccountant/name"
+        },
+        "portfolio_schedule": {
+          "rows": 82,
+          "incomplete_rows": 0,
+          "value_field": "includingValueOfAnySponsorSupport",
+          "categories": [
+            {
+              "name": "U.S. Government Agency Debt (if categorized as coupon-paying notes)",
+              "rows": 19,
+              "reported_value_usd": "87369142.27"
+            },
+            {
+              "name": "U.S. Government Agency Debt (if categorized as no-coupon discount notes)",
+              "rows": 23,
+              "reported_value_usd": "158008346.87"
+            },
+            {
+              "name": "U.S. Treasury Debt",
+              "rows": 34,
+              "reported_value_usd": "282825381.41"
+            },
+            {
+              "name": "U.S. Treasury Repurchase Agreement, if collateralized only by U.S. Treasuries (including Strips) and cash",
+              "rows": 6,
+              "reported_value_usd": "312570000.00"
+            }
+          ]
         },
         "accession": "0002071691-26-009379",
         "url": "https://www.sec.gov/Archives/edgar/data/1786958/000207169126009379/0002071691-26-009379-index.htm"
@@ -277,10 +521,37 @@
         "as_of": "2026-03-31",
         "sha256": "68bf66acc52c8fa13e89b2cfbbc1b77209c708334283ea65cb74df0d72a54e4f",
         "status": "document_identified",
-        "extraction_version": 2,
+        "extraction_version": 3,
         "reported_accountant": {
           "name": "PricewaterhouseCoopers LLP",
           "locator": "formData/seriesLevelInfo/indpPubAccountant/name"
+        },
+        "portfolio_schedule": {
+          "rows": 81,
+          "incomplete_rows": 0,
+          "value_field": "includingValueOfAnySponsorSupport",
+          "categories": [
+            {
+              "name": "U.S. Government Agency Debt (if categorized as coupon-paying notes)",
+              "rows": 19,
+              "reported_value_usd": "87370322.91"
+            },
+            {
+              "name": "U.S. Government Agency Debt (if categorized as no-coupon discount notes)",
+              "rows": 25,
+              "reported_value_usd": "177799481.14"
+            },
+            {
+              "name": "U.S. Treasury Debt",
+              "rows": 31,
+              "reported_value_usd": "267581174.99"
+            },
+            {
+              "name": "U.S. Treasury Repurchase Agreement, if collateralized only by U.S. Treasuries (including Strips) and cash",
+              "rows": 6,
+              "reported_value_usd": "319570000.00"
+            }
+          ]
         },
         "accession": "0002071691-26-007645",
         "url": "https://www.sec.gov/Archives/edgar/data/1786958/000207169126007645/0002071691-26-007645-index.htm"
@@ -291,10 +562,37 @@
         "as_of": "2026-02-28",
         "sha256": "d09a6581abc8cee0dada918604998e2013d277adeb094c326d90a92fe26af370",
         "status": "document_identified",
-        "extraction_version": 2,
+        "extraction_version": 3,
         "reported_accountant": {
           "name": "PricewaterhouseCoopers LLP",
           "locator": "formData/seriesLevelInfo/indpPubAccountant/name"
+        },
+        "portfolio_schedule": {
+          "rows": 81,
+          "incomplete_rows": 0,
+          "value_field": "includingValueOfAnySponsorSupport",
+          "categories": [
+            {
+              "name": "U.S. Government Agency Debt (if categorized as coupon-paying notes)",
+              "rows": 17,
+              "reported_value_usd": "84470908.70"
+            },
+            {
+              "name": "U.S. Government Agency Debt (if categorized as no-coupon discount notes)",
+              "rows": 37,
+              "reported_value_usd": "289608797.15"
+            },
+            {
+              "name": "U.S. Treasury Debt",
+              "rows": 19,
+              "reported_value_usd": "137244663.50"
+            },
+            {
+              "name": "U.S. Treasury Repurchase Agreement, if collateralized only by U.S. Treasuries (including Strips) and cash",
+              "rows": 8,
+              "reported_value_usd": "369570000.01"
+            }
+          ]
         },
         "accession": "0002071691-26-005399",
         "url": "https://www.sec.gov/Archives/edgar/data/1786958/000207169126005399/0002071691-26-005399-index.htm"
@@ -305,10 +603,37 @@
         "as_of": "2026-01-31",
         "sha256": "9f663c4d4cf0093ab3c91160098ad3283441f91cd2a376f57380014280091b48",
         "status": "document_identified",
-        "extraction_version": 2,
+        "extraction_version": 3,
         "reported_accountant": {
           "name": "PricewaterhouseCoopers LLP",
           "locator": "formData/seriesLevelInfo/indpPubAccountant/name"
+        },
+        "portfolio_schedule": {
+          "rows": 69,
+          "incomplete_rows": 0,
+          "value_field": "includingValueOfAnySponsorSupport",
+          "categories": [
+            {
+              "name": "U.S. Government Agency Debt (if categorized as coupon-paying notes)",
+              "rows": 18,
+              "reported_value_usd": "90857648.70"
+            },
+            {
+              "name": "U.S. Government Agency Debt (if categorized as no-coupon discount notes)",
+              "rows": 36,
+              "reported_value_usd": "317549518.81"
+            },
+            {
+              "name": "U.S. Treasury Debt",
+              "rows": 8,
+              "reported_value_usd": "79087926.84"
+            },
+            {
+              "name": "U.S. Treasury Repurchase Agreement, if collateralized only by U.S. Treasuries (including Strips) and cash",
+              "rows": 7,
+              "reported_value_usd": "358570000.00"
+            }
+          ]
         },
         "accession": "0002071691-26-001904",
         "url": "https://www.sec.gov/Archives/edgar/data/1786958/000207169126001904/0002071691-26-001904-index.htm"
@@ -319,16 +644,43 @@
         "as_of": "2025-12-31",
         "sha256": "dc001965bbcefd7a51c4f7864fb81d06b0fece53e9ed2d70b0fb3e83b215c6f5",
         "status": "document_identified",
-        "extraction_version": 2,
+        "extraction_version": 3,
         "reported_accountant": {
           "name": "PricewaterhouseCoopers LLP",
           "locator": "formData/seriesLevelInfo/indpPubAccountant/name"
+        },
+        "portfolio_schedule": {
+          "rows": 60,
+          "incomplete_rows": 0,
+          "value_field": "includingValueOfAnySponsorSupport",
+          "categories": [
+            {
+              "name": "U.S. Government Agency Debt (if categorized as coupon-paying notes)",
+              "rows": 17,
+              "reported_value_usd": "83104801.44"
+            },
+            {
+              "name": "U.S. Government Agency Debt (if categorized as no-coupon discount notes)",
+              "rows": 32,
+              "reported_value_usd": "339716773.82"
+            },
+            {
+              "name": "U.S. Treasury Debt",
+              "rows": 9,
+              "reported_value_usd": "128863707.01"
+            },
+            {
+              "name": "U.S. Treasury Repurchase Agreement, if collateralized only by U.S. Treasuries (including Strips) and cash",
+              "rows": 2,
+              "reported_value_usd": "214000000.00"
+            }
+          ]
         },
         "accession": "0002071691-26-000053",
         "url": "https://www.sec.gov/Archives/edgar/data/1786958/000207169126000053/0002071691-26-000053-index.htm"
       }
     },
     "window_size": 12,
-    "last_success": "2026-12-11T06:01:59.769108+00:00"
+    "last_success": "2026-12-11T06:03:24.080207+00:00"
   }
 }
