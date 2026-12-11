@@ -1,5 +1,6 @@
 """Deterministic scale probe for Relate custody paths; synthetic data stays in memory."""
 import argparse
+from hashlib import sha256
 import json
 from statistics import median, quantiles
 from time import perf_counter
@@ -42,11 +43,12 @@ def benchmark(width, repeats):
                 raise AssertionError("Traversal disagrees with fixture topology")
             if i:
                 timings.append(elapsed)
+        fingerprint = sha256(json.dumps(result, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
         direct = custody_scenario(conn, "Fixture", indirect=False)
         if [row["fund"] for row in direct["paths"]] != ["hub"]:
             raise AssertionError("Direct-only baseline disagrees with fixture topology")
         return {"engine": relate.__version__, "synthetic": True, "fund_count": len(expected),
-                "direct_only": 1, "with_lookthrough": len(seen), "measured_runs": repeats,
+                "result_sha256": fingerprint, "direct_only": 1, "with_lookthrough": len(seen), "measured_runs": repeats,
                 "load_ms": round(load_ms, 2), "median_ms": round(median(timings), 2),
                 "p95_ms": round(quantiles(timings, n=20, method="inclusive")[18], 2)}
 

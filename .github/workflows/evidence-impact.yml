@@ -30,6 +30,10 @@ jobs:
           python graph/benchmark_evidence.py --rounds 5 --distractors 1000 --report validation/evidence.json
       - name: Verify look-through traversal at scale
         run: python graph/benchmark_dependencies.py --width 2500 --runs 5 > validation/dependencies.json
+      - name: Compare native and WASM custody results
+        run: |
+          node scripts/benchmark-wasm.mjs 2500 5 > validation/dependencies-wasm.json
+          python -c 'import json; from pathlib import Path; native, wasm = [json.loads(Path(name).read_text()) for name in ("validation/dependencies.json", "validation/dependencies-wasm.json")]; assert native["result_sha256"] == wasm["result_sha256"], "Native and WASM custody results differ"'
       - uses: actions/upload-artifact@v4
         with:
           name: relate-validation-${{ github.sha }}
