@@ -5,6 +5,7 @@ import { PERSONAS, type Persona } from './api'
 type Finding = {id: string; fund: string; status: string; reason: string | null; reviewed_at: string | null; approved_by?: string; approval_reason?: string; withdrawn_by?: string; withdrawal_reason?: string;
   evidence: {previous: {evidence: {value: string}} | null; current: {evidence: {value: string; url: string; as_of?: string}}}}
 
+type IssuerCapture = { source: string; body_sha256: string; body_bytes: number; locator: string; captured_at: string }
 type Portfolio = { as_of: string; source: string; positions: Record<string, number> }
 type Candidate = { id: string; publication: Portfolio; prior: Portfolio; status: string }
 type AffectedAudit = { id: string; origin: string; target: string; persona: Persona }
@@ -17,7 +18,7 @@ type ProviderCheck = {
 type UstbCheck = { attempt: {at: string; status: string}; verified?: {checked_at: string; evidence: {
   as_of: string; source: string; rows: number; buidl_weight_bps: number | null
 }} }
-type Feed = { observed: { publication: Portfolio; checked_at: string }; candidates: Candidate[]; provider_documents?: Record<string, ProviderCheck>; ustb_holdings_discovery?: UstbCheck; benji_filing_discovery?: {
+type Feed = { observed: { publication: Portfolio; checked_at: string; capture?: IssuerCapture }; candidates: Candidate[]; provider_documents?: Record<string, ProviderCheck>; ustb_holdings_discovery?: UstbCheck; benji_filing_discovery?: {
   status: string; last_success?: string; window_size?: number; checked_in_window?: number; documents?: Record<string, {as_of: string; accession: string; form?: string; sha256: string; url: string; reported_accountant?: {name: string; locator: string};
     portfolio_schedule?: {rows: number; incomplete_rows: number; categories: {name: string; rows: number; reported_value_usd: string}[]}} >
 }; attempts?: {at: string; status: string; cutoff: string | null}[] }
@@ -86,6 +87,15 @@ export function IssuerMonitor({ onAuditChange }: { onAuditChange?: () => void })
     <p>Scheduled every 6 hours. This status tracks the Ondo portfolio separately from market data.</p>
     {feed && <><p>{age != null && age > 8 * 3_600_000 ? 'Check overdue. ' : ''}Latest successful Ondo check: {displayUtc(feed.observed.checked_at)}.
       {' '}<a href={feed.observed.publication.source}>Issuer portfolio dated {feed.observed.publication.as_of}</a>.</p>
+      {feed.observed.capture && <details>
+        <summary>Latest Ondo source capture</summary>
+        <dl>
+          <dt>Document section</dt><dd>{feed.observed.capture.locator}</dd>
+          <dt>Captured</dt><dd>{displayUtc(feed.observed.capture.captured_at)}</dd>
+          <dt>Response size</dt><dd>{feed.observed.capture.body_bytes.toLocaleString('en-US')} bytes</dd>
+          <dt>Response SHA-256</dt><dd><code style={{overflowWrap: 'anywhere'}}>{feed.observed.capture.body_sha256}</code></dd>
+        </dl>
+      </details>}
       {feed.attempts?.length ? <details><summary>Recent Ondo checks</summary>
         <ul>{feed.attempts.slice(-8).reverse().map(attempt => <li key={attempt.at}>
           {displayUtc(attempt.at)} · {({
