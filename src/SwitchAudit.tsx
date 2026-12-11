@@ -31,6 +31,7 @@ type Audit = {
   terms: Term[]
   lookthrough: ProviderScenario[]
   tax_rules?: CuratedRow[]
+  reviewed_schedules?: {fund: string; evidence: {accession: string; as_of: string; url: string; portfolio_schedule: {rows: number}}}[]
   reviewed_auditors?: {fund: string; name: string; date: string; source: string; finding: string}[]
   portfolio_positions: { fund: string; underlying: string; date: string; source: string; weight_bps: number }[]
 }
@@ -433,6 +434,11 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
           {revision.trigger.coverage === 'partial' && ' · Partial coverage'}</p>}
         {revision.sequence === newest && revision.sequence > 1 && (reviewed[revision.id.split(':')[0]] ?? 1) < revision.sequence &&
           <button type="button" onClick={markReviewed}>Mark update reviewed</button>}
+        {audit.reviewed_schedules?.length ? <section><h3>Reviewed regulatory schedules</h3>
+          <ul>{audit.reviewed_schedules.map(row => <li key={row.evidence.accession}>
+            {row.fund.toUpperCase()} · {row.evidence.portfolio_schedule.rows} reported positions · <a href={row.evidence.url}>{row.evidence.as_of}</a>
+          </li>)}</ul>
+        </section> : null}
         {audit.reviewed_auditors?.length ? <section>
           <h3>Reviewed auditor disclosures</h3>
           <ul>{audit.reviewed_auditors.map(row => <li key={row.finding}>

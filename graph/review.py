@@ -74,6 +74,14 @@ def calculate(conn, origin, target, persona):
         """, watch=watch)
     if auditors:
         result["reviewed_auditors"] = auditors
+    schedules = read(conn, """
+        MATCH (f:Fund)-[:HAS_REVIEWED_SCHEDULE]->(p:ReviewedRegulatorySchedule)
+        WHERE f.id IN $watch
+        RETURN f.id AS fund, p.evidence AS evidence, p.approvedBy AS reviewer, p.rationale AS rationale,
+               p.approvedAt AS approved_at ORDER BY fund, p.asOf DESC, p.id
+        """, watch=watch)
+    if schedules:
+        result["reviewed_schedules"] = [{**row, "evidence": json.loads(row["evidence"])} for row in schedules]
     # Stable ordering prevents changes in physical graph row order from creating revisions.
     for key in ("terms", "minimums", "redemption", "tax_rules"):
         result[key].sort(key=canonical)
@@ -596,3 +604,36 @@ def withdraw_provider_finding(conn, key, reviewer, reason):
         raise ValueError("The approved auditor relationship could not be located.")
     revised = revise_provider_audits(conn, row["fund"])
     return {"findings": provider_findings(conn), "revised": revised, "replayed": False}
+
+
+def approve_regulatory_schedule(conn, filing, reviewer, reason, checked):
+    """Attach an explicitly reviewed EDGAR schedule without changing underlying weights."""
+    if checked is not True:
+        raise ValueError("Confirm that the filed schedule and cutoff were checked.")
+    if not all(isinstance(value, str) and 0 < len(value.strip()) <= limit
+               for value, limit in ((reviewer, 120), (reason, 500))):
+        raise ValueError("Enter an approver name and a review rationale.")
+    accession, checksum = filing["accession"], filing["sha256"]
+    if (filing["fund"] != "benji" or filing["series"] != "S000067043" or
+            len(checksum) != 64 or any(char not in "0123456789abcdef" for char in checksum)):
+        raise ValueError("Unexpected filing identity.")
+    cutoff = date.fromisoformat(filing["as_of"]).isoformat()
+    schedule = filing.get("portfolio_schedule")
+    if not schedule or schedule["rows"] <= 0 or schedule["incomplete_rows"]:
+        raise ValueError("Only a complete reported schedule can be approved.")
+    key = digest(["edgar", accession, checksum])
+    existing = read(conn, """
+        MATCH (:Fund {id:'benji'})-[:HAS_REVIEWED_SCHEDULE]->(p:ReviewedRegulatorySchedule {asOf:$date})
+        RETURN p.id AS id
+        """, date=cutoff)
+    if existing:
+        if any(row["id"] == key for row in existing):
+            return {"revised": [], "replayed": True}
+        raise ValueError("A different filing is approved for this cutoff. Review the amendment first.")
+    read(conn, """
+        MATCH (f:Fund {id:'benji'})
+        CREATE (f)-[:HAS_REVIEWED_SCHEDULE]->(:ReviewedRegulatorySchedule {
+            id:$id, asOf:$date, evidence:$evidence, approvedBy:$reviewer, rationale:$reason, approvedAt:$at})
+        """, id=key, date=cutoff, evidence=canonical(filing), reviewer=reviewer.strip(),
+         reason=reason.strip(), at=datetime.now(UTC).isoformat())
+    return {"revised": revise_provider_audits(conn, "benji"), "replayed": False}

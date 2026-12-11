@@ -61,6 +61,14 @@ self.onmessage = ({data}) => {
         args = await response.json()
         if (!Array.isArray(args.positions)) throw new Error('Invalid reviewed publication feed.')
       }
+      if (data.path === '/api/regulatory-schedule/approve' && !replay) {
+        const feed = await (await resource('/api/issuer/ousg')).json()
+        const filing = feed.benji_filing_discovery?.documents?.[args.accession]
+        if (feed.schema !== 1 || !filing || filing.sha256 !== args.checksum) {
+          throw new Error('The displayed filing does not match the current source. Reload and review it again.')
+        }
+        args = { filing, reviewer: args.reviewer, reason: args.reason, checked: args.checked }
+      }
       if (data.path === '/api/provider-findings/sync' && !replay) {
         const feed = await (await resource('/api/issuer/ousg')).json()
         if (feed.schema !== 1) throw new Error('Invalid issuer review feed.')

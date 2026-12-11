@@ -13,7 +13,7 @@ type ProviderCheck = {
     current: {evidence: {value: string; as_of: string; url: string}}}[]
 }
 type Feed = { observed: { publication: Portfolio; checked_at: string }; candidates: Candidate[]; provider_documents?: Record<string, ProviderCheck>; benji_filing_discovery?: {
-  status: string; last_success?: string; window_size?: number; checked_in_window?: number; documents?: Record<string, {as_of: string; accession: string; url: string; reported_accountant?: {name: string; locator: string};
+  status: string; last_success?: string; window_size?: number; checked_in_window?: number; documents?: Record<string, {as_of: string; accession: string; sha256: string; url: string; reported_accountant?: {name: string; locator: string};
     portfolio_schedule?: {rows: number; incomplete_rows: number; categories: {name: string; rows: number; reported_value_usd: string}[]}} >
 }; attempts?: {at: string; status: string; cutoff: string | null}[] }
 
@@ -21,6 +21,20 @@ export function IssuerMonitor({ onAuditChange }: { onAuditChange?: () => void })
   const [feed, setFeed] = useState<Feed>()
   const [error, setError] = useState('')
   const [findings, setFindings] = useState<Finding[]>()
+  const [scheduleMessages, setScheduleMessages] = useState<Record<string, string>>({})
+  async function approveSchedule(accession: string, checksum: string, fields: FormData) {
+    try {
+      const result = await reviewRequest<{revised: string[]; replayed: boolean}>('/api/regulatory-schedule/approve', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({accession, checksum, reviewer: fields.get('reviewer'), reason: fields.get('reason'), checked: fields.get('checked') === 'on'}),
+      })
+      setScheduleMessages(previous => ({...previous, [accession]: result.replayed
+        ? 'Already approved.' : 'Approved in this browser. Audits revised: ' + result.revised.length}))
+      onAuditChange?.()
+    } catch (error) {
+      setScheduleMessages(previous => ({...previous, [accession]: String(error)}))
+    }
+  }
   const [findingError, setFindingError] = useState('')
   async function runFindingRequest(action: 'sync' | 'review' | 'approve' | 'withdraw', args: Record<string, string> = {}) {
     setFindingError('')
@@ -98,6 +112,16 @@ export function IssuerMonitor({ onAuditChange }: { onAuditChange?: () => void })
             {filing.portfolio_schedule.incomplete_rows > 0 && <p>{filing.portfolio_schedule.incomplete_rows} incomplete rows excluded.</p>}
             <ul>{filing.portfolio_schedule.categories.map(category => <li key={category.name}>{category.name} · {category.rows} rows ·
               {' '}{new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD'}).format(Number(category.reported_value_usd))}</li>)}</ul>
+            {browserReviews && filing.portfolio_schedule.incomplete_rows === 0 && <form onSubmit={event => {
+              event.preventDefault()
+              void approveSchedule(filing.accession, filing.sha256, new FormData(event.currentTarget))
+            }}>
+              <label>Approver<input name="reviewer" required maxLength={120} /></label>
+              <label>Approval rationale<input name="reason" required maxLength={500} /></label>
+              <label><input name="checked" type="checkbox" required /> I checked the filed schedule and cutoff.</label>
+              <button>Approve reported schedule</button>
+              <p role="status">{scheduleMessages[filing.accession]}</p>
+            </form>}
           </details>}
         </li>)}</ul>
     </details>}

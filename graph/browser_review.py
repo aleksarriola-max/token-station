@@ -29,6 +29,8 @@ class Connection:
 
 def dispatch(method, path, args):
     conn = Connection()
+    if path == "/api/regulatory-schedule/approve" and method == "POST":
+        return review.approve_regulatory_schedule(conn, args["filing"], args["reviewer"], args["reason"], args.get("checked"))
     if path == "/api/provider-findings/sync" and method == "POST":
         review.sync_provider_findings(conn, args["providerDocuments"])
         return {"findings": review.provider_findings(conn)}

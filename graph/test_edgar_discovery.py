@@ -116,3 +116,29 @@ class EdgarDiscoveryTest(unittest.TestCase):
         self.assertEqual(schedule["rows"], 3)
         self.assertEqual(schedule["incomplete_rows"], 1)
         self.assertEqual(schedule["categories"], [{"name": "Treasury", "rows": 2, "reported_value_usd": "4.00"}])
+
+    def test_reviewed_schedule_updates_only_audits_with_the_dependency(self):
+        from test_review import ReviewTest
+        from review import approve_regulatory_schedule, history, record, transaction
+        case = ReviewTest()
+        self.addCleanup(case.doCleanups)
+        case.setUp()
+        with transaction(case.conn):
+            key, _ = record(case.conn, "benji", "ustb", "us_qualified_purchaser")
+        filing = verify_document(document().replace(b"</formData>", (
+            b"<scheduleOfPortfolioSecuritiesInfo><investmentCategory>Treasury</investmentCategory>"
+            b"<includingValueOfAnySponsorSupport>4.00</includingValueOfAnySponsorSupport>"
+            b"</scheduleOfPortfolioSecuritiesInfo></formData>")))
+        filing.update(accession="0002071691-26-025490", url="https://www.sec.gov/Archives/edgar/data/1786958/000207169126025490/0002071691-26-025490-index.htm")
+        with self.assertRaisesRegex(ValueError, "Confirm"):
+            with transaction(case.conn):
+                approve_regulatory_schedule(case.conn, filing, "QA", "Fixture", False)
+        with transaction(case.conn):
+            approved = approve_regulatory_schedule(case.conn, filing, "QA", "Fixture", True)
+            repeated = approve_regulatory_schedule(case.conn, filing, "QA", "Retry", True)
+        self.assertIn(key, approved["revised"])
+        self.assertNotIn(case.unrelated, approved["revised"])
+        self.assertTrue(repeated["replayed"])
+        newest, previous = history(case.conn, key)
+        self.assertEqual(newest["result"]["portfolio_positions"], previous["result"]["portfolio_positions"])
+        self.assertEqual(newest["result"]["reviewed_schedules"][0]["evidence"]["sha256"], filing["sha256"])
