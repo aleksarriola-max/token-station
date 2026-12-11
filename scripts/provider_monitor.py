@@ -1,0 +1,34 @@
+"""Monitor the primary-source documents checked by the provider evidence adapters."""
+from datetime import UTC, datetime
+import json
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from graph.crew.live_evidence import REPORTS, verify_live_report
+
+
+def scan(state, now, verify=verify_live_report):
+    for fund, url in REPORTS.items():
+        source = state.setdefault(fund, {"attempts": []})
+        try:
+            evidence, fingerprint = verify(url)
+            if (evidence["fund"], evidence["role"], evidence["url"]) != (fund, "auditor", url):
+                raise ValueError("Unexpected verified evidence identity.")
+            previous = source.get("verified")
+            status = "verified" if previous is None else (
+                "document_changed" if previous["sha256"] != fingerprint else "unchanged"
+            )
+            source["verified"] = {"evidence": evidence, "sha256": fingerprint, "checked_at": now}
+            attempt = {"at": now, "status": status}
+        except Exception as error:
+            attempt = {"at": now, "status": "verification_failed", "error_type": type(error).__name__}
+        source["attempts"].append(attempt)
+        del source["attempts"][:-24]
+
+
+if __name__ == "__main__":
+    path = Path(sys.argv[1])
+    feed = json.loads(path.read_text(encoding="utf-8"))
+    scan(feed.setdefault("provider_documents", {}), datetime.now(UTC).isoformat())
+    path.write_text(json.dumps(feed, indent=2) + "\n", encoding="utf-8")

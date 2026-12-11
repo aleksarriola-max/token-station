@@ -39,6 +39,11 @@ jobs:
           DECISION: ${{ inputs.decision }}
           CANDIDATE: ${{ inputs.candidate }}
           RATIONALE: ${{ inputs.rationale }}
+      - name: Check primary provider documents
+        if: always() && (github.event_name == 'schedule' || inputs.decision == 'scan') && hashFiles('feed/ousg-feed.json') != ''
+        run: |
+          python -m pip install -r graph/requirements.txt pypdf==6.7.0
+          python scripts/provider_monitor.py feed/ousg-feed.json
       - if: always() && steps.observe.outcome != 'skipped'
         working-directory: feed
         run: |

@@ -2,7 +2,11 @@ import { useEffect, useState } from 'react'
 
 type Portfolio = { as_of: string; source: string; positions: Record<string, number> }
 type Candidate = { id: string; publication: Portfolio; prior: Portfolio; status: string }
-type Feed = { observed: { publication: Portfolio; checked_at: string }; candidates: Candidate[]; attempts?: {at: string; status: string; cutoff: string | null}[] }
+type ProviderCheck = {
+  verified?: {evidence: {value: string; url: string; location: string; as_of: string}; checked_at: string; sha256: string}
+  attempts: {at: string; status: string}[]
+}
+type Feed = { observed: { publication: Portfolio; checked_at: string }; candidates: Candidate[]; provider_documents?: Record<string, ProviderCheck>; attempts?: {at: string; status: string; cutoff: string | null}[] }
 
 export function IssuerMonitor() {
   const [feed, setFeed] = useState<Feed>()
@@ -42,6 +46,16 @@ export function IssuerMonitor() {
         <p>Candidate fingerprint: <code>{candidate.id}</code></p>
         <a href="https://github.com/aleksarriola-max/token-station/actions/workflows/ousg-monitor.yml">Owner review: run workflow on main with the fingerprint and rationale</a>
       </article>)}</>}
+    {feed?.provider_documents && <details><summary>Primary auditor documents</summary>
+      <ul>{Object.entries(feed.provider_documents).map(([fund, source]) => <li key={fund}>
+        <strong>{fund.toUpperCase()} auditor disclosure</strong>
+        {source.attempts.at(-1)?.status === 'verification_failed' && <p>Latest check failed.</p>}
+        {source.verified && <p>{source.verified.evidence.value} · {source.verified.evidence.as_of} ·
+          {' '}<a href={source.verified.evidence.url}>{source.verified.evidence.location}</a>
+          {' '}· Verified {source.verified.checked_at.slice(0,16).replace('T',' ')} UTC
+          {source.attempts.at(-1)?.status === 'document_changed' && ' · Document fingerprint changed'}</p>}
+      </li>)}</ul>
+    </details>}
     <a href="?example=issuer#/switch">Try issuer detection and approval in a private example</a>
   </section>
 }

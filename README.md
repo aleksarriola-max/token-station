@@ -351,3 +351,12 @@ Run the native benchmark after installing the graph requirements:
 It compares a simple BUIDL keyword match with the same Relate classification query used in the app. The six labeled cases also include a same-metadata reference filter and combine the shipped corpus with synthetic controls. Timings cover query execution and evidence assembly in native Python, and depend on the machine.
 
 The benchmark then applies a synthetic same-cutoff correction to a workload stored in a temporary Relate file. It reports extra and missed revisions across all ordered fund pairs and profiles, compared with an exhaustive recomputation, and verifies idempotent replay.
+
+### Primary auditor document monitoring
+
+The issuer workflow checks the supported Franklin annual report and Ondo Form ADV adapters and records the SHA-256 fingerprint, checked time, document location and provider role. An unavailable or unrecognized document records a failed check and retains the last verified observation. These checks monitor the configured document URLs and do not approve holdings changes.
+
+For a local check, install the PDF reader and run the provider monitor against a copy of the issuer feed:
+
+    python -m pip install pypdf==6.7.0
+    python scripts/provider_monitor.py path/to/copied-issuer-feed.json
