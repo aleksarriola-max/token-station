@@ -446,3 +446,44 @@ def audit_packet(conn, key):
             investigation = item
     payload = {"schema": 1, "audit": audit, "revisions": history(conn, key), "investigation": investigation}
     return {"payload": payload, "sha256": digest(payload)}
+
+
+def sync_provider_findings(conn, documents):
+    """Keep issuer corrections as local findings, separate from accepted fund facts."""
+    hosts = {"benji": "www.franklintempleton.com", "ousg": "reports.adviserinfo.sec.gov"}
+    for fund, host in hosts.items():
+        for item in documents.get(fund, {}).get("changes", []):
+            evidence = item["current"]["evidence"]
+            previous = item["previous"]["evidence"]
+            if any(row["fund"] != fund or row["role"] != "auditor" or
+                   urlsplit(row["url"]).scheme != "https" or urlsplit(row["url"]).netloc != host
+                   for row in (evidence, previous)):
+                raise ValueError("Provider change does not match the expected issuer, fund and role.")
+            key = digest([fund, item["id"]])
+            read(conn, """
+                MATCH (f:Fund {id:$fund})
+                MERGE (n:ProviderDocumentFinding {id:$id})
+                ON CREATE SET n.status='pending', n.evidence=$payload
+                MERGE (f)-[:HAS_PROVIDER_FINDING]->(n)
+                """, fund=fund, id=key, payload=canonical(item))
+
+
+def provider_findings(conn):
+    return read(conn, """
+        MATCH (f:Fund)-[:HAS_PROVIDER_FINDING]->(n:ProviderDocumentFinding)
+        RETURN f.id AS fund, n.id AS id, n.status AS status, n.reason AS reason, n.reviewedAt AS reviewed_at
+        ORDER BY fund, id
+        """)
+
+
+def acknowledge_provider_finding(conn, key, reason):
+    if not isinstance(reason, str) or not reason.strip() or len(reason) > 500:
+        raise ValueError("Enter a review note of up to 500 characters.")
+    rows = read(conn, """
+        MATCH (n:ProviderDocumentFinding {id:$id, status:'pending'})
+        SET n.status='reviewed', n.reason=$reason, n.reviewedAt=$now
+        RETURN n.id AS id
+        """, id=key, reason=reason.strip(), now=datetime.now(UTC).isoformat())
+    if not rows:
+        raise ValueError("Only pending provider findings can be reviewed.")
+    return provider_findings(conn)

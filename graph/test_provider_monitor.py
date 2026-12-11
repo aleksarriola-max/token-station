@@ -31,3 +31,32 @@ class ProviderMonitorTest(unittest.TestCase):
         self.assertEqual(benji["changes"][0]["status"], "pending_review")
         self.assertEqual(benji["changes"][0]["changed"], ["value"])
         self.assertNotIn("changes", state["ousg"])
+
+    def test_graph_review_survives_feed_reimport_and_does_not_mutate_audits(self):
+        from test_review import ReviewTest
+        from review import acknowledge_provider_finding, list_audits, provider_findings, sync_provider_findings, transaction
+
+        case = ReviewTest()
+        self.addCleanup(case.doCleanups)
+        case.setUp()
+        conn = case.conn
+        before = list_audits(conn)
+        source = REPORTS["benji"]
+        old = {"fund": "benji", "role": "auditor", "url": source, "value": "Fixture A"}
+        item = {"id": "fixture", "previous": {"evidence": old},
+                "current": {"evidence": {**old, "value": "Fixture B"}}}
+        docs = {"benji": {"changes": [item]}}
+        with transaction(conn):
+            sync_provider_findings(conn, docs)
+            found, = provider_findings(conn)
+            self.assertEqual(found["status"], "pending")
+            acknowledge_provider_finding(conn, found["id"], "Checked the synthetic amendment")
+            sync_provider_findings(conn, docs)
+        reviewed, = provider_findings(conn)
+        self.assertEqual(reviewed["status"], "reviewed")
+        self.assertEqual(reviewed["reason"], "Checked the synthetic amendment")
+        self.assertEqual(list_audits(conn), before)
+        item["current"]["evidence"]["role"] = "custodian"
+        with self.assertRaisesRegex(ValueError, "expected issuer, fund and role"):
+            with transaction(conn):
+                sync_provider_findings(conn, docs)

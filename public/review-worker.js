@@ -61,11 +61,16 @@ self.onmessage = ({data}) => {
         args = await response.json()
         if (!Array.isArray(args.positions)) throw new Error('Invalid reviewed publication feed.')
       }
+      if (data.path === '/api/provider-findings/sync' && !replay) {
+        const feed = await (await resource('/api/issuer/ousg')).json()
+        if (feed.schema !== 1) throw new Error('Invalid issuer review feed.')
+        args = { providerDocuments: feed.provider_documents ?? {} }
+      }
       if (data.path === '/api/publications/check' && !replay) {
         try {
           const feed = await (await resource('/api/issuer/ousg')).json()
           if (feed.schema !== 1 || !Array.isArray(feed.approved)) throw new Error('Invalid issuer review feed.')
-          args = { ...args, approved: feed.approved }
+          args = { ...args, approved: feed.approved, providerDocuments: feed.provider_documents ?? {} }
         } catch {
           issuerFeedUnavailable = true
         }

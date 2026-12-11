@@ -1,4 +1,7 @@
 import { useEffect, useState } from 'react'
+import { browserReviews, reviewRequest } from './reviewFetch'
+
+type Finding = {id: string; fund: string; status: string; reason: string | null; reviewed_at: string | null}
 
 type Portfolio = { as_of: string; source: string; positions: Record<string, number> }
 type Candidate = { id: string; publication: Portfolio; prior: Portfolio; status: string }
@@ -13,6 +16,17 @@ type Feed = { observed: { publication: Portfolio; checked_at: string }; candidat
 export function IssuerMonitor() {
   const [feed, setFeed] = useState<Feed>()
   const [error, setError] = useState('')
+  const [findings, setFindings] = useState<Finding[]>()
+  const [findingError, setFindingError] = useState('')
+  async function runFindingRequest(action: 'sync' | 'review', args: Record<string, string> = {}) {
+    setFindingError('')
+    try {
+      const result = await reviewRequest<{findings: Finding[]}>('/api/provider-findings/' + action, {
+        method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(args),
+      })
+      setFindings(result.findings)
+    } catch (error) { setFindingError(String(error)) }
+  }
   useEffect(() => {
     const controller = new AbortController()
     fetch('/api/issuer/ousg', {signal:controller.signal})
@@ -63,6 +77,23 @@ export function IssuerMonitor() {
         </details>)}
       </li>)}</ul>
     </details>}
+    {browserReviews && feed?.provider_documents && <section>
+      <h3>Local provider evidence reviews</h3>
+      <button type="button" onClick={() => void runFindingRequest('sync')}>Load provider findings</button>
+      {findingError && <p role="alert">{findingError}</p>}
+      {findings?.length === 0 && <p>No provider corrections recorded.</p>}
+      {findings?.map(finding => <div key={finding.id}>
+        <p>{finding.fund.toUpperCase()} auditor document · {finding.status}{finding.reason && ' · ' + finding.reason}</p>
+        {finding.status === 'pending' && <form onSubmit={event => {
+          event.preventDefault()
+          const reason = String(new FormData(event.currentTarget).get('reason') ?? '')
+          void runFindingRequest('review', {id: finding.id, reason})
+        }}>
+          <label>Review note<input name="reason" required maxLength={500} /></label>
+          <button>Mark finding reviewed</button>
+        </form>}
+      </div>)}
+    </section>}
     <a href="?example=issuer#/switch">Try issuer detection and approval in a private example</a>
   </section>
 }

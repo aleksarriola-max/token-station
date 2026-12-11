@@ -29,7 +29,13 @@ class Connection:
 
 def dispatch(method, path, args):
     conn = Connection()
+    if path == "/api/provider-findings/sync" and method == "POST":
+        review.sync_provider_findings(conn, args["providerDocuments"])
+        return {"findings": review.provider_findings(conn)}
+    if path == "/api/provider-findings/review" and method == "POST":
+        return {"findings": review.acknowledge_provider_finding(conn, args["id"], args["reason"])}
     if path == "/api/publications/check" and method == "POST":
+        review.sync_provider_findings(conn, args.get("providerDocuments", {}))
         return review.sync_publications(conn, review.curated_publications(args["positions"]) + args.get("approved", []))
     if ousgReplay and method == "POST" and path in ("/example/detect", "/example/prepare"):
         review.LINKS = Path("/home/pyodide/positions.json")
