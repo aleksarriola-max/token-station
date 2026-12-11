@@ -70,7 +70,15 @@ export function ControlRoom({ item, revisions, onOpen, example, version = 0 }: {
           <p className="cr-live" role="status">{crossings > 0 && previous != null && current != null
             ? `Approved · ${pct(previous)} → ${pct(current)} across the ${g.limitLabel.replace(' limit', '')} limit.` : ''}</p>
         </> : <><h3>Set a limit to watch</h3><p>Open this audit and save a maximum {O} weight to track it against each approved {T} publication.</p></>}
-        {item.origin === 'buidl' && item.limitBps != null && <Destinations key={item.id + ':' + item.limitBps + ':' + item.revisions} item={item} />}
+        {alert && <details className="cr-compare">
+          <summary>See why this audit changed</summary>
+          <ol>
+            <li><a href={alert.source}>{publisher(alert.source)} portfolio dated {alert.date}</a> was approved.</li>
+            <li>{T}'s documented holding in {O} moved from {pct(alert.prior)} to {pct(alert.weight)}.</li>
+            <li>The new weight exceeded this audit's saved {pct(alert.maximum)} limit.</li>
+          </ol>
+        </details>}
+        {item.origin === 'buidl' && item.limitBps != null && <Destinations key={item.id + ':' + item.limitBps + ':' + item.revisions + ':' + version} item={item} />}
       </div>
       <aside className="cr-card cr-aside">
         <small className="cr-eyebrow">APPROVED PUBLICATION</small>
@@ -127,7 +135,7 @@ function Destinations({ item }: { item: ControlAudit }) {
             {row.position && <> · <a href={row.position.source}>{row.position.date}</a></>}</span>
           <span className={row.access.status === 'matched' ? 'cr-ok' : 'cr-gap'}>
             {row.access.status === 'matched' ? 'Documented profile match' : 'Needs issuer eligibility terms for this profile'}</span>
-          {row.target === 'ustb' && w == null && <EvidenceInvestigation />}
+          {row.target === 'ustb' && <EvidenceInvestigation auditId={item.id} />}
           <details><summary>Evidence</summary>
             <h4>Investor eligibility</h4><EvidenceList rows={row.access.evidence} />
             <h4>Entry minimum</h4><EvidenceList rows={row.minimums} />
@@ -141,19 +149,24 @@ function Destinations({ item }: { item: ControlAudit }) {
 
 type Investigation = {
   status: string
+  saved: boolean
+  maximum: number
+  submissions: {id: string; status: string; source: string; reason: string | null}[]
   findings: {id: string; fund: string; source: string; date: string | null; summary: string; reason: string}[]
 }
 
 /** Main's USTB evidence investigation, unchanged, shown in the USTB row when its weight is unverified. */
-function EvidenceInvestigation() {
+function EvidenceInvestigation({ auditId }: { auditId: string }) {
   const [result, setResult] = useState<Investigation>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  async function investigate() {
+  async function investigate(save = false) {
     setBusy(true)
     setError('')
     try {
-      setResult(await reviewRequest<Investigation>('/api/investigate'))
+      const request = save ? { method: 'POST', body: JSON.stringify({ audit: auditId }),
+        headers: { 'Content-Type': 'application/json' } } : undefined
+      setResult(await reviewRequest<Investigation>('/api/investigate?audit=' + auditId, request))
     } catch (err) { setError(String(err)) }
     finally { setBusy(false) }
   }
@@ -169,10 +182,35 @@ function EvidenceInvestigation() {
     </button>
     {error && <p role="alert">{error}</p>}
     {result && <section><h5>USTB / BUIDL evidence investigation</h5>
-      <p role="status">{result.status === 'conflict'
+      <p role="status">{result.submissions.some(submission => submission.status === "accepted") ? "An approved disclosure is available. Check the comparison for the current weight." : result.status === 'conflict'
         ? 'Sources disagree about the BUIDL weight at the same portfolio cutoff.'
         : result.status === 'supported' ? 'A dated USTB disclosure supports the BUIDL weight.'
         : 'Exposure remains unverified in the checked sources. A dated USTB portfolio disclosure reporting BUIDL weight is needed.'}</p>
+      <p>{result.saved ? 'Investigation saved to this audit.' : 'Save this evidence gap for follow-up.'} Current audit limit: {result.maximum / 100}%.</p>
+      {!result.saved && <button type="button" disabled={busy} onClick={() => void investigate(true)}>Save investigation</button>}
+      {result.saved && <form onSubmit={async event => {
+        event.preventDefault()
+        const fields = Object.fromEntries(new FormData(event.currentTarget))
+        setBusy(true)
+        try {
+          await reviewRequest('/api/investigate/evidence', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ audit: auditId, ...fields }),
+          })
+          await investigate()
+        } catch (err) { setError(String(err)) }
+        finally { setBusy(false) }
+      }}>
+        <label>Official Superstate disclosure<input name="source" type="url" required /></label>
+        <label>Portfolio cutoff<input name="date" type="date" required /></label>
+        <label>Reported BUIDL weight (%)<input name="percent" type="number" min="0" max="100" step="0.01" required /></label>
+        <button disabled={busy}>Submit for review</button>
+      </form>}
+      {result.submissions.length > 0 && <ul>{result.submissions.map(submission => <li key={submission.id}>
+        <a href={submission.source}>Submitted disclosure</a> · {submission.status}
+        {submission.reason && ' · ' + submission.reason}
+        {submission.status === 'pending' && ' · Refresh publications in the evidence desk to review.'}
+      </li>)}</ul>}
       <ul>{result.findings.map(doc => <li key={doc.id}>
         <strong>{doc.fund.toUpperCase()} · {reasons[doc.reason]}</strong>
         <p>{doc.summary} <a href={doc.source}>{doc.date ?? 'View issuer document'}</a></p>

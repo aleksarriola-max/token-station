@@ -91,3 +91,24 @@ def pending(conn):
             prior = {"id": active[0]["id"], **json.loads(active[0]["payload"])}
         result.append({**item, **pub, "prior": prior})
     return result
+
+
+def stage_ustb_evidence(conn, audit, date, percent, source):
+    from urllib.parse import urlsplit
+    from review import exposure_investigation
+
+    if not all(isinstance(value, str) for value in (audit, date, percent, source)):
+        raise ValueError("Enter a cutoff, weight and issuer source.")
+    url = urlsplit(source)
+    if url.scheme != "https" or url.netloc not in ("www.superstate.com", "superstate.com", "docs.superstate.com"):
+        raise ValueError("Use an official HTTPS Superstate disclosure.")
+    if any(char in date + percent for char in "\r\n,"):
+        raise ValueError("Enter one position weight for the portfolio cutoff.")
+    exposure_investigation(conn, audit, save=True)
+    candidate = stage(conn, f"fund,as_of,underlying,weight_percent\nustb,{date},buidl,{percent}", source)
+    read(conn, """
+        MATCH (:SwitchAudit {id:$audit})-[:HAS_INVESTIGATION]->(i:ExposureInvestigation),
+              (c:Candidate {id:$candidate})
+        MERGE (i)-[:SUBMITTED_EVIDENCE]->(c)
+        """, audit=audit, candidate=candidate["id"])
+    return candidate

@@ -6,7 +6,7 @@ from pathlib import Path
 import review
 from review import history, list_audits, record
 from fee_watch import current_fees, watch_fee
-from candidates import pending, decide, stage
+from candidates import pending, decide, stage, stage_ustb_evidence
 
 
 class Row(dict):
@@ -31,7 +31,7 @@ def dispatch(method, path, args):
     conn = Connection()
     if path == "/api/publications/check" and method == "POST":
         return review.sync_publications(conn, review.curated_publications(args["positions"]) + args.get("approved", []))
-    if ousgReplay and method == "POST" and path == "/example/detect":
+    if ousgReplay and method == "POST" and path in ("/example/detect", "/example/prepare"):
         review.LINKS = Path("/home/pyodide/positions.json")
         pub = next(p for p in review.curated_publications()
                    if p["fund"] == "ousg" and p["as_of"] == "2026-12-09")
@@ -40,7 +40,14 @@ def dispatch(method, path, args):
         rows = ["fund,as_of,underlying,weight_percent"]
         for fund, bps in sorted(pub["positions"].items()):
             rows.append(f"ousg,{pub['as_of']},{fund},{bps // 100}.{bps % 100:02d}")
-        return stage(conn, "\n".join(rows), pub["source"])
+        candidate = stage(conn, "\n".join(rows), pub["source"])
+        if path == "/example/detect":
+            return candidate
+        key, _ = record(conn, "buidl", "ousg", "us_qualified_purchaser")
+        record(conn, "benji", "ustb", "us_qualified_purchaser")
+        if next(a for a in list_audits(conn) if a["id"] == key)["limitBps"] is None:
+            review.set_limit(conn, key, 3200)
+        return {"revisions": history(conn, key), "audits": list_audits(conn), "candidate": candidate}
     if ousgReplay and method == "POST" and path in ("/example/open", "/example/apply"):
         key, _ = record(conn, "buidl", "ousg", "us_qualified_purchaser")
         record(conn, "benji", "ustb", "us_qualified_purchaser")
@@ -60,8 +67,10 @@ def dispatch(method, path, args):
         return {"id": key, "revisions": history(conn, key)}
     if path == "/api/exposure-limit" and method == "POST":
         return review.set_limit(conn, args["audit"], args["bps"])
-    if path == "/api/investigate" and method == "GET":
-        return review.investigate_exposure(conn, "ustb")
+    if path == "/api/investigate/evidence" and method == "POST":
+        return stage_ustb_evidence(conn, **args)
+    if path == "/api/investigate" and method in ("GET", "POST"):
+        return review.exposure_investigation(conn, args["audit"], save=method == "POST")
     if path == "/api/destinations" and method == "GET":
         return review.compare_destinations(conn, args["audit"])
     if path == "/api/fees" and method == "GET":

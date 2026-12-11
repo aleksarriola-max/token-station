@@ -257,11 +257,12 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
     finally { setBusy(false) }
   }
   const [busy, setBusy] = useState(false)
-  async function historical(apply: boolean) {
+  async function historical(apply: boolean, prepare = false) {
     setBusy(true)
     try {
       const result = await reviewRequest<{ revisions: Revision[]; audits: SavedReview[]; change: {replayed: boolean; revised: string[]} | null }>(
-        apply ? '/example/apply' : '/example/open', { method: 'POST' })
+        prepare ? '/example/prepare' : apply ? '/example/apply' : '/example/open', { method: 'POST' })
+      if (prepare) setCandidateVersion(v => v + 1)
       setSaved(result.audits)
       setRevisions(result.revisions)
       setSelectedRevision(0)
@@ -331,7 +332,7 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
     ...(audit.access.status !== 'matched' ? [{ title: `${T} eligibility terms`, text: `Find issuer terms that confirm whether this investor profile may enter ${T}.` }] : []),
   ]
   const example = issuerExample ? 'ISSUER APPROVAL EXAMPLE' : replay ? 'HISTORICAL EXAMPLE' : null
-  const desk = <CandidateReview version={candidateVersion} onDecision={() => void refresh()} approved={approved} needed={needed} />
+  const desk = <CandidateReview version={candidateVersion} onDecision={() => { setCandidateVersion(value => value + 1); void refresh() }} approved={approved} needed={needed} />
   return <div className="audit">
     <header className="audit-head">
       <small className="cr-eyebrow">TOKEN STATION · AUDIT A SWITCH</small>
@@ -346,6 +347,7 @@ export default function SwitchAudit({ persona }: { persona: Persona }) {
         url.searchParams.set('demoRun', crypto.randomUUID())
         location.assign(url.href)
       }}>Restart example</button>
+      {issuerExample && <button disabled={busy} onClick={() => void historical(false, true)}>Prepare judge walkthrough</button>}
       <button disabled={busy} onClick={() => void historical(false)}>Open example audits</button>
       {issuerExample ? <button disabled={busy || !saved.length} onClick={() => void detectExample()}>Detect December 9 issuer publication</button>
         : <button disabled={busy || !saved.length} onClick={() => void historical(true)}>Apply December 9 OUSG publication</button>}

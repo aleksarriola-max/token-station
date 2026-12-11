@@ -396,3 +396,37 @@ def investigate_exposure(conn, target, documents=EVIDENCE):
     conflict = any(len(weights) > 1 for weights in weights_by_date.values())
     return {"findings": findings, "status": "conflict" if conflict else
             "supported" if supported else "unverified"}
+
+
+def exposure_investigation(conn, audit_id, *, save=False):
+    """Review the same evidence gap across sessions using the audit as its owner."""
+    audits = read(conn, """
+        MATCH (a:SwitchAudit {id:$audit})
+        WHERE a.origin='buidl' AND a.limitBps IS NOT NULL
+        RETURN a.id AS id, a.limitBps AS maximum
+        """, audit=audit_id)
+    if not audits:
+        raise ValueError("Save a BUIDL exposure limit before opening an investigation.")
+
+    result = investigate_exposure(conn, "ustb")
+    key = digest([audit_id, "ustb", "buidl"])
+    if save:
+        read(conn, """
+            MATCH (a:SwitchAudit {id:$audit}), (f:Fund {id:'ustb'}), (u:Fund {id:'buidl'})
+            MERGE (i:ExposureInvestigation {id:$id})
+            SET i.result=$result
+            MERGE (a)-[:HAS_INVESTIGATION]->(i)
+            MERGE (i)-[:INVESTIGATES_DESTINATION]->(f)
+            MERGE (i)-[:INVESTIGATES_HOLDING]->(u)
+            """, audit=audit_id, id=key, result=canonical(result))
+    saved = read(conn, """
+        MATCH (:SwitchAudit {id:$audit})-[:HAS_INVESTIGATION]->(i:ExposureInvestigation {id:$id})
+        RETURN i.result AS result
+        """, audit=audit_id, id=key)
+    submissions = read(conn, """
+        MATCH (:SwitchAudit {id:$audit})-[:HAS_INVESTIGATION]->(:ExposureInvestigation {id:$id})
+              -[:SUBMITTED_EVIDENCE]->(c:Candidate)
+        RETURN c.id AS id, c.status AS status, c.source AS source, c.reason AS reason ORDER BY id
+        """, audit=audit_id, id=key)
+    return {**(json.loads(saved[0]["result"]) if saved else result), "submissions": submissions,
+            "saved": bool(saved), "maximum": audits[0]["maximum"]}

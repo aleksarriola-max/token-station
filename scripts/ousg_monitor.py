@@ -106,13 +106,30 @@ def update(state, pub, now, action="scan", candidate="", reviewer="", reason="")
         state["approved"].append(event)
 
 
+def record_attempt(state, at, status, cutoff=None):
+    attempts = state.setdefault("attempts", [])
+    attempts.append({"at": at, "status": status, "cutoff": cutoff})
+    del attempts[:-48]
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("file", type=Path)
     args = parser.parse_args()
     state = json.loads(args.file.read_text()) if args.file.exists() else {"schema":1,"candidates":[],"approved":[]}
-    pub = observe()
-    update(state, pub, datetime.now(timezone.utc).isoformat(), os.getenv("DECISION") or "scan",
+    now = datetime.now(timezone.utc).isoformat()
+    action = os.getenv("DECISION") or "scan"
+    try:
+        pub = observe()
+    except Exception as exc:
+        record_attempt(state, now, "source_failed")
+        args.file.write_text(json.dumps(state, indent=2)+"\n")
+        raise SystemExit("Issuer source check failed: " + type(exc).__name__) from exc
+    previous_pending = {item["id"] for item in state["candidates"] if item["status"] == "pending"}
+    update(state, pub, now, action,
            os.getenv("CANDIDATE",""), os.getenv("GITHUB_ACTOR",""), os.getenv("RATIONALE",""))
+    pending_ids = {item["id"] for item in state["candidates"] if item["status"] == "pending"}
+    status = "new_pending" if pending_ids - previous_pending else "pending_review" if pending_ids else "no_change"
+    record_attempt(state, now, status if action == "scan" else action, pub["as_of"])
     args.file.write_text(json.dumps(state, indent=2)+"\n")
     print("Verified issuer portfolio", pub["as_of"], pub["positions"])

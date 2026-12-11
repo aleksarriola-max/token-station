@@ -32,3 +32,45 @@ class ExposureTest(ReviewTest):
         self.assertEqual(rows["ousg"]["position"]["weight"], 3341)
         self.assertIsNone(rows["ustb"]["position"])
         self.assertEqual(list_audits(self.conn), original)
+
+    def test_investigation_persists_without_modifying_the_audit(self):
+        from review import exposure_investigation
+        with transaction(self.conn):
+            set_limit(self.conn, self.related, 3200)
+        before = list_audits(self.conn)
+        self.assertFalse(exposure_investigation(self.conn, self.related)["saved"])
+        with transaction(self.conn):
+            for _ in range(2):
+                self.assertTrue(exposure_investigation(self.conn, self.related, save=True)["saved"])
+        self.assertEqual(exposure_investigation(self.conn, self.related)["status"], "unverified")
+        self.assertEqual(list_audits(self.conn), before)
+
+    def test_submitted_disclosure_changes_comparison_only_after_approval(self):
+        from candidates import decide, stage_ustb_evidence
+        from review import compare_destinations, exposure_investigation
+        source = "https://docs.superstate.com/synthetic-test"
+        with transaction(self.conn):
+            set_limit(self.conn, self.related, 3200)
+            proposal = stage_ustb_evidence(self.conn, self.related, "2026-12-11", "12.34", source)
+        def position():
+            return next(row["position"] for row in compare_destinations(self.conn, self.related)["rows"]
+                        if row["target"] == "ustb")
+        self.assertIsNone(position())
+        with transaction(self.conn):
+            decide(self.conn, proposal["id"], True, "Fixture reviewer", "Synthetic test disclosure")
+        self.assertEqual(position()["weight"], 1234)
+        saved = exposure_investigation(self.conn, self.related)
+        self.assertEqual(saved["submissions"][0]["status"], "accepted")
+
+    def test_rejection_keeps_exposure_unknown_and_retry_keeps_decision(self):
+        from candidates import decide, stage_ustb_evidence
+        from review import compare_destinations, exposure_investigation
+        args = (self.related, "2026-12-11", "12.34", "https://docs.superstate.com/synthetic-rejection")
+        with transaction(self.conn):
+            set_limit(self.conn, self.related, 3200)
+            proposal = stage_ustb_evidence(self.conn, *args)
+            decide(self.conn, proposal["id"], False, "Fixture reviewer", "Not a holdings disclosure")
+            self.assertEqual(stage_ustb_evidence(self.conn, *args)["status"], "rejected")
+        ustb = next(row for row in compare_destinations(self.conn, self.related)["rows"] if row["target"] == "ustb")
+        self.assertIsNone(ustb["position"])
+        self.assertEqual(len(exposure_investigation(self.conn, self.related)["submissions"]), 1)

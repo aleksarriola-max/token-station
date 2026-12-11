@@ -49,8 +49,11 @@ class Handler(SimpleHTTPRequestHandler):
             key = url.path.removeprefix("/api/reviews/")
             with WORKSPACE_LOCK, relate.connect(str(self.workspace), read_only=True) as conn:
                 if url.path == "/api/investigate":
-                    from review import investigate_exposure
-                    self.send_json(investigate_exposure(conn, "ustb"))
+                    from review import exposure_investigation
+                    try:
+                        self.send_json(exposure_investigation(conn, parse_qs(url.query).get("audit", [""])[0]))
+                    except ValueError as exc:
+                        self.send_json({"error": str(exc)}, 400)
                 elif url.path == "/api/destinations":
                     from review import compare_destinations
                     try:
@@ -83,7 +86,7 @@ class Handler(SimpleHTTPRequestHandler):
         return super().do_GET()
 
     def do_POST(self):
-        if self.path not in ("/api/publications/check", "/api/reviews", "/api/candidates/decision", "/api/fees/watch", "/api/exposure-limit"):
+        if self.path not in ("/api/publications/check", "/api/reviews", "/api/candidates/decision", "/api/fees/watch", "/api/exposure-limit", "/api/investigate", "/api/investigate/evidence"):
             self.send_json({"error": "Unknown route."}, 404)
             return
         if self.workspace is None:
@@ -105,6 +108,18 @@ class Handler(SimpleHTTPRequestHandler):
             if self.path == "/api/publications/check":
                 with WORKSPACE_LOCK, relate.connect(str(self.workspace)) as conn, transaction(conn):
                     result = sync_publications(conn, curated_publications())
+                self.send_json(result)
+                return
+            if self.path == "/api/investigate/evidence":
+                from candidates import stage_ustb_evidence
+                with WORKSPACE_LOCK, relate.connect(str(self.workspace)) as conn, transaction(conn):
+                    result = stage_ustb_evidence(conn, **payload)
+                self.send_json(result)
+                return
+            if self.path == "/api/investigate":
+                from review import exposure_investigation
+                with WORKSPACE_LOCK, relate.connect(str(self.workspace)) as conn, transaction(conn):
+                    result = exposure_investigation(conn, payload.get("audit"), save=True)
                 self.send_json(result)
                 return
             if self.path == "/api/exposure-limit":

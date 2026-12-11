@@ -33,12 +33,14 @@ jobs:
         with:
           ref: issuer-feed
           path: feed
-      - run: python scripts/ousg_monitor.py feed/ousg-feed.json
+      - id: observe
+        run: python scripts/ousg_monitor.py feed/ousg-feed.json
         env:
           DECISION: ${{ inputs.decision }}
           CANDIDATE: ${{ inputs.candidate }}
           RATIONALE: ${{ inputs.rationale }}
-      - working-directory: feed
+      - if: always() && steps.observe.outcome != 'skipped'
+        working-directory: feed
         run: |
           git config user.name 'Token Station issuer monitor'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'

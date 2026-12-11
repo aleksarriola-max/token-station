@@ -1,10 +1,21 @@
 """Compare keyword-only acceptance with Relate evidence checks on labeled cases."""
 import argparse
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from statistics import median, quantiles
 from time import perf_counter
 
 import relate
-from review import EVIDENCE, investigate_exposure
+from review import EVIDENCE, apply_on, calculate, curated_publications, history, initialize, investigate_exposure, record, transaction
+
+
+def metadata_status(documents):
+    weights_by_date = {}
+    for doc in documents:
+        if doc["fund"] == "ustb" and doc["kind"] == "portfolio" and doc["date"] and doc["weight"] is not None:
+            weights_by_date.setdefault(doc["date"], set()).add(doc["weight"])
+    return ("conflict" if any(len(weights) > 1 for weights in weights_by_date.values())
+            else "supported" if weights_by_date else "unverified")
 
 
 def run(rounds, scale):
@@ -22,7 +33,7 @@ def run(rounds, scale):
     with relate.connect(":memory:") as conn:
         conn.execute("CREATE (:Fund {id:'ustb'}), (:Fund {id:'ousg'}), (:Fund {id:'buidl'})")
         timings = []
-        keyword_correct = relate_correct = 0
+        keyword_correct = metadata_correct = relate_correct = 0
         for label, corpus, expected in cases:
             docs = list(corpus) + distractors
             keyword = "supported" if any("buidl" in doc["summary"].lower() for doc in docs) else "unverified"
@@ -32,13 +43,47 @@ def run(rounds, scale):
                 timings.append(1000 * (perf_counter() - started))
             actual = result["status"]
             keyword_correct += keyword == expected
+            metadata = metadata_status(docs)
+            metadata_correct += metadata == expected
             relate_correct += actual == expected
-            print(f"{label}: expected={expected}, keyword={keyword}, relate={actual}")
-        print(f"Keyword {keyword_correct}/{len(cases)}; Relate {relate_correct}/{len(cases)}")
+            print(f"{label}: expected={expected}, keyword={keyword}, metadata={metadata}, relate={actual}")
+        print(f"Keyword {keyword_correct}/{len(cases)}; metadata {metadata_correct}/{len(cases)}; Relate {relate_correct}/{len(cases)}")
         print(f"Relate native query and evidence assembly: median {median(timings):.2f} ms, "
               f"p95 {quantiles(timings, n=20, method='inclusive')[18]:.2f} ms, {len(timings)} samples.")
-        if relate_correct != len(cases):
+        if relate_correct != len(cases) or metadata_correct != len(cases):
             raise SystemExit(1)
+
+
+def benchmark_correction():
+    from itertools import permutations, product
+    from switch_audit import FUNDS, PERSONAS
+
+    with TemporaryDirectory() as directory:
+        path = Path(directory) / "benchmark.rl"
+        initialize(path, bootstrap_latest=False)
+        with relate.connect(str(path)) as conn, transaction(conn):
+            cases = list(product(permutations(FUNDS, 2), PERSONAS))
+            audits = {record(conn, *pair, persona)[0]: (*pair, persona) for pair, persona in cases}
+            latest = next(p for p in curated_publications() if p["fund"] == "ousg" and p["as_of"] == "2026-12-09")
+            first = apply_on(conn, latest)
+            before = {key: history(conn, key)[0]["result"] for key in audits}
+            correction = {**latest, "supersedes": first["publication"],
+                          "positions": {**latest["positions"], "buidl": 3300}}
+            started = perf_counter()
+            result = apply_on(conn, correction)
+            selective_ms = (perf_counter() - started) * 1000
+            started = perf_counter()
+            exhaustive = {key for key, args in audits.items() if calculate(conn, *args)[0] != before[key]}
+            exhaustive_ms = (perf_counter() - started) * 1000
+            actual = set(result["revised"])
+            false_positives = len(actual - exhaustive)
+            missed = len(exhaustive - actual)
+            replay = apply_on(conn, correction)
+            print(f"Correction: {len(audits)} saved audits, {len(result['evaluated'])} selectively evaluated, "
+                  f"{len(actual)} revised, {false_positives} extra, {missed} missed.")
+            print(f"Selective ingestion and revisions: {selective_ms:.2f} ms; exhaustive read-only check: {exhaustive_ms:.2f} ms.")
+            if false_positives or missed or replay["revised"] or not replay["replayed"]:
+                raise SystemExit(1)
 
 
 if __name__ == "__main__":
@@ -49,3 +94,4 @@ if __name__ == "__main__":
     if args.rounds < 1 or args.distractors < 0:
         parser.error("Use positive rounds and a nonnegative distractor count.")
     run(args.rounds, args.distractors)
+    benchmark_correction()

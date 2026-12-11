@@ -348,4 +348,6 @@ Run the native benchmark after installing the graph requirements:
 
     python graph/benchmark_evidence.py --rounds 20 --distractors 1000
 
-It compares a simple BUIDL keyword match with the same Relate classification query used in the app. The six labeled cases combine the shipped corpus with synthetic controls. Timings cover query execution and evidence assembly in native Python, and depend on the machine.
+It compares a simple BUIDL keyword match with the same Relate classification query used in the app. The six labeled cases also include a same-metadata reference filter and combine the shipped corpus with synthetic controls. Timings cover query execution and evidence assembly in native Python, and depend on the machine.
+
+The benchmark then applies a synthetic same-cutoff correction to a workload stored in a temporary Relate file. It reports extra and missed revisions across all ordered fund pairs and profiles, compared with an exhaustive recomputation, and verifies idempotent replay.
