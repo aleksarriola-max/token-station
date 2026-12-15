@@ -48,7 +48,7 @@
           "benji": 880
         }
       },
-      "status": "pending",
+      "status": "superseded",
       "detected_at": "2026-12-12T09:42:36.024676+00:00",
       "detection_capture": {
         "source": "https://ondo.finance/ousg",
@@ -57,28 +57,60 @@
         "locator": "Portfolio Overview",
         "captured_at": "2026-12-12T09:42:36.024676+00:00"
       }
+    },
+    {
+      "id": "b9c807f2c93cb59f1b9b3db2dfc38834f86596c276ae6b4d8a9ccf76d8db04f6",
+      "publication": {
+        "fund": "ousg",
+        "as_of": "2026-12-14",
+        "source": "https://ondo.finance/ousg",
+        "coverage": "partial",
+        "positions": {
+          "buidl": 3335,
+          "benji": 940
+        }
+      },
+      "prior": {
+        "fund": "ousg",
+        "as_of": "2026-12-09",
+        "source": "https://ondo.finance/ousg",
+        "coverage": "partial",
+        "positions": {
+          "buidl": 3341,
+          "benji": 880
+        }
+      },
+      "status": "pending",
+      "detected_at": "2026-12-15T14:04:18.967019+00:00",
+      "detection_capture": {
+        "source": "https://ondo.finance/ousg",
+        "body_sha256": "6784ab647a6f69a6448f19a5b7762553ac8e9ce6bf73c79ccc0eab0dcd8fe27e",
+        "body_bytes": 591364,
+        "locator": "Portfolio Overview",
+        "captured_at": "2026-12-15T14:04:18.967019+00:00"
+      }
     }
   ],
   "approved": [],
   "observed": {
     "publication": {
       "fund": "ousg",
-      "as_of": "2026-12-11",
+      "as_of": "2026-12-14",
       "source": "https://ondo.finance/ousg",
       "coverage": "partial",
       "positions": {
-        "buidl": 3272,
-        "benji": 1082
+        "buidl": 3335,
+        "benji": 940
       }
     },
-    "checked_at": "2026-12-14T14:22:57.931442+00:00",
-    "id": "3018b631b5326efd1a2d9540ee9333b13411ca52fbf679257fd6653785e6c04c",
+    "checked_at": "2026-12-15T14:04:18.967019+00:00",
+    "id": "b9c807f2c93cb59f1b9b3db2dfc38834f86596c276ae6b4d8a9ccf76d8db04f6",
     "capture": {
       "source": "https://ondo.finance/ousg",
-      "body_sha256": "5cf51003c3d64e71c2ac6d0f8c786b533cc18e1b8bdd046e3cb3a30e9e393f80",
-      "body_bytes": 591169,
+      "body_sha256": "6784ab647a6f69a6448f19a5b7762553ac8e9ce6bf73c79ccc0eab0dcd8fe27e",
+      "body_bytes": 591364,
       "locator": "Portfolio Overview",
-      "captured_at": "2026-12-14T14:22:57.931442+00:00"
+      "captured_at": "2026-12-15T14:04:18.967019+00:00"
     }
   },
   "attempts": [
@@ -166,6 +198,11 @@
       "at": "2026-12-14T14:22:57.931442+00:00",
       "status": "pending_review",
       "cutoff": "2026-12-11"
+    },
+    {
+      "at": "2026-12-15T14:04:18.967019+00:00",
+      "status": "new_pending",
+      "cutoff": "2026-12-14"
     }
   ],
   "provider_documents": {
@@ -234,6 +271,10 @@
         {
           "at": "2026-12-14T14:23:00.649759+00:00",
           "status": "unchanged"
+        },
+        {
+          "at": "2026-12-15T14:04:22.109331+00:00",
+          "status": "unchanged"
         }
       ],
       "verified": {
@@ -248,7 +289,7 @@
           "scope": "Financial statements and financial highlights for the fiscal year ended March 31, 2026."
         },
         "sha256": "71cf8259d5f56807ec13108d01a5e008c1eeefde06243809eb42091f86002738",
-        "checked_at": "2026-12-14T14:23:00.649759+00:00"
+        "checked_at": "2026-12-15T14:04:22.109331+00:00"
       }
     },
     "ousg": {
@@ -316,6 +357,10 @@
         {
           "at": "2026-12-14T14:23:00.649759+00:00",
           "status": "unchanged"
+        },
+        {
+          "at": "2026-12-15T14:04:22.109331+00:00",
+          "status": "unchanged"
         }
       ],
       "verified": {
@@ -330,13 +375,13 @@
           "scope": "Auditing firm listed in Ondo Capital Management's Form ADV dated 2026-05-13 for Ondo I LP."
         },
         "sha256": "9bdfa42e96dd67c84bfddc763e445bc93f4061d4d16999900d6daa77a7278813",
-        "checked_at": "2026-12-14T14:23:00.649759+00:00"
+        "checked_at": "2026-12-15T14:04:22.109331+00:00"
       }
     }
   },
   "benji_filing_discovery": {
     "status": "checked",
-    "last_attempt": "2026-12-14T14:23:00.649759+00:00",
+    "last_attempt": "2026-12-15T14:04:22.109331+00:00",
     "failures": [],
     "checked_in_window": 12,
     "examined": {
@@ -875,7 +920,7 @@
       }
     },
     "window_size": 12,
-    "last_success": "2026-12-14T14:23:00.649759+00:00"
+    "last_success": "2026-12-15T14:04:22.109331+00:00"
   },
   "ustb_holdings_discovery": {
     "verified": {
@@ -885,20 +930,20 @@
         "source": "https://superstate.com/assets/ustb",
         "rows": 41,
         "buidl_weight_bps": null,
-        "table_sha256": "4f299c65f143062ac180a6d8ff850ed0fcab51e7125f92c38ce3ed96cea81743",
+        "table_sha256": "6bc3589f4d1e2b42cd603a4692f953b25ab55f1c5cd7c68ec32ac5975c750b2e",
         "capture": {
           "source": "https://superstate.com/assets/ustb",
           "locator": "Holdings",
-          "body_sha256": "4365dfe254d226547b6b680e82d401d5b2e430f1fcec1da097b65bf76fc45ef2",
-          "body_bytes": 350993,
-          "captured_at": "2026-12-14T14:23:00.649759+00:00"
+          "body_sha256": "e1cef2a1b2b64d069ea31e37a672c29fbaa52de27d7d80771efd262b8c658bda",
+          "body_bytes": 351087,
+          "captured_at": "2026-12-15T14:04:22.109331+00:00"
         }
       },
-      "checked_at": "2026-12-14T14:23:00.649759+00:00"
+      "checked_at": "2026-12-15T14:04:22.109331+00:00"
     },
     "attempt": {
-      "at": "2026-12-14T14:23:00.649759+00:00",
-      "status": "unchanged"
+      "at": "2026-12-15T14:04:22.109331+00:00",
+      "status": "changed"
     }
   }
 }
