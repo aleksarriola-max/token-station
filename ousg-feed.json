@@ -295,14 +295,14 @@
         "benji": 693
       }
     },
-    "checked_at": "2026-12-23T06:10:56.132173+00:00",
+    "checked_at": "2026-12-23T13:57:41.319460+00:00",
     "id": "566762d0bb24fee435ba5f810392ff53ff7877cc079dc133fb56f153c2bbe0f2",
     "capture": {
       "source": "https://ondo.finance/ousg",
-      "body_sha256": "ef1dac2d3fa587f71bc5dc4d292cea0099b6417976dc7ddd44e4cc0e5b8c2129",
+      "body_sha256": "a3d1fc3ebc0624be4551a3f7d502ec48f0e657bd702c33e1c0dfba6eeb126ce4",
       "body_bytes": 595469,
       "locator": "Portfolio Overview",
-      "captured_at": "2026-12-23T06:10:56.132173+00:00"
+      "captured_at": "2026-12-23T13:57:41.319460+00:00"
     }
   },
   "attempts": [
@@ -495,15 +495,16 @@
       "at": "2026-12-23T06:10:56.132173+00:00",
       "status": "pending_review",
       "cutoff": "2026-12-22"
+    },
+    {
+      "at": "2026-12-23T13:57:41.319460+00:00",
+      "status": "pending_review",
+      "cutoff": "2026-12-22"
     }
   ],
   "provider_documents": {
     "benji": {
       "attempts": [
-        {
-          "at": "2026-12-13T04:36:55.807077+00:00",
-          "status": "unchanged"
-        },
         {
           "at": "2026-12-13T21:50:47.521483+00:00",
           "status": "unchanged"
@@ -594,6 +595,10 @@
         },
         {
           "at": "2026-12-23T06:10:58.022851+00:00",
+          "status": "unchanged"
+        },
+        {
+          "at": "2026-12-23T13:57:43.605249+00:00",
           "status": "unchanged"
         }
       ],
@@ -609,15 +614,11 @@
           "scope": "Financial statements and financial highlights for the fiscal year ended March 31, 2026."
         },
         "sha256": "71cf8259d5f56807ec13108d01a5e008c1eeefde06243809eb42091f86002738",
-        "checked_at": "2026-12-23T06:10:58.022851+00:00"
+        "checked_at": "2026-12-23T13:57:43.605249+00:00"
       }
     },
     "ousg": {
       "attempts": [
-        {
-          "at": "2026-12-13T04:36:55.807077+00:00",
-          "status": "unchanged"
-        },
         {
           "at": "2026-12-13T21:50:47.521483+00:00",
           "status": "unchanged"
@@ -709,6 +710,10 @@
         {
           "at": "2026-12-23T06:10:58.022851+00:00",
           "status": "unchanged"
+        },
+        {
+          "at": "2026-12-23T13:57:43.605249+00:00",
+          "status": "unchanged"
         }
       ],
       "verified": {
@@ -723,13 +728,13 @@
           "scope": "Auditing firm listed in Ondo Capital Management's Form ADV dated 2026-05-13 for Ondo I LP."
         },
         "sha256": "9bdfa42e96dd67c84bfddc763e445bc93f4061d4d16999900d6daa77a7278813",
-        "checked_at": "2026-12-23T06:10:58.022851+00:00"
+        "checked_at": "2026-12-23T13:57:43.605249+00:00"
       }
     }
   },
   "benji_filing_discovery": {
     "status": "checked",
-    "last_attempt": "2026-12-23T06:10:58.022851+00:00",
+    "last_attempt": "2026-12-23T13:57:43.605249+00:00",
     "failures": [],
     "checked_in_window": 12,
     "examined": {
@@ -1268,31 +1273,30 @@
       }
     },
     "window_size": 12,
-    "last_success": "2026-12-23T06:10:58.022851+00:00"
+    "last_success": "2026-12-23T13:57:43.605249+00:00"
   },
   "ustb_holdings_discovery": {
     "verified": {
       "evidence": {
         "fund": "ustb",
-        "as_of": "2026-12-07",
+        "as_of": "2026-12-21",
         "source": "https://superstate.com/assets/ustb",
         "rows": 41,
         "buidl_weight_bps": null,
-        "table_sha256": "6bc3589f4d1e2b42cd603a4692f953b25ab55f1c5cd7c68ec32ac5975c750b2e",
+        "table_sha256": "6e265d566089bb8dec8a7880cae3fa7747ede83b3c048b538a537bc0954785ca",
         "capture": {
           "source": "https://superstate.com/assets/ustb",
           "locator": "Holdings",
-          "body_sha256": "e1cef2a1b2b64d069ea31e37a672c29fbaa52de27d7d80771efd262b8c658bda",
-          "body_bytes": 351087,
-          "captured_at": "2026-12-15T14:04:22.109331+00:00"
+          "body_sha256": "aab316daeb2d4a34a55cf433a05c9625fd51bf0c2c3053c8c7e3c0c5ae0176bf",
+          "body_bytes": 363130,
+          "captured_at": "2026-12-23T13:57:43.605249+00:00"
         }
       },
-      "checked_at": "2026-12-15T14:04:22.109331+00:00"
+      "checked_at": "2026-12-23T13:57:43.605249+00:00"
     },
     "attempt": {
-      "at": "2026-12-23T06:10:58.022851+00:00",
-      "status": "unavailable",
-      "error_type": "ValueError"
+      "at": "2026-12-23T13:57:43.605249+00:00",
+      "status": "changed"
     }
   }
 }
