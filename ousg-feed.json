@@ -295,14 +295,14 @@
         "benji": 693
       }
     },
-    "checked_at": "2026-12-22T23:14:24.576223+00:00",
+    "checked_at": "2026-12-23T06:10:56.132173+00:00",
     "id": "566762d0bb24fee435ba5f810392ff53ff7877cc079dc133fb56f153c2bbe0f2",
     "capture": {
       "source": "https://ondo.finance/ousg",
-      "body_sha256": "4c47b68fc828cdb0043f3e21a92b633bd9265b3fd26fe52ff3bce05fa46310d8",
-      "body_bytes": 595356,
+      "body_sha256": "ef1dac2d3fa587f71bc5dc4d292cea0099b6417976dc7ddd44e4cc0e5b8c2129",
+      "body_bytes": 595469,
       "locator": "Portfolio Overview",
-      "captured_at": "2026-12-22T23:14:24.576223+00:00"
+      "captured_at": "2026-12-23T06:10:56.132173+00:00"
     }
   },
   "attempts": [
@@ -490,15 +490,16 @@
       "at": "2026-12-22T23:14:24.576223+00:00",
       "status": "new_pending",
       "cutoff": "2026-12-22"
+    },
+    {
+      "at": "2026-12-23T06:10:56.132173+00:00",
+      "status": "pending_review",
+      "cutoff": "2026-12-22"
     }
   ],
   "provider_documents": {
     "benji": {
       "attempts": [
-        {
-          "at": "2026-12-12T09:42:42.030161+00:00",
-          "status": "unchanged"
-        },
         {
           "at": "2026-12-13T04:36:55.807077+00:00",
           "status": "unchanged"
@@ -589,6 +590,10 @@
         },
         {
           "at": "2026-12-22T23:14:28.265041+00:00",
+          "status": "unchanged"
+        },
+        {
+          "at": "2026-12-23T06:10:58.022851+00:00",
           "status": "unchanged"
         }
       ],
@@ -604,15 +609,11 @@
           "scope": "Financial statements and financial highlights for the fiscal year ended March 31, 2026."
         },
         "sha256": "71cf8259d5f56807ec13108d01a5e008c1eeefde06243809eb42091f86002738",
-        "checked_at": "2026-12-22T23:14:28.265041+00:00"
+        "checked_at": "2026-12-23T06:10:58.022851+00:00"
       }
     },
     "ousg": {
       "attempts": [
-        {
-          "at": "2026-12-12T09:42:42.030161+00:00",
-          "status": "unchanged"
-        },
         {
           "at": "2026-12-13T04:36:55.807077+00:00",
           "status": "unchanged"
@@ -704,6 +705,10 @@
         {
           "at": "2026-12-22T23:14:28.265041+00:00",
           "status": "unchanged"
+        },
+        {
+          "at": "2026-12-23T06:10:58.022851+00:00",
+          "status": "unchanged"
         }
       ],
       "verified": {
@@ -718,13 +723,13 @@
           "scope": "Auditing firm listed in Ondo Capital Management's Form ADV dated 2026-05-13 for Ondo I LP."
         },
         "sha256": "9bdfa42e96dd67c84bfddc763e445bc93f4061d4d16999900d6daa77a7278813",
-        "checked_at": "2026-12-22T23:14:28.265041+00:00"
+        "checked_at": "2026-12-23T06:10:58.022851+00:00"
       }
     }
   },
   "benji_filing_discovery": {
     "status": "checked",
-    "last_attempt": "2026-12-22T23:14:28.265041+00:00",
+    "last_attempt": "2026-12-23T06:10:58.022851+00:00",
     "failures": [],
     "checked_in_window": 12,
     "examined": {
@@ -1263,7 +1268,7 @@
       }
     },
     "window_size": 12,
-    "last_success": "2026-12-22T23:14:28.265041+00:00"
+    "last_success": "2026-12-23T06:10:58.022851+00:00"
   },
   "ustb_holdings_discovery": {
     "verified": {
@@ -1285,7 +1290,7 @@
       "checked_at": "2026-12-15T14:04:22.109331+00:00"
     },
     "attempt": {
-      "at": "2026-12-22T23:14:28.265041+00:00",
+      "at": "2026-12-23T06:10:58.022851+00:00",
       "status": "unavailable",
       "error_type": "ValueError"
     }
